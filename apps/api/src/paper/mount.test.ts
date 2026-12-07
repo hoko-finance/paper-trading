@@ -1,0 +1,80 @@
+import { describe, expect, test } from 'bun:test';
+import { OpenAPIHono } from '@hono/zod-openapi';
+import { registerCloudRoutes } from '../cloud-routes';
+import { exchangeAccountsRoutes } from '../routes/exchange-accounts';
+import { installPaperRouteGuards, mountEditionRoutes } from './mount';
+
+const ACCOUNT = '00000000-0000-4000-8000-000000189901';
+
+function paperApp(): OpenAPIHono {
+  const app = new OpenAPIHono();
+  installPaperRouteGuards(app);
+  app.route('/exchange-accounts', exchangeAccountsRoutes);
+  mountEditionRoutes(app, true);
+  return app;
+}
+
+describe('paper mode: exchange-accounts', () => {
+  const app = paperApp();
+  const req = (method: string, path: string, body?: unknown) =>
+    app.request(path, {
+      method,
+      headers: { 'content-type': 'application/json' },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+
+  test.each([
+    ['POST', '/exchange-accounts'],
+    ['POST', '/exchange-accounts/check'],
+    ['DELETE', `/exchange-accounts/${ACCOUNT}`],
+  ])('%s %s (takes or removes a key) is 404', async (method, path) => {
+    const res = await req(method, path, {
+      exchange: 'okx',
+      apiKey: 'k',
+      apiSecret: 's',
+      passphrase: 'p',
+    });
+    expect(res.status).toBe(404);
+    expect(await res.text()).toBe('404 Not Found');
+  });
+
+  test.each([
+    ['GET', '/exchange-accounts'],
+    ['GET', '/exchange-accounts/capabilities'],
+    ['GET', `/exchange-accounts/${ACCOUNT}/pending-activity`],
+    ['PATCH', `/exchange-accounts/${ACCOUNT}`],
+  ])('%s %s (read / rename) reaches the router', async (method, path) => {
+    const res = await req(method, path, { label: 'x' });
+    const body = await res.text();
+    expect(res.status === 404 && body === '404 Not Found').toBe(false);
+  });
+});
+
+describe('paper mode: edition routes', () => {
+  test('/paper/* is mounted and the cloud seam routes are not', () => {
+    const app = paperApp();
+    const lines = new Set(app.routes.map((r) => `${r.method} ${r.path}`));
+    expect(lines.has('POST /paper/ensure')).toBe(true);
+    expect(lines.has('POST /paper/reset')).toBe(true);
+    expect(lines.has('GET /paper/status')).toBe(true);
+    expect(lines.has('GET /paper/analytics')).toBe(true);
+
+    const seam = new OpenAPIHono();
+    registerCloudRoutes(seam);
+    for (const r of seam.routes) {
+      if (r.path === '/*') continue;
+      expect(lines.has(`${r.method} ${r.path}`)).toBe(false);
+    }
+  });
+
+  test('live mode mounts exactly the cloud seam and no /paper', () => {
+    const app = new OpenAPIHono();
+    mountEditionRoutes(app, false);
+    const seam = new OpenAPIHono();
+    registerCloudRoutes(seam);
+    expect(app.routes.map((r) => `${r.method} ${r.path}`)).toEqual(
+      seam.routes.map((r) => `${r.method} ${r.path}`),
+    );
+    expect(app.routes.some((r) => r.path.startsWith('/paper'))).toBe(false);
+  });
+});

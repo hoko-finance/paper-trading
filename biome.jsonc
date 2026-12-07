@@ -1,0 +1,585 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.5.7/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/build",
+      "!**/node_modules",
+      "!packages/db/drizzle",
+      "!apps/web/public",
+      "!.claude/worktrees",
+      "!bun.lock",
+      "!apps/web/src/lib/vela"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 80
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "jsxQuoteStyle": "single"
+    }
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "domains": {
+      "react": "recommended",
+      "test": "recommended"
+    },
+    "rules": {
+      "preset": "recommended",
+      "correctness": {
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error",
+        "noUnusedFunctionParameters": "error",
+        "noUnusedPrivateClassMembers": "error",
+        "useExhaustiveDependencies": "error",
+        "useHookAtTopLevel": "error",
+        "noNestedComponentDefinitions": "error",
+        "useUniqueElementIds": "error"
+      },
+      "style": {
+        "noNonNullAssertion": "off",
+        "useImportType": "error",
+        "useExportType": "error",
+        "noNamespace": "error",
+        "noEnum": "error",
+        "noInferrableTypes": "error",
+        "useAsConstAssertion": "error",
+        "useDefaultParameterLast": "error",
+        "useShorthandFunctionType": "error",
+        "useConsistentBuiltinInstantiation": "error",
+        "useConst": "error",
+        "useNodejsImportProtocol": "error",
+        "useExponentiationOperator": "error",
+        "useNumberNamespace": "error",
+        "noUselessElse": "error",
+        "useCollapsedElseIf": "error",
+        "noYodaExpression": "error",
+        "useSelfClosingElements": "error",
+        "useFragmentSyntax": "error",
+        "noDefaultExport": "error",
+        "noProcessEnv": "error",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "@hoko/exchange-adapters": "只有 api 与 engine 能碰交易所（AGENTS.md 安全边界）。",
+              "@hoko/paper-exchange": "模拟盘撮合核心只给 api / engine 用（#1896）：别处各算一套保证金与成交，口径必然漂移。",
+              "@hoko/paper-venue": "模拟盘存储层只给 api / engine 用（#1897）：别处直接写 paper_* 账本会绕过钱包锁与幂等键。",
+              "@hoko/db/paper": "paper_* 表只许 @hoko/paper-venue 读写（#1897）：别处直接碰会绕过钱包锁与幂等键。",
+              "@hoko/credential-crypto": "只有 api 与 engine 能加解密用户 API Key（AGENTS.md 安全边界）。",
+              "ccxt": "只有 api 与 engine 能碰交易所（AGENTS.md 安全边界）。"
+            },
+            "patterns": [
+              {
+                "group": [
+                  "**/exchange-adapters/**",
+                  "**/paper-exchange/**",
+                  "**/paper-venue/**",
+                  "**/schema/paper",
+                  "**/credential-crypto/**",
+                  "**/api/src/**",
+                  "**/engine/src/**"
+                ],
+                "message": "只有 api 与 engine 能碰交易所与明文 Key；也别用相对路径绕过包边界（AGENTS.md）。"
+              },
+              {
+                "group": [
+                  "**/cloud",
+                  "**/cloud/**",
+                  "@hoko/*/cloud",
+                  "@hoko/*/cloud/**"
+                ],
+                "message": "开源路径不许 import 商业代码（`src/cloud/`、`@hoko/*/cloud`）：源码公开版导出时整个 cloud/ 被剔除（epic #891，#897）。接缝文件在 import 行上 biome-ignore 并写明「接缝」。"
+              }
+            ]
+          }
+        }
+      },
+      "suspicious": {
+        "noExplicitAny": "error",
+        "noArrayIndexKey": "error",
+        "noEvolvingTypes": "error",
+        "noVar": "error",
+        "noImportCycles": "error",
+        "noReactForwardRef": "error",
+        "noConsole": {
+          "level": "error",
+          "options": { "allow": ["warn", "error", "info", "debug"] }
+        },
+        "noShadow": "error"
+      },
+      "complexity": {
+        "noForEach": "off",
+        "useOptionalChain": "error"
+      },
+      "performance": {
+        "noAccumulatingSpread": "error",
+        "noDelete": "error",
+        "noNamespaceImport": "off",
+        "noBarrelFile": "off",
+        "noReExportAll": "off"
+      },
+      "nursery": {
+        "noFloatingPromises": "error",
+        "useExhaustiveSwitchCases": "error",
+        "useSortedClasses": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["apps/api/**", "apps/engine/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@hoko/db/paper": "paper_* 表只许 @hoko/paper-venue 读写（#1897）：别处直接碰会绕过钱包锁与幂等键。"
+                },
+                "patterns": [
+                  {
+                    "group": ["**/schema/paper"],
+                    "message": "paper_* 表只许 @hoko/paper-venue 读写（#1897）：别处直接碰会绕过钱包锁与幂等键。"
+                  }
+                ]
+              }
+            }
+          },
+          "suspicious": { "noConsole": "off" }
+        }
+      }
+    },
+    {
+      "includes": ["apps/api/src/**", "apps/engine/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@hoko/db/paper": "paper_* 表只许 @hoko/paper-venue 读写（#1897）：别处直接碰会绕过钱包锁与幂等键。"
+                },
+                "patterns": [
+                  {
+                    "group": ["**/schema/paper"],
+                    "message": "paper_* 表只许 @hoko/paper-venue 读写（#1897）：别处直接碰会绕过钱包锁与幂等键。"
+                  },
+                  {
+                    "group": [
+                      "**/cloud",
+                      "**/cloud/**",
+                      "@hoko/*/cloud",
+                      "@hoko/*/cloud/**"
+                    ],
+                    "message": "开源路径不许 import 商业代码（`src/cloud/`、`@hoko/*/cloud`）：源码公开版导出时整个 cloud/ 被剔除（epic #891，#897）。接缝文件在 import 行上 biome-ignore 并写明「接缝」。"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/exchange-adapters/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@hoko/paper-exchange": "模拟盘撮合核心只给 api / engine 用（#1896）：别处各算一套保证金与成交，口径必然漂移。",
+                  "@hoko/paper-venue": "模拟盘存储层只给 api / engine 用（#1897）：别处直接写 paper_* 账本会绕过钱包锁与幂等键。",
+                  "@hoko/db/paper": "paper_* 表只许 @hoko/paper-venue 读写（#1897）：别处直接碰会绕过钱包锁与幂等键。"
+                },
+                "patterns": [
+                  {
+                    "group": [
+                      "**/paper-exchange/**",
+                      "**/paper-venue/**",
+                      "**/schema/paper"
+                    ],
+                    "message": "模拟盘撮合核心只给 api / engine 用（#1896）：别处各算一套保证金与成交，口径必然漂移。"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/exchange-adapters/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@hoko/paper-exchange": "模拟盘撮合核心只给 api / engine 用（#1896）：别处各算一套保证金与成交，口径必然漂移。",
+                  "@hoko/paper-venue": "模拟盘存储层只给 api / engine 用（#1897）：别处直接写 paper_* 账本会绕过钱包锁与幂等键。",
+                  "@hoko/db/paper": "paper_* 表只许 @hoko/paper-venue 读写（#1897）：别处直接碰会绕过钱包锁与幂等键。"
+                },
+                "patterns": [
+                  {
+                    "group": [
+                      "**/paper-exchange/**",
+                      "**/paper-venue/**",
+                      "**/schema/paper"
+                    ],
+                    "message": "模拟盘撮合核心只给 api / engine 用（#1896）：别处各算一套保证金与成交，口径必然漂移。"
+                  },
+                  {
+                    "group": [
+                      "**/cloud",
+                      "**/cloud/**",
+                      "@hoko/*/cloud",
+                      "@hoko/*/cloud/**"
+                    ],
+                    "message": "开源路径不许 import 商业代码（`src/cloud/`、`@hoko/*/cloud`）：源码公开版导出时整个 cloud/ 被剔除（epic #891，#897）。接缝文件在 import 行上 biome-ignore 并写明「接缝」。"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@hoko/db": "web 永远不接触数据库与密钥（AGENTS.md）。",
+                  "@hoko/exchange-adapters": "web 永远不接触交易所与密钥（AGENTS.md）。",
+                  "@hoko/paper-exchange": "模拟盘撮合核心只给 api / engine 用（#1896）：别处各算一套保证金与成交，口径必然漂移。",
+                  "@hoko/paper-venue": "模拟盘存储层只给 api / engine 用（#1897）：别处直接写 paper_* 账本会绕过钱包锁与幂等键。",
+                  "@hoko/db/paper": "paper_* 表只许 @hoko/paper-venue 读写（#1897）：别处直接碰会绕过钱包锁与幂等键。",
+                  "@hoko/credential-crypto": "web 永远不接触交易所与密钥（AGENTS.md）。",
+                  "@hoko/notifications": "出站通知（Telegram / Web Push）是服务端的事。",
+                  "ioredis": "web 没有 Redis。",
+                  "posthog-node": "前端上报走 posthog-js（lib/telemetry.ts）。",
+                  "radix-ui": "UI 基元统一从 @hoko/ui 取（shadcn 封装），不直接用 Radix。",
+                  "cn": "类名合并用 @hoko/ui 导出的 cn，别引 shadcn 的 `cn` 包（#229）。"
+                },
+                "patterns": [
+                  {
+                    "group": ["@radix-ui/*"],
+                    "message": "UI 基元统一从 @hoko/ui 取（shadcn 封装），不直接用 Radix。"
+                  },
+                  {
+                    "group": [
+                      "**/exchange-adapters/**",
+                      "**/paper-exchange/**",
+                      "**/paper-venue/**",
+                      "**/schema/paper",
+                      "**/credential-crypto/**",
+                      "**/api/src/**",
+                      "**/engine/src/**"
+                    ],
+                    "message": "web 永远不接触交易所与密钥，也不许用相对路径 import 服务端源码（AGENTS.md）。"
+                  },
+                  {
+                    "group": ["@hoko/ui/**"],
+                    "message": "从 @hoko/ui 根入口取；新基元先在 packages/ui/src/index.ts 导出。"
+                  },
+                  {
+                    "group": [
+                      "@/lib/tv/**",
+                      "**/lib/tv/**",
+                      "./tv/**",
+                      "**/charting_library/**",
+                      "**/charting-library.lock.json"
+                    ],
+                    "message": "TradingView 只经 lib/chart-edition.ts 接缝使用（#896）：lib/tv/ 与 charting_library 在开源版里不存在。"
+                  },
+                  {
+                    "group": [
+                      "**/cloud",
+                      "**/cloud/**",
+                      "@hoko/*/cloud",
+                      "@hoko/*/cloud/**"
+                    ],
+                    "message": "开源路径不许 import 商业代码（`src/cloud/`、`@hoko/*/cloud`）：源码公开版导出时整个 cloud/ 被剔除（epic #891，#897）。接缝文件在 import 行上 biome-ignore 并写明「接缝」。"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/src/lib/chart-edition.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@hoko/db": "web 永远不接触数据库与密钥（AGENTS.md）。",
+                  "@hoko/exchange-adapters": "web 永远不接触交易所与密钥（AGENTS.md）。",
+                  "@hoko/paper-exchange": "模拟盘撮合核心只给 api / engine 用（#1896）：别处各算一套保证金与成交，口径必然漂移。",
+                  "@hoko/paper-venue": "模拟盘存储层只给 api / engine 用（#1897）：别处直接写 paper_* 账本会绕过钱包锁与幂等键。",
+                  "@hoko/db/paper": "paper_* 表只许 @hoko/paper-venue 读写（#1897）：别处直接碰会绕过钱包锁与幂等键。",
+                  "@hoko/credential-crypto": "web 永远不接触交易所与密钥（AGENTS.md）。",
+                  "@hoko/notifications": "出站通知（Telegram / Web Push）是服务端的事。",
+                  "ioredis": "web 没有 Redis。",
+                  "posthog-node": "前端上报走 posthog-js（lib/telemetry.ts）。",
+                  "radix-ui": "UI 基元统一从 @hoko/ui 取（shadcn 封装），不直接用 Radix。",
+                  "cn": "类名合并用 @hoko/ui 导出的 cn，别引 shadcn 的 `cn` 包（#229）。"
+                },
+                "patterns": [
+                  {
+                    "group": ["@radix-ui/*"],
+                    "message": "UI 基元统一从 @hoko/ui 取（shadcn 封装），不直接用 Radix。"
+                  },
+                  {
+                    "group": [
+                      "**/exchange-adapters/**",
+                      "**/paper-exchange/**",
+                      "**/paper-venue/**",
+                      "**/schema/paper",
+                      "**/credential-crypto/**",
+                      "**/api/src/**",
+                      "**/engine/src/**"
+                    ],
+                    "message": "web 永远不接触交易所与密钥，也不许用相对路径 import 服务端源码（AGENTS.md）。"
+                  },
+                  {
+                    "group": ["@hoko/ui/**"],
+                    "message": "从 @hoko/ui 根入口取；新基元先在 packages/ui/src/index.ts 导出。"
+                  },
+                  {
+                    "group": [
+                      "**/cloud",
+                      "**/cloud/**",
+                      "@hoko/*/cloud",
+                      "@hoko/*/cloud/**"
+                    ],
+                    "message": "开源路径不许 import 商业代码（`src/cloud/`、`@hoko/*/cloud`）：源码公开版导出时整个 cloud/ 被剔除（epic #891，#897）。接缝文件在 import 行上 biome-ignore 并写明「接缝」。"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/schemas/**",
+        "packages/position-risk/**",
+        "packages/paper-exchange/**",
+        "packages/market-hours/**",
+        "packages/price-alerts/**",
+        "packages/credential-crypto/**",
+        "packages/ui/**",
+        "packages/avatars/**",
+        "packages/telemetry/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@hoko/db": "这个包是纯逻辑 / 纯组件，不许长出数据库依赖。",
+                  "@hoko/exchange-adapters": "只有 api 与 engine 能碰交易所（AGENTS.md）。",
+                  "@hoko/paper-exchange": "模拟盘撮合核心只给 api / engine 用（#1896）：别处各算一套保证金与成交，口径必然漂移。",
+                  "@hoko/paper-venue": "模拟盘存储层只给 api / engine 用（#1897）：别处直接写 paper_* 账本会绕过钱包锁与幂等键。",
+                  "@hoko/db/paper": "paper_* 表只许 @hoko/paper-venue 读写（#1897）：别处直接碰会绕过钱包锁与幂等键。",
+                  "@hoko/credential-crypto": "只有 api 与 engine 能加解密用户 API Key（AGENTS.md）。",
+                  "ccxt": "只有 api 与 engine 能碰交易所（AGENTS.md）。",
+                  "@hoko/web": "纯共享包不许依赖前端源码：逻辑放这里给 web 用，不是反过来。",
+                  "cn": "用 @hoko/ui 的 cn（packages/ui/src/lib/utils.ts）；加基元走 `bun run ui:add`。"
+                },
+                "patterns": [
+                  {
+                    "group": [
+                      "**/exchange-adapters/**",
+                      "**/paper-exchange/**",
+                      "**/paper-venue/**",
+                      "**/schema/paper",
+                      "**/credential-crypto/**",
+                      "**/api/src/**",
+                      "**/engine/src/**",
+                      "**/web/src/**"
+                    ],
+                    "message": "纯共享包不碰交易所、明文 Key 与 app 源码，也不许用相对路径绕过（AGENTS.md）。"
+                  },
+                  {
+                    "group": [
+                      "**/cloud",
+                      "**/cloud/**",
+                      "@hoko/*/cloud",
+                      "@hoko/*/cloud/**"
+                    ],
+                    "message": "开源路径不许 import 商业代码（`src/cloud/`、`@hoko/*/cloud`）：源码公开版导出时整个 cloud/ 被剔除（epic #891，#897）。接缝文件在 import 行上 biome-ignore 并写明「接缝」。"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/paper-venue/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@hoko/credential-crypto": "模拟盘不碰真实 API Key（#1897）：加解密只在 api / engine。",
+                  "ccxt": "只有 api 与 engine 能碰交易所（AGENTS.md 安全边界）。"
+                },
+                "patterns": [
+                  {
+                    "group": [
+                      "**/credential-crypto/**",
+                      "**/api/src/**",
+                      "**/engine/src/**"
+                    ],
+                    "message": "模拟盘存储层不碰明文 Key 与 app 源码，也不许用相对路径绕过（AGENTS.md）。"
+                  },
+                  {
+                    "group": [
+                      "**/cloud",
+                      "**/cloud/**",
+                      "@hoko/*/cloud",
+                      "@hoko/*/cloud/**"
+                    ],
+                    "message": "开源路径不许 import 商业代码（`src/cloud/`、`@hoko/*/cloud`）：源码公开版导出时整个 cloud/ 被剔除（epic #891，#897）。接缝文件在 import 行上 biome-ignore 并写明「接缝」。"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/telemetry/**",
+        "packages/notifications/src/config.ts",
+        "apps/api/src/lib/simulated-access.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": { "noProcessEnv": "off" },
+          "suspicious": { "noConsole": "off" }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/web/src/i18n/messages/**",
+        "packages/notifications/src/i18n.ts"
+      ],
+      "javascript": { "formatter": { "quoteProperties": "preserve" } },
+      "linter": {
+        "rules": {
+          "suspicious": { "noTemplateCurlyInString": "off" }
+        }
+      }
+    },
+    {
+      "includes": ["packages/avatars/**"],
+      "linter": {
+        "rules": {
+          "a11y": { "noSvgWithoutTitle": "off" },
+          "complexity": { "useDateNow": "off" },
+          "correctness": {
+            "noInnerDeclarations": "off",
+            "useUniqueElementIds": "off"
+          },
+          "style": { "noDefaultExport": "off" },
+          "suspicious": {
+            "noAssignInExpressions": "off",
+            "noExplicitAny": "off",
+            "noImplicitAnyLet": "off",
+            "noEvolvingTypes": "off",
+            "noVar": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "tests/**",
+        "packages/*/conformance/**",
+        "**/scripts/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noProcessEnv": "off",
+            "noRestrictedImports": {
+              "level": "error",
+              "options": { "paths": {} }
+            }
+          },
+          "suspicious": {
+            "noExplicitAny": "off",
+            "noConsole": "off",
+            "noShadow": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "**/*.config.ts",
+        "**/*.config.mts",
+        "**/lib/env.ts",
+        "**/src/env.ts",
+        "**/src/cloud/env.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": { "noDefaultExport": "off", "noProcessEnv": "off" }
+        }
+      }
+    }
+  ]
+}

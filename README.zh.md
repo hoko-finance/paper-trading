@@ -1,0 +1,147 @@
+# Hoko Paper Trading
+
+加密**永续合约与期权**的模拟交易：虚拟资金，按 OKX / Bitget / Deribit 的**实时盘口**
+撮合。订单不会发到交易所，由 Hoko 自己撮合：市价单沿真实盘口逐档成交，挂单要等真实
+对手价越过委托价才成交。
+
+- 每个用户一个模拟钱包：每期 10,000 USDT + 10 BTC + 100 ETH，可随时重置开新一期，
+  旧的期保留可回看。
+- 永续（OKX / Bitget 行情）：全仓 / 逐仓、单向持仓、止盈止损（分批、移动、保本）、
+  计划委托、资金费、强平。
+- 期权（OKX / Deribit 行情）：只做买方，币本位（BTC / ETH），到期按交易所公布的交割价结算。
+- 图表、交易笔记、按期资金分析（权益曲线、回撤、成本拆分）。可安装的 PWA，中英双语。
+
+本版本**不含任何实盘交易代码**：没有交易所 API Key、没有请求签名、不会在交易所下单，
+只读公开行情。
+
+Hoko Paper Trading 是**源码公开（source-available）**，不是开源软件：代码以
+[Elastic License 2.0](LICENSE) 公开，该许可限制把它作为服务提供给他人（见下文）。
+
+[English](README.md) | 中文
+
+## 用 Docker 运行
+
+需要 Docker（含 Compose v2）与 Git。
+
+```bash
+git clone <本仓库> hoko-paper && cd hoko-paper
+./update.sh
+```
+
+首次运行会生成 `.env`（自动生成数据库密码与加密主密钥）、构建镜像并启动全部服务，
+然后打开 <http://localhost:8080>。
+
+### 更新
+
+```bash
+./update.sh            # 拉代码、重新构建、滚动重启
+./update.sh --no-pull  # 只按当前检出的代码重建
+```
+
+更新期间服务不停：新镜像在旧版本运行时构建，前端以新版本目录发布后原子切换，
+api / engine 先在另一个槽位（blue / green）起来，再停旧槽位。打开着的页面实时连接会重连一次。
+
+例外是改了网关自身设置（`HOKO_AUTH_MODE`、`HOKO_BIND`、`HOKO_PORT`）的那次更新：网关会重启，
+新槽位起来之前有几秒访问不到。网关启动后 `docker/nginx/` 在磁盘上被删掉重建过时也一样（网关
+仍看着那个已删的目录）：更新代码请原地更新，别整棵目录替换。
+
+### 常用命令
+
+```bash
+docker compose ps
+docker compose logs -f api-blue engine-blue   # 更新后可能是 -green 槽位
+docker compose down                            # 停止（数据留在 volume 里）
+```
+
+PostgreSQL 与 Redis 的数据在 `hoko-paper_pgdata` / `hoko-paper_redisdata` 两个 volume 里。
+请保管好 `.env`：`HOKO_MASTER_KEY` 与 `POSTGRES_PASSWORD` 丢了就读不回这些数据。
+
+### 登录与对外访问
+
+- **`HOKO_AUTH_MODE=local`**（默认）：免登录、单一本地用户，只绑定 `127.0.0.1`。
+  能访问到它的人就是这个用户，所以不要对外暴露。
+- **`HOKO_AUTH_MODE=privy`**：用 [Privy](https://privy.io) 登录，每人独立账户。凡是别人能
+  访问到（例如经 Cloudflare Tunnel 或反向代理）就必须用它：在 `.env` 填 `HOKO_PRIVY_*`、
+  设 `HOKO_TRUST_PROXY=1`，用 **HTTPS** 提供服务（Privy 嵌入式钱包除 `localhost` 外拒绝
+  http），把这个 HTTPS 域名加进 Privy 后台的允许域名并填到 `HOKO_PUBLIC_ORIGIN`，然后
+  `./update.sh --no-pull`。
+
+#### 经 tunnel / 反向代理访问时提示「模拟交易账户暂时准备不了」
+
+页面能打开，但本该显示模拟钱包的地方出现这句提示（英文界面是 "Paper trading accounts
+unavailable right now"）。这说明应用仍在 `local` 模式。该模式下，凡是不是从本机发起的请求，
+api 一律返回 **403**：
+
+- `Host` 或 `Origin` 不是 `localhost` / `127.0.0.1`（经 tunnel 时是你的公网域名）；或
+- `X-Forwarded-For`、`X-Real-IP`、`CF-Connecting-IP`、`Forwarded` 里带了外部地址
+  （Cloudflare Tunnel 与多数反向代理都会加）。
+
+第一个失败的请求就是准备模拟账户的那个，页面把它报成上面这句提示。确认方法：在 gateway
+日志里找 403：
+
+```bash
+docker compose logs gateway | grep '" 403 '
+```
+
+这些 403 响应体里的 `reason` 字段（浏览器开发者工具 → Network，例如
+`POST /api/paper/ensure`）写着是哪一项检查没过。
+
+解决：按上面的说明改成 `HOKO_AUTH_MODE=privy`。不要在 tunnel 或代理上改写 `Host`、
+删掉转发头来绕过检查：`local` 没有登录，那样所有拿到网址的人都会共用你的账户。
+
+## 图表
+
+在 Vela 之上写的图表代码（`apps/web/src/lib/vela/`）以**编译产物**发布（压缩后的 `.js`
+加 `.d.ts` 声明），不含源码。图表功能完全一样，但无法接受修改这个目录的 PR，图表问题请提 issue。
+
+## 架构
+
+```
+apps/
+  web       React 19 + Vite + Tailwind，PWA —— 交易界面
+  api       Hono on Bun —— 面向界面的 REST + WebSocket、鉴权、下单入口
+  engine    常驻 Bun 进程 —— 挂单与触发单撮合、止盈止损、资金费、强平、到期结算
+packages/   共享代码：模拟撮合规则、模拟盘存储、公开行情适配、schema、数据库、
+            止盈止损领域逻辑、风险计算、UI
+docker/     docker-compose.yml 用到的镜像与 nginx 网关
+```
+
+数据存在 PostgreSQL 18 与 Redis 8。行情来自各交易所的公开 API，不会向 Hoko 发送任何数据。
+
+## 开发
+
+需要 [Bun](https://bun.sh)（版本见 `package.json` 的 `packageManager`）。
+
+```bash
+bun install
+bun run typecheck && bun test && bun run lint
+```
+
+提 PR 前请先看 [CONTRIBUTING.md](CONTRIBUTING.md)，代码约定见 [AGENTS.md](AGENTS.md)。
+本仓库由 Hoko 的上游仓库导出；被接受的 PR 会在上游应用，随下一次导出回到这里。
+
+## 许可摘要
+
+以下摘要仅为方便阅读，以 [LICENSE](LICENSE) 文件为准。
+
+- **自用免费。** 可以运行、研究、修改，供你自己或所在组织内部使用，不收费。
+- **改动归你。** 不必公开你的修改。
+- **不得托管给他人。** 不得把本软件作为托管或代管服务提供给第三方——收费免费都不行。
+- 再分发代码时保留许可与版权声明，并标明你修改过的文件。
+
+## 商标
+
+**Hoko** 名称与 Hoko logo **不在** Elastic License 2.0 或本仓库任何许可的范围内，
+不得用于你的 fork、产品或服务的命名与品牌。
+
+## 第三方声明
+
+图表库 [Vela](https://velacharts.dev)（`@luxalgo/vela`，LuxAlgo 出品）以 Apache License 2.0
+授权。它的 LICENSE 与 NOTICE 放在 [`apps/web/public/licenses/vela/`](apps/web/public/licenses/vela/)，
+并由 web 应用在 `/licenses/vela/` 提供。NOTICE 要求每个显示图表的界面都有可见的 Vela 署名：
+保留内置标识，或在同一界面换成等效的署名。
+
+## 免责声明
+
+模拟交易结果不代表实盘表现：成交是按公开盘口推算的，你的订单并不真正进入盘口，
+也不模拟排队位置、延迟与冲击成本。按「现状」提供，不作任何担保（见 [LICENSE](LICENSE)）。

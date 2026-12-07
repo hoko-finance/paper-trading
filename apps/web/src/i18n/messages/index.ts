@@ -1,0 +1,35 @@
+import { auth } from './auth';
+import { confirm } from './confirm';
+import { editionMessages } from './edition';
+import { exchange } from './exchange';
+import { misc } from './misc';
+import { notify } from './notify';
+import { option } from './option';
+import { order } from './order';
+import { paper } from './paper';
+import { perp } from './perp';
+import { positions } from './positions';
+import { priceAlert } from './price-alert';
+import { shell } from './shell';
+import { signupOffer } from './signup-offer';
+import { tpsl } from './tpsl';
+import { tradeNote } from './trade-note';
+
+export const messages = {
+  ...shell,
+  ...auth,
+  ...exchange,
+  ...order,
+  ...perp,
+  ...option,
+  ...tpsl,
+  ...positions,
+  ...notify,
+  ...misc,
+  ...confirm,
+  ...signupOffer,
+  ...paper,
+  ...tradeNote,
+  ...priceAlert,
+  ...editionMessages,
+} as const;

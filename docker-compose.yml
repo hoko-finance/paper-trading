@@ -1,0 +1,185 @@
+# Hoko Paper Trading, the whole stack in one command:
+#
+#   ./update.sh          first run: creates .env, builds, starts everything
+#   docker compose up -d   later starts (after .env exists)
+#
+# Then open http://localhost:8080 (HOKO_PORT in .env).
+#
+# Services: postgres + redis (data in named volumes), `migrate` (one-shot:
+# schema migrations), `web` (one-shot: publishes the frontend build into the
+# web volume), `gateway` (nginx: static files + /api proxy, the only published
+# port), api and engine in two slots each (blue / green) so update.sh can
+# start the new version before stopping the old one.
+name: hoko-paper
+
+x-server: &server
+  image: hoko-paper-server:latest
+  pull_policy: never
+  restart: unless-stopped
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+
+# .env holds HOKO_-prefixed keys only; this is where they become the
+# variables api / engine read
+x-server-env: &server-env
+  NODE_ENV: production
+  DATABASE_URL: postgres://hoko:${POSTGRES_PASSWORD:?run ./update.sh once to create .env}@postgres:5432/hoko
+  REDIS_URL: redis://redis:6379
+  CREDENTIALS_MASTER_KEY: ${HOKO_MASTER_KEY:?run ./update.sh once to create .env}
+  AUTH_MODE: ${HOKO_AUTH_MODE:-local}
+  PRIVY_APP_ID: ${HOKO_PRIVY_APP_ID:-}
+  PRIVY_APP_SECRET: ${HOKO_PRIVY_APP_SECRET:-}
+  PRIVY_VERIFICATION_KEY: ${HOKO_PRIVY_VERIFICATION_KEY:-}
+  TRUST_PROXY: ${HOKO_TRUST_PROXY:-}
+  TELEMETRY_DISABLED: '1'
+  # Origins the api accepts (CORS and the WebSocket origin check)
+  CORS_ORIGINS: http://localhost:${HOKO_PORT:-8080},http://127.0.0.1:${HOKO_PORT:-8080},${HOKO_PUBLIC_ORIGIN:-}
+
+x-api: &api
+  <<: *server
+  # Shares the gateway's network: the api listens on loopback only, which
+  # AUTH_MODE=local requires, and nginx reaches it at 127.0.0.1
+  network_mode: service:gateway
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    gateway:
+      condition: service_started
+  working_dir: /app/apps/api
+  command: ['bun', 'run', 'src/index.ts']
+
+x-engine: &engine
+  <<: *server
+  working_dir: /app/apps/engine
+  command: ['bun', 'run', 'src/index.ts']
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hoko
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run ./update.sh once to create .env}
+      POSTGRES_DB: hoko
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U hoko -d hoko']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: server
+    image: hoko-paper-server:latest
+    environment:
+      <<: *server-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command:
+      - sh
+      - -c
+      - bun run db:migrate && bun apps/api/scripts/paper/check-instance.ts --stamp paper
+    restart: 'no'
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: web
+      args:
+        VITE_PRIVY_APP_ID: ${HOKO_PRIVY_APP_ID:-}
+    image: hoko-paper-web:latest
+    volumes:
+      - web:/srv/web
+    restart: 'no'
+
+  gateway:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - >-
+        mkdir -p /etc/nginx/hoko-state &&
+        { [ -s /etc/nginx/hoko-state/upstream.conf ] ||
+        printf 'server 127.0.0.1:3001;\nserver 127.0.0.1:3002 backup;\n'
+        > /etc/nginx/hoko-state/upstream.conf; } &&
+        ln -sf /etc/nginx/conf.d/forwarding/$${HOKO_AUTH_MODE}.conf
+        /etc/nginx/hoko-state/forwarding.conf &&
+        exec nginx -g 'daemon off;'
+    environment:
+      HOKO_AUTH_MODE: ${HOKO_AUTH_MODE:-local}
+    depends_on:
+      web:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    ports:
+      - '${HOKO_BIND:-127.0.0.1}:${HOKO_PORT:-8080}:80'
+    volumes:
+      # The directory, not single files: git pull replaces files, and a
+      # single-file mount keeps pointing at the deleted one. Client IP headers
+      # depend on HOKO_AUTH_MODE (docker/nginx/forwarding/)
+      - ./docker/nginx:/etc/nginx/conf.d:ro
+      - web:/srv/web:ro
+      - gateway-state:/etc/nginx/hoko-state
+
+  api-blue:
+    <<: *api
+    environment:
+      <<: *server-env
+      HOST: 127.0.0.1
+      PORT: '3001'
+    healthcheck: &api-health
+      test:
+        - CMD
+        - bun
+        - -e
+        - "fetch('http://127.0.0.1:'+process.env.PORT+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
+  api-green:
+    <<: *api
+    profiles: [green]
+    environment:
+      <<: *server-env
+      HOST: 127.0.0.1
+      PORT: '3002'
+    healthcheck: *api-health
+
+  engine-blue:
+    <<: *engine
+    environment:
+      <<: *server-env
+
+  engine-green:
+    <<: *engine
+    profiles: [green]
+    environment:
+      <<: *server-env
+
+volumes:
+  pgdata:
+  redisdata:
+  web:
+  gateway-state:

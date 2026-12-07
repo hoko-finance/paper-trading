@@ -1,0 +1,133 @@
+import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { fireEvent, render, within } from '@testing-library/react';
+import { t } from '@/i18n';
+import {
+  createPriceAlert,
+  loadPriceAlerts,
+  usePriceAlertsStore,
+} from '@/lib/price-alerts/store';
+import { newAlert, T0 } from '@/lib/price-alerts/test-fixtures';
+import { setupDom, typeInto } from '../test/dom';
+import {
+  type AlertDialogRequest,
+  PriceAlertDialog,
+} from './price-alert-dialog';
+
+setupDom();
+
+const SCOPE = {
+  exchange: 'okx',
+  env: 'live',
+  symbol: 'BTC-USDT-PERP',
+} as const;
+
+function open(request: AlertDialogRequest) {
+  const onClose = mock(() => {});
+  const r = render(
+    <PriceAlertDialog request={request} tick='0.1' onClose={onClose} />,
+  );
+  return { ui: within(r.baseElement as HTMLElement), onClose };
+}
+
+const alerts = () => usePriceAlertsStore.getState().alerts;
+const submit = (
+  ui: ReturnType<typeof within>,
+  key: 'price-alert-create' | 'price-alert-save',
+) => fireEvent.click(ui.getByRole('button', { name: t(key) }));
+
+beforeEach(() => {
+  localStorage.clear();
+  loadPriceAlerts('u1');
+});
+afterEach(() => loadPriceAlerts(null));
+
+describe('PriceAlertDialog', () => {
+  test('a price alert: the price is checked, then the alert is created', () => {
+    const { ui, onClose } = open({
+      mode: 'create',
+      scope: SCOPE,
+      target: { kind: 'price', price: '82966.5' },
+    });
+    expect(ui.getByText(t('price-alert-open-only'))).toBeTruthy();
+    const input = ui.getByLabelText(t('price-alert-price')) as HTMLInputElement;
+    expect(input.value).toBe('82966.5');
+    typeInto(input, '0');
+    submit(ui, 'price-alert-create');
+    expect(ui.getByText(t('price-alert-invalid-price'))).toBeTruthy();
+    expect(alerts()).toEqual([]);
+    expect(onClose).not.toHaveBeenCalled();
+
+    typeInto(input, '83000,5');
+    submit(ui, 'price-alert-create');
+    expect(alerts()).toHaveLength(1);
+    expect(alerts()[0]).toMatchObject({
+      ...SCOPE,
+      target: { kind: 'price', price: '83000.5' },
+      condition: 'cross',
+      frequency: { kind: 'once' },
+      status: 'active',
+    });
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  test('a drawing alert shows the line’s level read-only', () => {
+    const { ui } = open({
+      mode: 'create',
+      scope: SCOPE,
+      target: {
+        kind: 'line',
+        drawingId: 'dw-1',
+        tool: 'hline',
+        anchors: [{ time: T0, price: '90000' }],
+        extend: { left: true, right: true },
+        scale: 'linear',
+      },
+    });
+    expect(ui.queryByLabelText(t('price-alert-price'))).toBeNull();
+    expect(ui.getByText(t('price-alert-line-price'))).toBeTruthy();
+    expect(ui.getByText(t('price-alert-line-follows'))).toBeTruthy();
+    submit(ui, 'price-alert-create');
+    expect(alerts()[0]?.target).toMatchObject({
+      kind: 'line',
+      drawingId: 'dw-1',
+    });
+  });
+
+  test('an exchange with no live feed: says so and creates nothing', () => {
+    const { ui } = open({
+      mode: 'create',
+      scope: { ...SCOPE, exchange: 'deribit' },
+      target: { kind: 'price', price: '100' },
+    });
+    expect(ui.getByText(t('price-alert-unsupported'))).toBeTruthy();
+    const btn = ui.getByRole('button', { name: t('price-alert-create') });
+    expect((btn as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(btn);
+    expect(alerts()).toEqual([]);
+  });
+
+  test('edit: the alert’s values, saved in place', () => {
+    const a = createPriceAlert(
+      newAlert({
+        target: { kind: 'price', price: '100' },
+        condition: 'crossUp',
+        note: 'old',
+      }),
+    )!;
+    const { ui } = open({ mode: 'edit', id: a.id });
+    const note = ui.getByLabelText(t('price-alert-note')) as HTMLInputElement;
+    expect(note.value).toBe('old');
+    typeInto(note, 'breakout');
+    typeInto(
+      ui.getByLabelText(t('price-alert-price')) as HTMLInputElement,
+      '101',
+    );
+    submit(ui, 'price-alert-save');
+    expect(alerts()[0]).toMatchObject({
+      id: a.id,
+      condition: 'crossUp',
+      note: 'breakout',
+      target: { kind: 'price', price: '101' },
+    });
+  });
+});

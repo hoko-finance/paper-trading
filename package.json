@@ -1,0 +1,53 @@
+{
+  "name": "hoko-mono",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.4",
+  "workspaces": {
+    "packages": [
+      "apps/*",
+      "packages/*",
+      "tests"
+    ],
+    "catalog": {
+      "@types/bun": "1.4.4",
+      "typescript": "^7.0.2",
+      "zod": "^4.4.3",
+      "react": "^19.2.7",
+      "react-dom": "^19.2.7",
+      "@types/react": "^19.2.17",
+      "@types/react-dom": "^19.2.3"
+    }
+  },
+  "scripts": {
+    "dev:web": "bun run --cwd apps/web dev",
+    "dev:api": "bun run --cwd apps/api dev",
+    "dev:engine": "bun run --cwd apps/engine dev",
+    "typecheck": "bun run --filter '*' typecheck",
+    "db:generate": "bun run --cwd packages/db generate",
+    "db:migrate": "bun run --cwd packages/db migrate",
+    "db:migrate:dev": "bun run --filter '@hoko/db' migrate:dev",
+    "db:migrate:prod": "bun run --filter '@hoko/db' migrate:prod",
+    "db:studio": "bun run --cwd packages/db studio",
+    "icons:gen": "bun scripts/gen-icons.ts",
+    "sounds:gen": "bun scripts/sounds/generate.ts",
+    "ui:add": "bun scripts/ui-add.ts",
+    "test": "bun test",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "prepare": "git config core.hooksPath .githooks"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,jsx,mjs,cjs,json,jsonc,css}": [
+      "biome check --write --no-errors-on-unmatched"
+    ]
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.5.7",
+    "@types/bun": "catalog:",
+    "lint-staged": "^17.2.0",
+    "typescript": "catalog:"
+  }
+}

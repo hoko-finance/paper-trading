@@ -1,0 +1,180 @@
+import type { Messages } from './types';
+
+export const priceAlert = {
+  'price-alert-fired-title': {
+    zh: '{symbol} 价格提醒',
+    en: 'Price alert: {symbol}',
+  },
+  'price-alert-crossed-up': { zh: '上穿 {level}', en: 'Crossed up {level}' },
+  'price-alert-crossed-down': {
+    zh: '下穿 {level}',
+    en: 'Crossed down {level}',
+  },
+  'price-alert-crossed-up-line': {
+    zh: '上穿画线（{level}）',
+    en: 'Crossed up the line ({level})',
+  },
+  'price-alert-crossed-down-line': {
+    zh: '下穿画线（{level}）',
+    en: 'Crossed down the line ({level})',
+  },
+  'price-alert-now': { zh: '现价 {price}', en: 'Now {price}' },
+  'price-alert-late': {
+    zh: '页面曾休眠或断线，这条提醒可能延迟',
+    en: 'The page slept or lost its feed; this alert may be late',
+  },
+  'price-alert-open-chart': {
+    zh: '点击查看图表',
+    en: 'Click to open the chart',
+  },
+  'price-alert-action': { zh: '价格提醒', en: 'Price alert' },
+  'price-alert-add': { zh: '添加提醒', en: 'Add alert' },
+  'price-alert-edit': { zh: '编辑提醒', en: 'Edit alert' },
+  'price-alert-add-at': {
+    zh: '在 {price} 添加提醒',
+    en: 'Add alert at {price}',
+  },
+  'price-alert-title-create': { zh: '添加价格提醒', en: 'Add price alert' },
+  'price-alert-title-edit': { zh: '编辑价格提醒', en: 'Edit price alert' },
+  'price-alert-price': { zh: '价格', en: 'Price' },
+  'price-alert-line-price': { zh: '画线当前价', en: 'Line price now' },
+  'price-alert-line-follows': {
+    zh: '提醒跟着画线走：拖动或修改画线，提醒随之移动；删除画线，提醒一并删除。',
+    en: 'The alert follows the drawing: move or edit the line and it moves too; delete the line and the alert goes with it.',
+  },
+  'price-alert-line-no-value': {
+    zh: '画线没有延伸到当前时间，价格到不了它，这条提醒暂时不会触发',
+    en: "The line doesn't reach the current time, so the price can't cross it and the alert won't fire for now",
+  },
+  'price-alert-condition': { zh: '条件', en: 'Condition' },
+  'price-alert-condition-cross': { zh: '穿越', en: 'Crossing' },
+  'price-alert-condition-cross-up': { zh: '上穿', en: 'Crossing up' },
+  'price-alert-condition-cross-down': { zh: '下穿', en: 'Crossing down' },
+  'price-alert-frequency': { zh: '触发', en: 'Trigger' },
+  'price-alert-frequency-once': { zh: '仅一次', en: 'Only once' },
+  'price-alert-frequency-every': { zh: '每次', en: 'Every time' },
+  'price-alert-cooldown': { zh: '最短间隔', en: 'At most once per' },
+  'price-alert-cooldown-60': { zh: '1 分钟', en: '1 minute' },
+  'price-alert-cooldown-300': { zh: '5 分钟', en: '5 minutes' },
+  'price-alert-cooldown-900': { zh: '15 分钟', en: '15 minutes' },
+  'price-alert-cooldown-3600': { zh: '1 小时', en: '1 hour' },
+  'price-alert-note': { zh: '备注', en: 'Note' },
+  'price-alert-note-placeholder': { zh: '选填', en: 'Optional' },
+  'price-alert-note-too-long': {
+    zh: '备注最多 {n} 个字',
+    en: 'A note can be at most {n} characters',
+  },
+  'price-alert-invalid-price': {
+    zh: '请输入大于 0 的价格',
+    en: 'Enter a price above 0',
+  },
+  'price-alert-open-only': {
+    zh: '仅在 Hoko 页面打开时提醒：关闭所有 Hoko 页面后，这条提醒不会触发。',
+    en: 'Alerts only while a Hoko page is open: with every Hoko page closed, this alert will not fire.',
+  },
+  'price-alert-unsupported': {
+    zh: '这个交易所暂不支持价格提醒（没有实时价格推送），提醒不会触发。',
+    en: "Price alerts aren't available on this exchange yet (no live price feed), so the alert would never fire.",
+  },
+  'price-alert-notify': {
+    zh: '同时发系统通知',
+    en: 'Also send a system notification',
+  },
+  'price-alert-notify-on': {
+    zh: '已允许：Hoko 页面在后台时也会弹出系统通知（对所有提醒生效，可在浏览器的网站设置里关闭）。',
+    en: 'Allowed: a system notification shows while the Hoko page is in the background (for every alert; turn it off in the browser’s site settings).',
+  },
+  'price-alert-notify-denied': {
+    zh: '浏览器没有允许通知，所以只在页面里提醒。要系统通知，请在浏览器的网站设置里允许 Hoko 发通知。',
+    en: "The browser didn't allow notifications, so alerts show in the page only. For system notifications, allow them for Hoko in the browser’s site settings.",
+  },
+  'price-alert-notify-unsupported': {
+    zh: '这个浏览器不支持系统通知，只在页面里提醒。',
+    en: "This browser doesn't support system notifications; alerts show in the page only.",
+  },
+  'price-alert-create': { zh: '创建', en: 'Create' },
+  'price-alert-save': { zh: '保存', en: 'Save' },
+  'price-alert-delete': { zh: '删除', en: 'Delete' },
+  'price-alert-created': { zh: '已添加价格提醒', en: 'Price alert added' },
+  'price-alert-save-failed': {
+    zh: '没能保存：浏览器存储不可用或已满',
+    en: "Couldn't save: browser storage is unavailable or full",
+  },
+  'price-alert-gone': {
+    zh: '这条提醒已不存在（可能在别的标签页里删掉了）',
+    en: 'This alert no longer exists (it may have been deleted in another tab)',
+  },
+  'price-alert-removed-with-line': {
+    zh: '已同时删除这条画线上的 {n} 条提醒',
+    en: 'Also deleted {n} alert(s) on the drawing',
+  },
+  'price-alert-restored-with-line': {
+    zh: '已随画线恢复 {n} 条提醒',
+    en: 'Restored {n} alert(s) with the drawing',
+  },
+  'price-alert-line-not-synced': {
+    zh: '这条画线还没同步到主图，稍后再试',
+    en: "This drawing hasn't reached the main chart yet; try again in a moment",
+  },
+  'price-alert-line-vertical': {
+    zh: '这条画线是竖直的，没有价位，不能添加提醒',
+    en: 'This line is vertical and has no price level, so it can’t carry an alert',
+  },
+  'price-alert-panel': { zh: '价格提醒', en: 'Price alerts' },
+  'price-alert-panel-active': {
+    zh: '价格提醒（{n} 条生效中）',
+    en: 'Price alerts ({n} active)',
+  },
+  'price-alert-panel-note': {
+    zh: '仅在 Hoko 页面打开时提醒；服务端推送（Telegram / Web Push）在后续版本。',
+    en: 'Alerts only fire while a Hoko page is open; server push (Telegram / Web Push) comes in a later version.',
+  },
+  'price-alert-tab-alerts': { zh: '提醒 {n}', en: 'Alerts {n}' },
+  'price-alert-tab-log': { zh: '触发记录', en: 'Firing log' },
+  'price-alert-empty-title': {
+    zh: '还没有价格提醒',
+    en: 'No price alerts yet',
+  },
+  'price-alert-empty-how': {
+    zh: '在图上右键选「添加提醒」，或选中一条画线后点浮条上的铃铛。',
+    en: 'Right-click the chart and choose “Add alert”, or select a drawing and click the bell on its toolbar.',
+  },
+  'price-alert-status-active': { zh: '生效中', en: 'Active' },
+  'price-alert-status-paused': { zh: '已暂停', en: 'Paused' },
+  'price-alert-status-triggered': { zh: '已触发', en: 'Triggered' },
+  'price-alert-pause': { zh: '暂停', en: 'Pause' },
+  'price-alert-resume': { zh: '恢复', en: 'Resume' },
+  'price-alert-rearm': { zh: '重新启用', en: 'Re-enable' },
+  'price-alert-row-edit': { zh: '编辑', en: 'Edit' },
+  'price-alert-level': { zh: '价位 {level}', en: 'Level {level}' },
+  'price-alert-line-level': { zh: '画线 {level}', en: 'Line {level}' },
+  'price-alert-line-ended': {
+    zh: '画线（当前没有价位）',
+    en: 'Line (no level now)',
+  },
+  'price-alert-every-gap': {
+    zh: '每次 · 间隔 {gap}',
+    en: 'Every time · {gap} apart',
+  },
+  'price-alert-created-at': { zh: '创建 {time}', en: 'Created {time}' },
+  'price-alert-last-fired': {
+    zh: '上次触发 {time}',
+    en: 'Last fired {time}',
+  },
+  'price-alert-demo-tag': { zh: '模拟盘', en: 'Demo' },
+  'price-alert-no-feed': {
+    zh: '该交易所暂无实时价格推送，不会触发',
+    en: 'No live price feed on this exchange; it won’t fire',
+  },
+  'price-alert-deleted': { zh: '已删除提醒', en: 'Alert deleted' },
+  'price-alert-undo': { zh: '撤销', en: 'Undo' },
+  'price-alert-log-note': {
+    zh: '最近 {n} 条，只存在这个浏览器里',
+    en: 'The last {n}, kept in this browser only',
+  },
+  'price-alert-log-empty': {
+    zh: '还没有触发过的提醒',
+    en: 'Nothing has fired yet',
+  },
+  'price-alert-log-clear': { zh: '清空记录', en: 'Clear log' },
+} as const satisfies Messages;

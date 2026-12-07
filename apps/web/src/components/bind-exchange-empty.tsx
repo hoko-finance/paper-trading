@@ -1,0 +1,32 @@
+import { Link } from 'react-router-dom';
+import { RegisterExchangePicker } from '@/components/register-exchange-picker';
+import { t } from '@/i18n';
+
+export function BindExchangeEmpty() {
+  return (
+    <div className='mx-auto max-w-360 px-4 py-4 md:px-6 md:py-6'>
+      <div className='flex items-center justify-center px-6 pt-20 pb-22.5'>
+        <div className='w-full max-w-140 text-center'>
+          <img
+            src='/logo.svg'
+            alt='Hoko'
+            className='mx-auto mb-5.5 h-13 w-13 rounded-xl'
+          />
+          <div className='mb-3 font-bold text-[24px]'>
+            {t('shell-connect-exchange-start-trading')}
+          </div>
+          <div className='mb-7 text-[14px] text-muted-foreground leading-[1.7]'>
+            {t('shell-connect-own-exchange-account-funds-stay')}
+          </div>
+          <Link
+            to='/exchange-api'
+            className='mb-3 block rounded-[10px] bg-primary py-4 font-bold text-[16px] text-primary-foreground hover:brightness-108'
+          >
+            {t('shell-connect-exchange-api')}
+          </Link>
+          <RegisterExchangePicker />
+        </div>
+      </div>
+    </div>
+  );
+}
