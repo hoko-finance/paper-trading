@@ -174,6 +174,8 @@ export const FILL_SOUND_DEFAULT = true;
 
 export const ALERT_SOUND_DEFAULT = true;
 
+export const SOUND_IN_SILENT_MODE_DEFAULT = false;
+
 export const DRAFT_RISK_MODES = ['amount', 'costPct'] as const;
 export type DraftRiskMode = (typeof DRAFT_RISK_MODES)[number];
 export const DRAFT_RISK_ENABLED_DEFAULT = false;
@@ -222,6 +224,7 @@ export const tradePrefsDoc = z.looseObject({
   slippagePct: slippagePct.optional(),
   fillSound: z.boolean().optional(),
   alertSound: z.boolean().optional(),
+  soundInSilentMode: z.boolean().optional(),
   draftRisk: draftRiskPrefs.optional(),
 });
 export type TradePrefsDoc = z.infer<typeof tradePrefsDoc>;

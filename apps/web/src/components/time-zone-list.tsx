@@ -12,6 +12,7 @@ import {
 import { Check } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
 import { t } from '@/i18n';
+import { resolveTimeZone } from '@/lib/display-time';
 import { timeZoneOptions } from '@/lib/time-zone-options';
 import {
   updateDisplayTimeZone,
@@ -20,12 +21,19 @@ import {
 
 export function TimeZoneList({
   onPicked,
+  value,
+  onPick,
   className,
 }: {
   onPicked?: () => void;
+  value?: string;
+  onPick?: (zone: string) => void;
   className?: string;
 }) {
-  const current = useDisplayTimeZoneChoice();
+  const display = useDisplayTimeZoneChoice();
+  const current: DisplayTimeZone | string = onPick
+    ? (value ?? display)
+    : display;
   const options = useMemo(() => timeZoneOptions(), []);
   const fixed = options.slice(0, 3);
   const named = options.slice(3);
@@ -37,7 +45,8 @@ export function TimeZoneList({
   const itemValue = (o: (typeof options)[number]) => `${o.label} ${o.keywords}`;
   const currentOption = options.find((o) => o.value === current);
   const pick = (tz: DisplayTimeZone) => {
-    if (tz !== current) updateDisplayTimeZone(tz);
+    if (onPick) onPick(resolveTimeZone(tz));
+    else if (tz !== current) updateDisplayTimeZone(tz);
     onPicked?.();
   };
   const row = (o: (typeof options)[number]) => (

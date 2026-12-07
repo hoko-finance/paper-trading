@@ -23,6 +23,7 @@ const STATUS_RANK: Record<PriceAlertStatus, number> = {
   active: 0,
   triggered: 1,
   paused: 2,
+  expired: 3,
 };
 
 export function groupAlerts(
@@ -77,6 +78,8 @@ export function alertRowActions(
     case 'paused':
       return ['resume', 'edit', 'delete'];
     case 'triggered':
+      return ['rearm', 'edit', 'delete'];
+    case 'expired':
       return ['rearm', 'edit', 'delete'];
   }
 }

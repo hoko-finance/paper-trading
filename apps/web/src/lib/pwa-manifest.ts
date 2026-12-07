@@ -44,7 +44,7 @@ export function manifestIcons(prefix: '' | 'paper-' = '') {
   ];
 }
 
-export const PAPER_SHORT_NAME = 'Hoko Paper';
+export const PAPER_SHORT_NAME = 'Hoko Terminal';
 
 export function paperManifest(lang: Lang) {
   return {

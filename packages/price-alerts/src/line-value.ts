@@ -35,5 +35,14 @@ export function targetLevelAt(
   time: number,
 ): number | undefined {
   if (target.kind === 'price') return Number(target.price);
+  if (target.kind === 'channel') return undefined;
   return lineValueAt(target, time);
+}
+
+export function channelLevels(
+  target: PriceAlertTarget,
+): readonly [lower: number, upper: number] | undefined {
+  return target.kind === 'channel'
+    ? [Number(target.lower), Number(target.upper)]
+    : undefined;
 }

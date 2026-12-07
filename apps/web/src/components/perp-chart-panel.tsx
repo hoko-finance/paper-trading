@@ -1288,6 +1288,7 @@ function PerpBasicChart({
           : undefined
       }
       tick={tick}
+      timeframe={timeframe}
     />
   );
   return (
@@ -1395,6 +1396,7 @@ function PerpBasicChart({
               symbolWatermark={layers.symbolWatermark}
               onSymbolWatermarkChange={(on) => setLayer('symbolWatermark', on)}
               demoWatermark={demoWatermark}
+              paperWatermark={layers.paperWatermark}
               colors={colors}
               onStatus={setStatus}
               onNeedsReload={retry}
@@ -1637,7 +1639,7 @@ export function PerpChartPanel(props: PanelProps) {
   const mode = usePerpChartMode();
   const setMode = useUiStore((s) => s.setPerpChartMode);
   const [timeframe, setTimeframe] = useDefaultTimeframe();
-  const { symbolWatermark } = usePerpChartLayers();
+  const { symbolWatermark, paperWatermark } = usePerpChartLayers();
   const setLayer = useUiStore((s) => s.setPerpChartLayer);
   const modeSwitch = TV_AVAILABLE ? (
     <ChartModeSwitch mode={mode} onChange={setMode} />
@@ -1681,6 +1683,7 @@ export function PerpChartPanel(props: PanelProps) {
               planOrders={overlay.planOrders}
               base={props.base}
               symbolWatermark={symbolWatermark}
+              paperWatermark={paperWatermark}
               onSymbolWatermarkChange={(on) => setLayer('symbolWatermark', on)}
             />
           </Suspense>

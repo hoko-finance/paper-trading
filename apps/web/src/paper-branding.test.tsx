@@ -52,6 +52,8 @@ const {
   setDemoWatermark,
   WATERMARK_BRAND,
 } = await import('./lib/vela/watermark');
+const { DEFAULT_PERP_CHART_LAYERS } = await import('./stores/ui');
+const { PaperModeTag } = await import('./components/status-bar');
 const { LegalConsentCheckbox } = await import('./components/legal-consent');
 const { NOTIFICATION_SETTINGS } = await import('./lib/notifications');
 const { languageRowDesc } = await import('./pages/settings');
@@ -130,16 +132,16 @@ describe('brand', () => {
     },
   );
 
-  test('paper: Hoko Paper Trading, short name Hoko Paper, paper icons', () => {
+  test('paper: Hoko Paper Trading, short name Hoko Terminal, paper icons', () => {
     expect(paperBrand.name).toBe(t('paper-brand-name'));
-    expect(paperBrand.shortName).toBe('Hoko Paper');
+    expect(paperBrand.shortName).toBe('Hoko Terminal');
     expect(paperBrand.logo).toBe(PAPER_ICON.svg);
     expect(paperBrand.appIcon).toBe(PAPER_ICON.pwa192);
     expect(paperBrand.chartMark).toBe('paper-chart-watermark');
+    expect(t(paperBrand.installOpenFromHome)).toContain(paperBrand.shortName);
     for (const key of [
       ...paperBrand.loginTagline,
       paperBrand.installTitle,
-      paperBrand.installOpenFromHome,
       paperBrand.installGuideDesc,
       paperBrand.installHintIos,
     ]) {
@@ -199,7 +201,7 @@ describe('document head', () => {
       PAPER_ICON.appleTouch,
     );
     expect(attr('meta[name="apple-mobile-web-app-title"]', 'content')).toBe(
-      'Hoko Paper',
+      'Hoko Terminal',
     );
     expect(attr('link[rel="manifest"]', 'href')).toBe(
       '/manifest-paper.webmanifest',
@@ -549,6 +551,18 @@ describe('login consent sentence (#1930)', () => {
   );
 });
 
+describe('status bar', () => {
+  test('paper: 「（paper模式）」 fixed after the connection status', () => {
+    const box = render(<PaperModeTag paper />);
+    expect(box.container.textContent).toBe(t('paper-statusbar-mode'));
+  });
+
+  test('live: nothing', () => {
+    const box = render(<PaperModeTag paper={false} />);
+    expect(box.container.textContent).toBe('');
+  });
+});
+
 describe('chart watermark', () => {
   test('live: the demo line, only when the page asks', () => {
     expect(chartMarkLine(false, liveBrand)).toEqual({
@@ -561,13 +575,29 @@ describe('chart watermark', () => {
     });
   });
 
-  test('paper: 「模拟交易」 always on, demo account or not', () => {
+  test('paper: 「模拟交易」 on by default, demo account or not', () => {
     for (const demo of [false, true])
       expect(chartMarkLine(demo, paperBrand)).toEqual({
         text: 'paper-chart-watermark',
         on: true,
       });
     expect(t('paper-chart-watermark')).toBe('Paper Trading');
+  });
+
+  test('paper: the chart setting turns 「模拟交易」 off', () => {
+    expect(DEFAULT_PERP_CHART_LAYERS.paperWatermark).toBe(true);
+    for (const demo of [false, true])
+      expect(chartMarkLine(demo, paperBrand, false)).toEqual({
+        text: 'paper-chart-watermark',
+        on: false,
+      });
+  });
+
+  test('live: the paper setting never touches the demo line', () => {
+    expect(chartMarkLine(true, liveBrand, false)).toEqual({
+      text: 'shell-demo',
+      on: true,
+    });
   });
 
   test('basic chart: the line is mounted with the host text and shown', () => {

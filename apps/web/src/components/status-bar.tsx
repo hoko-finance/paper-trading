@@ -17,6 +17,7 @@ import {
   marketConnectionView,
   STALE_AFTER_MS,
 } from '@/lib/market-connection';
+import { BRAND } from '@/lib/product-brand';
 import { useMarketStore } from '@/stores/market';
 
 export function StatusBar() {
@@ -26,8 +27,9 @@ export function StatusBar() {
       className='fixed inset-x-0 bottom-0 z-30 hidden h-(--statusbar-h) border-border border-t bg-background pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-[11px] text-muted-foreground md:block [&_button:not(:disabled):not(.cursor-help)]:cursor-pointer'
     >
       <div className='mx-auto flex h-full max-w-360 items-center gap-3 px-6'>
-        <div className='flex shrink-0 items-center gap-3'>
+        <div className='flex shrink-0 items-center gap-1'>
           <MarketFeedStatus />
+          <PaperModeTag />
         </div>
         <div className='flex h-full min-w-0 flex-1 items-center'>
           <StatusBarWatchlist />
@@ -40,6 +42,15 @@ export function StatusBar() {
         </div>
       </div>
     </footer>
+  );
+}
+
+export function PaperModeTag({ paper = BRAND.paper }: { paper?: boolean }) {
+  if (!paper) return null;
+  return (
+    <span className='whitespace-nowrap text-muted-foreground'>
+      {t('paper-statusbar-mode')}
+    </span>
   );
 }
 

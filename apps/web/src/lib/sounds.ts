@@ -1,5 +1,9 @@
 import { useEffect } from 'react';
-import { alertSoundNow, fillSoundNow } from '@/lib/trade-prefs';
+import {
+  alertSoundNow,
+  fillSoundNow,
+  soundInSilentModeNow,
+} from '@/lib/trade-prefs';
 
 export type SoundName = 'fill' | 'alert';
 
@@ -13,8 +17,47 @@ const LATE_PLAY_MS = 1500;
 type AudioContextCtor = new () => AudioContext;
 
 let ctx: AudioContext | null = null;
+let ctxSession: SessionType | undefined;
 const buffers = new Map<SoundName, AudioBuffer>();
 const loading = new Map<SoundName, Promise<AudioBuffer | null>>();
+
+type SessionType = 'playback' | 'auto';
+
+interface AudioSessionLike {
+  type: string;
+}
+
+function audioSession(): AudioSessionLike | undefined {
+  const n = (globalThis as { navigator?: { audioSession?: AudioSessionLike } })
+    .navigator;
+  return n?.audioSession;
+}
+
+export function silentModeSettable(): boolean {
+  if (!audioSession()) return false;
+  const n = (globalThis as { navigator?: { maxTouchPoints?: number } })
+    .navigator;
+  return (n?.maxTouchPoints ?? 0) > 0;
+}
+
+function wantedSession(): SessionType {
+  return soundInSilentModeNow() ? 'playback' : 'auto';
+}
+
+function applySession(inGesture: boolean): void {
+  const s = audioSession();
+  if (!s) return;
+  const want = wantedSession();
+  if (s.type !== want) {
+    try {
+      s.type = want;
+    } catch {}
+  }
+  if (inGesture && ctx && ctxSession !== want) {
+    void ctx.close().catch(() => {});
+    ctx = null;
+  }
+}
 
 function audioContext(): AudioContext | null {
   if (ctx) return ctx;
@@ -29,6 +72,7 @@ function audioContext(): AudioContext | null {
   } catch {
     return null;
   }
+  ctxSession = audioSession() ? wantedSession() : undefined;
   return ctx;
 }
 
@@ -69,6 +113,7 @@ function start(c: AudioContext, b: AudioBuffer): void {
 }
 
 export function playSound(name: SoundName): void {
+  applySession(false);
   const c = audioContext();
   if (!c) return;
   resume(c);
@@ -97,6 +142,7 @@ function enabledSounds(): SoundName[] {
 export function unlockSounds(): void {
   const on = enabledSounds();
   if (on.length === 0) return;
+  applySession(true);
   const c = audioContext();
   if (!c) return;
   resume(c);
@@ -121,6 +167,7 @@ export function useSoundUnlock(): void {
 
 export function resetSoundsForTest(): void {
   ctx = null;
+  ctxSession = undefined;
   buffers.clear();
   loading.clear();
 }

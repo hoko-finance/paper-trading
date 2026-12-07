@@ -96,6 +96,15 @@ export const paper = {
     zh: '分类、免打扰（模拟交易只有站内通知）',
     en: 'Categories, quiet hours (paper trading has in-app notifications only)',
   },
+  'paper-chart-watermark-toggle': {
+    zh: '模拟交易水印',
+    en: 'Paper trading watermark',
+  },
+  'paper-chart-watermark-toggle-hint': {
+    zh: '图表背景显示「模拟交易」大字，截图时一看即知不是实盘',
+    en: 'Large “Paper Trading” in the chart background, so screenshots show it is not live',
+  },
+  'paper-statusbar-mode': { zh: '（paper模式）', en: '(paper mode)' },
   'paper-brand-name': { zh: 'Hoko 模拟交易', en: 'Hoko Paper Trading' },
   'paper-document-title': {
     zh: 'Hoko 模拟交易 | 用虚拟资金练习永续合约与期权',
@@ -127,8 +136,8 @@ export const paper = {
     en: 'Add Hoko Paper Trading to your home screen',
   },
   'paper-install-open-from-home': {
-    zh: '回到主屏，从 Hoko Paper 图标打开',
-    en: 'Go to your home screen and open Hoko Paper',
+    zh: '回到主屏，从 Hoko Terminal 图标打开',
+    en: 'Go to your home screen and open Hoko Terminal',
   },
   'paper-install-guide-desc': {
     zh: '添加后从主屏图标打开，全屏无地址栏',

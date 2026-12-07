@@ -66,10 +66,12 @@ export function PriceAlertPanelButton({
   sheet,
   current,
   tick,
+  timeframe,
 }: {
   sheet?: boolean;
   current: AlertChartScope | undefined;
   tick: string | undefined;
+  timeframe?: string | undefined;
 }) {
   const alerts = usePriceAlertsStore((s) => s.alerts);
   const signedIn = usePriceAlertsStore((s) => s.userId !== null);
@@ -142,6 +144,7 @@ export function PriceAlertPanelButton({
         <PriceAlertDialog
           request={editing}
           tick={editTick}
+          timeframe={timeframe}
           onClose={() => setEditing(null)}
         />
       ) : null}
@@ -225,12 +228,14 @@ const STATUS_LABEL: Record<PriceAlertStatus, MessageKey> = {
   active: 'price-alert-status-active',
   paused: 'price-alert-status-paused',
   triggered: 'price-alert-status-triggered',
+  expired: 'price-alert-status-expired',
 };
 
 const STATUS_TONE: Record<PriceAlertStatus, string> = {
   active: 'bg-primary/15 text-primary',
   paused: 'bg-secondary text-muted-foreground',
   triggered: 'bg-warning/15 text-warning',
+  expired: 'bg-secondary text-muted-foreground',
 };
 
 const ACTION_LABEL: Record<AlertRowAction, MessageKey> = {
@@ -282,7 +287,10 @@ function runAction(
       resumePriceAlert(a.id);
       return;
     case 'rearm':
-      rearmPriceAlert(a.id);
+      if (rearmPriceAlert(a.id)) toast.success(t('price-alert-rearmed'));
+      else if (a.end?.kind === 'at' && Date.now() >= a.end.at)
+        toast.error(t('price-alert-rearm-past-end'));
+      else toast.error(t('price-alert-save-failed'));
       return;
     case 'edit':
       onEdit(a.id);
@@ -369,12 +377,17 @@ function AlertList({
 
 function frequencyText(a: PriceAlert): string {
   if (a.frequency.kind === 'once') return t('price-alert-frequency-once');
+  if (a.frequency.kind === 'perBar')
+    return t('price-alert-frequency-per-bar', { tf: a.frequency.timeframe });
   const sec = a.frequency.cooldownSec;
   const key = COOLDOWN_LABEL[sec as AlertCooldown] as MessageKey | undefined;
   return t('price-alert-every-gap', { gap: key ? t(key) : `${sec}s` });
 }
 
 function levelText(a: PriceAlert, now: number, tick: string | undefined) {
+  if (a.target.kind === 'channel') {
+    return `${fmtPrice(Number(a.target.lower), tick)} – ${fmtPrice(Number(a.target.upper), tick)}`;
+  }
   if (a.target.kind === 'price') {
     return t('price-alert-level', {
       level: fmtPrice(Number(a.target.price), tick),
@@ -416,6 +429,9 @@ export function AlertRow({
         className='flex cursor-pointer gap-2 px-2.5 py-2 hover:bg-secondary/50'
       >
         <div className='min-w-0 flex-1'>
+          {a.name ? (
+            <div className='mb-0.5 truncate font-medium text-xs'>{a.name}</div>
+          ) : null}
           <div className='flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs'>
             <span
               className={cn(
@@ -440,6 +456,12 @@ export function AlertRow({
                 {t('price-alert-last-fired', {
                   time: fmtTime(a.lastTriggeredAt),
                 })}
+              </>
+            ) : null}
+            {a.triggerCount ? (
+              <>
+                {' · '}
+                {t('price-alert-fired-count', { n: String(a.triggerCount) })}
               </>
             ) : null}
           </div>

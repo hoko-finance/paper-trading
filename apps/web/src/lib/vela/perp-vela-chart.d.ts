@@ -61,6 +61,7 @@ export interface PerpVelaChartProps {
     symbolWatermark: boolean;
     onSymbolWatermarkChange: (on: boolean) => void;
     demoWatermark?: boolean;
+    paperWatermark?: boolean;
     colors: ThemeColors;
     onStatus: (s: 'loading' | 'ready' | 'error') => void;
     onNeedsReload?: () => void;

@@ -7,7 +7,7 @@ export declare const WATERMARK_BRAND: string;
 export declare const REPLAY_WATERMARK_SETTING = "watermark.replay";
 export declare function watermarkText(vela: string, exchange?: string): string;
 export declare function mountWatermarkBrand(box: HTMLElement, refit?: () => void, exchange?: string, demoText?: string): boolean;
-export declare function chartMarkLine(demoWatermark: boolean, brand?: ProductBrand): {
+export declare function chartMarkLine(demoWatermark: boolean, brand?: ProductBrand, paperWatermark?: boolean): {
     text: MessageKey;
     on: boolean;
 };

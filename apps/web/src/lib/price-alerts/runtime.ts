@@ -1,13 +1,19 @@
-import { evaluate, type PricePoint } from '@hoko/price-alerts';
+import { evaluate, expireIfDue, type PricePoint } from '@hoko/price-alerts';
 import type { PriceAlert, Ticker } from '@hoko/schemas';
 import { tickerChannel, WS_TICKER_EXCHANGES } from '@/lib/market-live';
 import { LIVE_MARK_MAX_AGE_MS } from '@/lib/perp-live-pnl';
 import { type LiveEntry, liveKey, useMarketStore } from '@/stores/market';
 import { acquireLeadership, type LockManagerLike } from './leader';
 import { recordFiringLog } from './log';
-import { recordFiring, usePriceAlertsStore } from './store';
+import {
+  expireDuePriceAlerts,
+  recordFiring,
+  usePriceAlertsStore,
+} from './store';
 
 export const PRICE_ALERT_LATE_GAP_MS = 90_000;
+
+const EXPIRY_CHECK_MS = 15_000;
 
 export function priceAlertSupported(a: Pick<PriceAlert, 'exchange'>): boolean {
   return WS_TICKER_EXCHANGES.has(a.exchange);
@@ -40,6 +46,7 @@ export interface FiredPriceAlert {
 interface Seen {
   point: PricePoint;
   entry: LiveEntry<Ticker>;
+  armedAt: number | undefined;
 }
 
 export class PriceAlertEvaluator {
@@ -58,11 +65,12 @@ export class PriceAlertEvaluator {
       const entry = tickers[liveKey(alert.exchange, alert.env, alert.symbol)];
       if (!entry) continue;
       if (now - entry.at >= LIVE_MARK_MAX_AGE_MS) continue;
-      const prev = this.seen.get(alert.id);
+      const seen = this.seen.get(alert.id);
+      const prev = seen?.armedAt === alert.armedAt ? seen : undefined;
       if (prev?.entry === entry) continue;
       const point = tickerPoint(entry);
       if (!point) continue;
-      this.seen.set(alert.id, { point, entry });
+      this.seen.set(alert.id, { point, entry, armedAt: alert.armedAt });
       const r = evaluate(alert, prev?.point, point, now);
       if (!r.fired) continue;
       fired.push({
@@ -101,6 +109,8 @@ export function startPriceAlertRuntime(
     const run = () => {
       const { userId, alerts } = usePriceAlertsStore.getState();
       if (userId !== opts.userId) return;
+      const t = now();
+      if (alerts.some((a) => expireIfDue(a, t))) expireDuePriceAlerts(t);
       const fired = evaluator.step(
         alerts,
         useMarketStore.getState().tickers,
@@ -120,9 +130,14 @@ export function startPriceAlertRuntime(
         opts.onFire(f);
       }
     };
-    unsubscribe = useMarketStore.subscribe((s, p) => {
+    const off = useMarketStore.subscribe((s, p) => {
       if (s.tickers !== p.tickers) run();
     });
+    const clock = setInterval(run, EXPIRY_CHECK_MS);
+    unsubscribe = () => {
+      off();
+      clearInterval(clock);
+    };
     run();
   };
 

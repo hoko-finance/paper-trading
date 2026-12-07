@@ -108,6 +108,7 @@ export interface PerpChartLayers {
   fills: boolean;
   highLow: boolean;
   symbolWatermark: boolean;
+  paperWatermark: boolean;
   entryButtons: boolean;
   sheetLines: boolean;
 }
@@ -120,6 +121,7 @@ export const DEFAULT_PERP_CHART_LAYERS: PerpChartLayers = {
   fills: true,
   highLow: true,
   symbolWatermark: true,
+  paperWatermark: true,
   entryButtons: false,
   sheetLines: true,
 };

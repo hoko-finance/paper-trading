@@ -17,6 +17,7 @@ import {
   SLIPPAGE_PCT_DEFAULT,
   SLIPPAGE_PCT_MAX,
   SLIPPAGE_PCT_MIN,
+  SOUND_IN_SILENT_MODE_DEFAULT,
   TRADE_PREFS_KEY,
   type TradePrefsDoc,
   tradePrefsDoc,
@@ -49,6 +50,10 @@ export function fillSoundOf(doc: TradePrefsDoc): boolean {
 
 export function alertSoundOf(doc: TradePrefsDoc): boolean {
   return doc.alertSound ?? ALERT_SOUND_DEFAULT;
+}
+
+export function soundInSilentModeOf(doc: TradePrefsDoc): boolean {
+  return doc.soundInSilentMode ?? SOUND_IN_SILENT_MODE_DEFAULT;
 }
 
 export function parseSlippagePct(text: string): number | undefined {
@@ -142,6 +147,14 @@ export function useAlertSound(): boolean {
 
 export function alertSoundNow(): boolean {
   return alertSoundOf(useTradePrefsStore.getState().doc);
+}
+
+export function useSoundInSilentMode(): boolean {
+  return useTradePrefsStore((s) => soundInSilentModeOf(s.doc));
+}
+
+export function soundInSilentModeNow(): boolean {
+  return soundInSilentModeOf(useTradePrefsStore.getState().doc);
 }
 
 export function useDraftRisk(): ResolvedDraftRisk {

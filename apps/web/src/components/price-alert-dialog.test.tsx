@@ -151,6 +151,66 @@ describe('PriceAlertDialog', () => {
     expect(success.mock.calls).toEqual([[t('price-alert-updated')]]);
   });
 
+  test('#2052: custom hours, end time and name open as saved, and save back', () => {
+    const a = createPriceAlert(
+      newAlert({
+        condition: 'above',
+        frequency: { kind: 'every', cooldownSec: 300 },
+        name: 'Breakout',
+        activeWindow: {
+          kind: 'custom',
+          days: [1, 3],
+          startMin: 9 * 60,
+          endMin: 17 * 60 + 30,
+          timeZone: 'America/New_York',
+        },
+        end: { kind: 'count', count: 3 },
+      }),
+    )!;
+    const { ui } = open({ mode: 'edit', id: a.id });
+    const name = ui.getByLabelText(t('price-alert-name')) as HTMLInputElement;
+    expect(name.value).toBe('Breakout');
+    const on = ui
+      .queryAllByRole('button')
+      .filter((el) => el.getAttribute('aria-pressed') === 'true')
+      .map((el) => el.textContent);
+    expect(on).toEqual([
+      t('price-alert-weekday-1'),
+      t('price-alert-weekday-3'),
+    ]);
+    expect(ui.getByText(/New York/)).toBeTruthy();
+    expect(
+      (ui.getByLabelText(t('price-alert-end-count')) as HTMLInputElement).value,
+    ).toBe('3');
+    typeInto(name, 'Breakout 2');
+    submit(ui, 'price-alert-save');
+    expect(alerts()[0]).toMatchObject({
+      name: 'Breakout 2',
+      activeWindow: {
+        kind: 'custom',
+        days: [1, 3],
+        timeZone: 'America/New_York',
+      },
+      end: { kind: 'count', count: 3 },
+    });
+    expect(success.mock.calls).toEqual([[t('price-alert-updated')]]);
+  });
+
+  test('#2052: the name follows the condition until typed; in-app is always on', () => {
+    const { ui } = open({
+      mode: 'create',
+      scope: SCOPE,
+      target: { kind: 'price', price: '100' },
+    });
+    const name = ui.getByLabelText(t('price-alert-name')) as HTMLInputElement;
+    expect(name.value).toContain('BTCUSDT');
+    const inApp = ui.getByRole('checkbox', { name: t('price-alert-in-app') });
+    expect(inApp.getAttribute('data-state')).toBe('checked');
+    expect(inApp.hasAttribute('disabled')).toBe(true);
+    submit(ui, 'price-alert-create');
+    expect('name' in (alerts()[0] ?? {})).toBe(false);
+  });
+
   test('edit: delete, and a save or delete that fails, each get a toast', () => {
     const a = createPriceAlert(newAlert())!;
     const deleting = open({ mode: 'edit', id: a.id });

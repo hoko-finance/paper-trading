@@ -35,6 +35,31 @@ describe('describeFiring', () => {
     expect(firingBody(text)).toBe(`${text.what} · ${text.now}\nbreakout`);
   });
 
+  test('#2051: a name leads; conditions word it their way', () => {
+    const named = describeFiring({
+      alert: fired({ name: 'BTC breakout', condition: 'above' }),
+      direction: 'up',
+      level: 100,
+      price: 101,
+      late: false,
+    });
+    expect(named.title).toBe('BTC breakout');
+    expect(named.what).toBe(t('price-alert-fired-above', { level: '100.00' }));
+    const channel = describeFiring({
+      alert: fired({
+        target: { kind: 'channel', lower: '90', upper: '110' },
+        condition: 'enterChannel',
+      }),
+      direction: 'up',
+      level: 90,
+      price: 95,
+      late: false,
+    });
+    expect(channel.what).toBe(
+      t('price-alert-fired-enter-channel', { lower: '90', upper: '110' }),
+    );
+  });
+
   test('line alert says so; a late firing carries the warning', () => {
     const text = describeFiring({
       alert: fired({

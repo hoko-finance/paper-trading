@@ -80,6 +80,67 @@ describe('priceAlert', () => {
   });
 });
 
+describe('#2051 fields', () => {
+  const channel = { kind: 'channel', lower: '60000', upper: '70000' };
+  test('a channel takes the channel conditions, and only it does', () => {
+    expect(
+      priceAlert.safeParse({
+        ...base,
+        target: channel,
+        condition: 'enterChannel',
+      }).success,
+    ).toBe(true);
+    expect(
+      priceAlert.safeParse({ ...base, target: channel, condition: 'above' })
+        .success,
+    ).toBe(false);
+    expect(
+      priceAlert.safeParse({ ...base, condition: 'insideChannel' }).success,
+    ).toBe(false);
+    expect(
+      priceAlert.safeParse({
+        ...base,
+        target: { ...channel, lower: '70000', upper: '60000' },
+        condition: 'exitChannel',
+      }).success,
+    ).toBe(false);
+  });
+
+  test('name, window, end, per-bar frequency and the counters', () => {
+    const full = {
+      ...base,
+      name: 'BTC above 65k',
+      condition: 'above',
+      frequency: { kind: 'perBar', timeframe: '22m' },
+      activeWindow: {
+        kind: 'custom',
+        days: [1, 2, 3, 4, 5],
+        startMin: 570,
+        endMin: 960,
+        timeZone: 'America/New_York',
+      },
+      end: { kind: 'count', count: 3 },
+      triggerCount: 1,
+      lastBarStart: 1_800_000_000_000,
+      armedAt: 1_800_000_000_000,
+      status: 'expired',
+    };
+    expect(priceAlert.safeParse(full).success).toBe(true);
+    for (const bad of [
+      { frequency: { kind: 'perBar', timeframe: '15x' } },
+      { activeWindow: { ...full.activeWindow, days: [1, 1] } },
+      { activeWindow: { ...full.activeWindow, endMin: 1440 } },
+      { name: '   ' },
+    ]) {
+      expect(priceAlert.safeParse({ ...full, ...bad }).success).toBe(false);
+    }
+  });
+
+  test('a record from before #2051 still parses', () => {
+    expect(priceAlert.safeParse(base).success).toBe(true);
+  });
+});
+
 describe('priceAlertLineTarget', () => {
   test('only the five level-reporting Vela tools', () => {
     expect(

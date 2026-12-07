@@ -27,6 +27,7 @@ export interface PerpTvChartProps {
   planOrders?: readonly PerpPlanOrder[];
   base?: string;
   symbolWatermark?: boolean;
+  paperWatermark?: boolean;
   onSymbolWatermarkChange?: (on: boolean) => void;
 }
 

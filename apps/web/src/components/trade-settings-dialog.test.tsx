@@ -10,6 +10,11 @@ import {
   needsConfirmNow,
   updateConfirmPrefs,
 } from '@/lib/confirm-prefs';
+import {
+  EMPTY_TRADE_PREFS,
+  soundInSilentModeNow,
+  updateTradePrefs,
+} from '@/lib/trade-prefs';
 import { bindShortcutPrefs, VELA_KEY } from '@/lib/vela/chart-keys';
 import { ChartShortcuts } from '@/lib/vela/chart-shortcuts';
 import { useUiStore } from '@/stores/ui';
@@ -592,5 +597,66 @@ describe('tab focus indicator', () => {
       expect(cls).toContain('focus-visible:ring-2');
       expect(cls).toContain('focus-visible:outline-none');
     }
+  });
+});
+
+describe('play in silent mode (iPhone / iPad)', () => {
+  const nav = () => globalThis.navigator as unknown as Record<string, unknown>;
+  afterEach(() => {
+    Reflect.deleteProperty(nav(), 'audioSession');
+    Reflect.deleteProperty(nav(), 'maxTouchPoints');
+    act(() => updateTradePrefs(() => EMPTY_TRADE_PREFS));
+  });
+
+  function onTouchDevice() {
+    Object.defineProperty(nav(), 'audioSession', {
+      configurable: true,
+      value: { type: 'auto' },
+    });
+    Object.defineProperty(nav(), 'maxTouchPoints', {
+      configurable: true,
+      value: 5,
+    });
+  }
+
+  const row = () =>
+    body().getByRole('switch', {
+      name: t('perp-trade-settings-silent-mode-sound'),
+    });
+
+  test('under the two sounds in Orders › feedback, off by default; flips the setting', () => {
+    onTouchDevice();
+    wrap(
+      <TradeSettingsDialog
+        initialTab='orders'
+        chart={{ sheet: false }}
+        onClose={() => {}}
+      />,
+    );
+    const labels = rowLabels();
+    expect(labels.slice(-3)).toEqual([
+      t('perp-trade-settings-fill-sound'),
+      t('perp-trade-settings-alert-sound'),
+      t('perp-trade-settings-silent-mode-sound'),
+    ]);
+    expect(row().getAttribute('aria-checked')).toBe('false');
+    act(() => {
+      fireEvent.click(row());
+    });
+    expect(soundInSilentModeNow()).toBe(true);
+    expect(row().getAttribute('aria-checked')).toBe('true');
+  });
+
+  test('greyed out with both sounds off', () => {
+    onTouchDevice();
+    updateTradePrefs((d) => ({ ...d, fillSound: false, alertSound: false }));
+    wrap(
+      <TradeSettingsDialog
+        initialTab='orders'
+        chart={{ sheet: false }}
+        onClose={() => {}}
+      />,
+    );
+    expect(row().hasAttribute('disabled')).toBe(true);
   });
 });

@@ -1,3 +1,4 @@
+import { expireIfDue } from '@hoko/price-alerts';
 import {
   type PriceAlert,
   type PriceAlertAnchor,
@@ -8,10 +9,15 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 import { firingLogKey, loadFiringLog } from './log';
 
-const KEY_PREFIX = 'hoko:price-alerts:v1:';
+const KEY_PREFIX = 'hoko:price-alerts:v2:';
+const V1_PREFIX = 'hoko:price-alerts:v1:';
 
 export function priceAlertsKey(userId: string): string {
   return `${KEY_PREFIX}${userId}`;
+}
+
+export function priceAlertsV1Key(userId: string): string {
+  return `${V1_PREFIX}${userId}`;
 }
 
 function storage(): Storage | undefined {
@@ -54,7 +60,11 @@ function readStored(userId: string): PriceAlert[] {
   const s = storage();
   if (!s) return [];
   try {
-    return parseStoredAlerts(s.getItem(priceAlertsKey(userId)));
+    const raw = s.getItem(priceAlertsKey(userId));
+    if (raw !== null) return parseStoredAlerts(raw);
+    const v1 = parseStoredAlerts(s.getItem(priceAlertsV1Key(userId)));
+    if (v1.length > 0) writeStored(userId, v1);
+    return v1;
   } catch {
     return [];
   }
@@ -147,7 +157,14 @@ function mutateOne(
 
 export type NewPriceAlert = Omit<
   PriceAlert,
-  'id' | 'status' | 'createdAt' | 'triggeredAt' | 'lastTriggeredAt'
+  | 'id'
+  | 'status'
+  | 'createdAt'
+  | 'triggeredAt'
+  | 'lastTriggeredAt'
+  | 'triggerCount'
+  | 'lastBarStart'
+  | 'armedAt'
 >;
 
 export function createPriceAlert(
@@ -169,15 +186,37 @@ export function createPriceAlert(
 }
 
 export type PriceAlertPatch = Partial<
-  Pick<PriceAlert, 'target' | 'condition' | 'frequency' | 'note'>
+  Pick<
+    PriceAlert,
+    | 'target'
+    | 'condition'
+    | 'frequency'
+    | 'name'
+    | 'note'
+    | 'activeWindow'
+    | 'end'
+  >
 >;
 
-export function updatePriceAlert(id: string, patch: PriceAlertPatch): boolean {
+export function updatePriceAlert(
+  id: string,
+  patch: PriceAlertPatch,
+  now: number = Date.now(),
+): boolean {
   return mutateOne(id, (a) => {
-    const { note, ...rest } = { ...a, ...patch };
-    return note ? { ...rest, note } : rest;
+    const merged: PriceAlert = { ...a, ...patch };
+    for (const k of OPTIONAL_KEYS) {
+      if (k in patch && !patch[k]) delete merged[k];
+    }
+    const rearmed =
+      JSON.stringify(merged.target) !== JSON.stringify(a.target) ||
+      merged.condition !== a.condition;
+    if (!rearmed) return merged;
+    const { lastBarStart: _, ...rest } = merged;
+    return { ...rest, armedAt: now };
   });
 }
+const OPTIONAL_KEYS = ['name', 'note', 'activeWindow', 'end'] as const;
 
 export function removePriceAlert(id: string): boolean {
   return mutate((list) =>
@@ -197,12 +236,28 @@ export function resumePriceAlert(id: string): boolean {
   );
 }
 
-export function rearmPriceAlert(id: string): boolean {
+export function rearmPriceAlert(id: string, now: number = Date.now()): boolean {
   return mutateOne(id, (a) => {
-    if (a.status !== 'triggered') return null;
-    const { triggeredAt: _, ...rest } = a;
-    return { ...rest, status: 'active' };
+    if (a.status !== 'triggered' && a.status !== 'expired') return null;
+    if (a.end?.kind === 'at' && now >= a.end.at) return null;
+    const { triggeredAt: _t, lastBarStart: _b, triggerCount: _c, ...rest } = a;
+    return { ...rest, status: 'active', armedAt: now };
   });
+}
+
+export function expireDuePriceAlerts(now: number = Date.now()): number {
+  let n = 0;
+  mutate((list) => {
+    n = 0;
+    const next = list.map((a) => {
+      const expired = expireIfDue(a, now);
+      if (!expired) return a;
+      n += 1;
+      return expired;
+    });
+    return n > 0 ? next : null;
+  });
+  return n;
 }
 
 export interface DrawingScope {
@@ -268,12 +323,17 @@ export function restorePriceAlerts(alerts: readonly PriceAlert[]): number {
 export function recordFiring(fired: PriceAlert): boolean {
   return mutateOne(fired.id, (cur) => {
     if (cur.status !== 'active') return null;
+    if ((cur.armedAt ?? 0) > (fired.lastTriggeredAt ?? 0)) return null;
     const next: PriceAlert = {
       ...cur,
       status: fired.status,
       lastTriggeredAt: fired.lastTriggeredAt,
     };
     if (fired.triggeredAt !== undefined) next.triggeredAt = fired.triggeredAt;
+    if (fired.triggerCount !== undefined)
+      next.triggerCount = fired.triggerCount;
+    if (fired.lastBarStart !== undefined)
+      next.lastBarStart = fired.lastBarStart;
     return next;
   });
 }

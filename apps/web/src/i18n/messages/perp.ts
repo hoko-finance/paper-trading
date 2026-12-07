@@ -224,6 +224,14 @@ export const perp = {
     zh: '图表上的价格提醒触发时响一声，和成交音不同；切到别的标签页也会响',
     en: 'Plays when a chart price alert triggers, distinct from the fill sound. Also plays when this tab is in the background',
   },
+  'perp-trade-settings-silent-mode-sound': {
+    zh: '静音模式下也响',
+    en: 'Play in silent mode',
+  },
+  'perp-trade-settings-silent-mode-sound-hint': {
+    zh: '默认跟随设备：iPhone / iPad 开着静音时，成交提示音和价格提醒音都不响。打开后静音时照样响，但会像播放视频一样打断其他 App 正在放的音乐',
+    en: 'Off: follows the device, so an iPhone / iPad in silent mode plays neither the fill nor the alert sound. On: they play anyway, and like a video they interrupt music playing in other apps',
+  },
   'perp-chart-open-orders': { zh: '委托订单', en: 'Open orders' },
   'perp-chart-open-orders-hint': {
     zh: '挂单价位线；关掉后图上不能拖线改价',

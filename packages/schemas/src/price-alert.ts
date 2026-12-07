@@ -88,14 +88,52 @@ export const priceAlertLineTarget = z
   });
 export type PriceAlertLineTarget = z.infer<typeof priceAlertLineTarget>;
 
+export const priceAlertChannelTarget = z
+  .strictObject({
+    kind: z.literal('channel'),
+    lower: positiveDecimal,
+    upper: positiveDecimal,
+  })
+  .refine((t) => Number(t.lower) < Number(t.upper), {
+    path: ['upper'],
+    message: 'upper must be above lower',
+  });
+export type PriceAlertChannelTarget = z.infer<typeof priceAlertChannelTarget>;
+
 export const priceAlertTarget = z.discriminatedUnion('kind', [
   priceAlertPriceTarget,
   priceAlertLineTarget,
+  priceAlertChannelTarget,
 ]);
 export type PriceAlertTarget = z.infer<typeof priceAlertTarget>;
 
-export const priceAlertCondition = z.enum(['cross', 'crossUp', 'crossDown']);
+export const PRICE_ALERT_CONDITIONS = [
+  'cross',
+  'crossUp',
+  'crossDown',
+  'above',
+  'below',
+  'enterChannel',
+  'exitChannel',
+  'insideChannel',
+  'outsideChannel',
+] as const;
+export const priceAlertCondition = z.enum(PRICE_ALERT_CONDITIONS);
 export type PriceAlertCondition = z.infer<typeof priceAlertCondition>;
+
+export const CHANNEL_CONDITIONS: ReadonlySet<PriceAlertCondition> = new Set([
+  'enterChannel',
+  'exitChannel',
+  'insideChannel',
+  'outsideChannel',
+]);
+
+export const STATE_CONDITIONS: ReadonlySet<PriceAlertCondition> = new Set([
+  'above',
+  'below',
+  'insideChannel',
+  'outsideChannel',
+]);
 
 export const PRICE_ALERT_MAX_COOLDOWN_SEC = 86_400;
 
@@ -105,26 +143,92 @@ export const priceAlertFrequency = z.discriminatedUnion('kind', [
     kind: z.literal('every'),
     cooldownSec: z.number().int().min(1).max(PRICE_ALERT_MAX_COOLDOWN_SEC),
   }),
+  z.strictObject({
+    kind: z.literal('perBar'),
+    timeframe: z.string().regex(/^[1-9]\d{0,3}[mHDWM]$/),
+  }),
 ]);
 export type PriceAlertFrequency = z.infer<typeof priceAlertFrequency>;
 
-export const priceAlertStatus = z.enum(['active', 'paused', 'triggered']);
+export const priceAlertStatus = z.enum([
+  'active',
+  'paused',
+  'triggered',
+  'expired',
+]);
 export type PriceAlertStatus = z.infer<typeof priceAlertStatus>;
 
 export const PRICE_ALERT_NOTE_MAX_CHARS = 200;
+export const PRICE_ALERT_NAME_MAX_CHARS = 80;
+export const PRICE_ALERT_MAX_END_COUNT = 1000;
 
-export const priceAlert = z.strictObject({
-  id: z.uuid(),
-  exchange: exchangeId,
-  env: priceAlertEnv,
-  symbol: z.string().min(1).max(64),
-  target: priceAlertTarget,
-  condition: priceAlertCondition,
-  frequency: priceAlertFrequency,
-  note: z.string().max(PRICE_ALERT_NOTE_MAX_CHARS).optional(),
-  status: priceAlertStatus,
-  createdAt: timestampMs,
-  triggeredAt: timestampMs.optional(),
-  lastTriggeredAt: timestampMs.optional(),
-});
+const dayMinute = z.number().int().min(0).max(1439);
+
+export const priceAlertActiveWindow = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('always') }),
+  z.strictObject({ kind: z.literal('session') }),
+  z.strictObject({
+    kind: z.literal('custom'),
+    days: z
+      .array(z.number().int().min(1).max(7))
+      .min(1)
+      .max(7)
+      .refine((d) => new Set(d).size === d.length, 'duplicate weekday'),
+    startMin: dayMinute,
+    endMin: dayMinute,
+    timeZone: z.string().min(1).max(64),
+  }),
+]);
+export type PriceAlertActiveWindow = z.infer<typeof priceAlertActiveWindow>;
+
+export const priceAlertEnd = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('never') }),
+  z.strictObject({ kind: z.literal('at'), at: timestampMs }),
+  z.strictObject({
+    kind: z.literal('count'),
+    count: z.number().int().min(1).max(PRICE_ALERT_MAX_END_COUNT),
+  }),
+]);
+export type PriceAlertEnd = z.infer<typeof priceAlertEnd>;
+
+export const priceAlert = z
+  .strictObject({
+    id: z.uuid(),
+    exchange: exchangeId,
+    env: priceAlertEnv,
+    symbol: z.string().min(1).max(64),
+    target: priceAlertTarget,
+    condition: priceAlertCondition,
+    frequency: priceAlertFrequency,
+    name: z.string().trim().min(1).max(PRICE_ALERT_NAME_MAX_CHARS).optional(),
+    note: z.string().max(PRICE_ALERT_NOTE_MAX_CHARS).optional(),
+    activeWindow: priceAlertActiveWindow.optional(),
+    end: priceAlertEnd.optional(),
+    status: priceAlertStatus,
+    createdAt: timestampMs,
+    triggeredAt: timestampMs.optional(),
+    lastTriggeredAt: timestampMs.optional(),
+    triggerCount: z.number().int().min(0).optional(),
+    lastBarStart: timestampMs.optional(),
+    armedAt: timestampMs.optional(),
+  })
+  .superRefine((a, ctx) => {
+    const channel = a.target.kind === 'channel';
+    if (channel !== CHANNEL_CONDITIONS.has(a.condition)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['condition'],
+        message: channel
+          ? 'a channel takes a channel condition'
+          : 'a channel condition needs a channel target',
+      });
+    }
+    if (a.end?.kind === 'count' && a.frequency.kind === 'once') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['end'],
+        message: 'a once alert ends after its one firing',
+      });
+    }
+  });
 export type PriceAlert = z.infer<typeof priceAlert>;

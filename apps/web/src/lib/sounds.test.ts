@@ -4,12 +4,14 @@ import {
   playAlertSound,
   playSound,
   resetSoundsForTest,
+  silentModeSettable,
   unlockSounds,
 } from './sounds';
 import {
   alertSoundOf,
   EMPTY_TRADE_PREFS,
   resolveTradePrefs,
+  soundInSilentModeOf,
   updateTradePrefs,
 } from './trade-prefs';
 
@@ -18,6 +20,7 @@ const savedCtx = g.AudioContext;
 const savedFetch = g.fetch;
 
 let created: number;
+let closed: number;
 let resumed: number;
 let decoded: string[];
 let started: string[];
@@ -29,6 +32,7 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(() => {
   created = 0;
+  closed = 0;
   resumed = 0;
   decoded = [];
   started = [];
@@ -48,6 +52,10 @@ beforeEach(() => {
     destination = {};
     constructor() {
       created++;
+    }
+    close() {
+      closed++;
+      return Promise.resolve();
     }
     resume() {
       resumed++;
@@ -188,5 +196,89 @@ describe('the two toggles are independent', () => {
     await settle();
     expect(created).toBe(0);
     expect(fetched).toEqual([]);
+  });
+});
+
+describe('silent mode (iPhone / iPad)', () => {
+  const nav = globalThis.navigator as unknown as Record<string, unknown>;
+  const saved = {
+    audioSession: Object.getOwnPropertyDescriptor(nav, 'audioSession'),
+    maxTouchPoints: Object.getOwnPropertyDescriptor(nav, 'maxTouchPoints'),
+  };
+  let session: { type: string };
+
+  function device(touchPoints: number, api = true) {
+    session = { type: 'auto' };
+    Object.defineProperty(nav, 'audioSession', {
+      configurable: true,
+      value: api ? session : undefined,
+    });
+    Object.defineProperty(nav, 'maxTouchPoints', {
+      configurable: true,
+      value: touchPoints,
+    });
+  }
+
+  afterEach(() => {
+    for (const [k, d] of Object.entries(saved)) {
+      if (d) Object.defineProperty(nav, k, d);
+      else delete nav[k];
+    }
+  });
+
+  test('off unless set: follows the device', () => {
+    expect(soundInSilentModeOf(resolveTradePrefs({}))).toBe(false);
+    expect(
+      soundInSilentModeOf(resolveTradePrefs({ soundInSilentMode: true })),
+    ).toBe(true);
+  });
+
+  test('the row is offered only where silent mode exists', () => {
+    device(5);
+    expect(silentModeSettable()).toBe(true);
+    device(0);
+    expect(silentModeSettable()).toBe(false);
+    device(5, false);
+    expect(silentModeSettable()).toBe(false);
+  });
+
+  test('on: the session plays as media, in a context made after the switch', async () => {
+    device(5);
+    unlockSounds();
+    expect(session.type).toBe('auto');
+    expect(created).toBe(1);
+    updateTradePrefs((d) => ({ ...d, soundInSilentMode: true }));
+    unlockSounds();
+    expect(session.type).toBe('playback');
+    expect(closed).toBe(1);
+    expect(created).toBe(2);
+    await settle();
+    playAlertSound();
+    expect(started).toEqual(['/sounds/alert.mp3']);
+    unlockSounds();
+    expect(created).toBe(2);
+    updateTradePrefs((d) => ({ ...d, soundInSilentMode: false }));
+    unlockSounds();
+    expect(session.type).toBe('auto');
+    expect(created).toBe(3);
+  });
+
+  test('changed outside a gesture (the setting arrives from the server): the type follows, the context stays', () => {
+    device(5);
+    unlockSounds();
+    updateTradePrefs((d) => ({ ...d, soundInSilentMode: true }));
+    playAlertSound();
+    expect(session.type).toBe('playback');
+    expect(closed).toBe(0);
+    expect(created).toBe(1);
+  });
+
+  test('without the API nothing is touched', () => {
+    device(5, false);
+    updateTradePrefs((d) => ({ ...d, soundInSilentMode: true }));
+    unlockSounds();
+    unlockSounds();
+    expect(created).toBe(1);
+    expect(closed).toBe(0);
   });
 });

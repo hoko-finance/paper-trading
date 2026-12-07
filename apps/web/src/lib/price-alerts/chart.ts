@@ -2,11 +2,8 @@ import type { ExchangeId } from '@hoko/schemas';
 import {
   PRICE_ALERT_FIXED_EXTEND,
   PRICE_ALERT_LINE_TOOLS,
-  PRICE_ALERT_NOTE_MAX_CHARS,
   type PriceAlert,
-  type PriceAlertCondition,
   type PriceAlertEnv,
-  type PriceAlertFrequency,
   type PriceAlertLineTarget,
   type PriceAlertLineTool,
   positiveDecimal,
@@ -109,38 +106,11 @@ export const ALERT_COOLDOWNS = [60, 300, 900, 3600] as const;
 export type AlertCooldown = (typeof ALERT_COOLDOWNS)[number];
 export const DEFAULT_ALERT_COOLDOWN: AlertCooldown = 60;
 
-export interface AlertForm {
-  condition: PriceAlertCondition;
-  repeat: boolean;
-  cooldownSec: number;
-  note: string;
-  price: string;
-}
-
-export type AlertFormError = 'price' | 'note';
-
-export function alertFormErrors(
-  form: AlertForm,
-  kind: 'price' | 'line',
-): AlertFormError[] {
-  const out: AlertFormError[] = [];
-  if (kind === 'price' && normalizePrice(form.price) === undefined)
-    out.push('price');
-  if (form.note.trim().length > PRICE_ALERT_NOTE_MAX_CHARS) out.push('note');
-  return out;
-}
-
 export function normalizePrice(text: string): string | undefined {
   const s = text.trim().replace(/,/g, '.');
   if (!/^\d+(\.\d+)?$/.test(s)) return undefined;
   const n = Number(s);
   return n > 0 && Number.isFinite(n) ? decimalOf(n) : undefined;
-}
-
-export function frequencyOf(form: AlertForm): PriceAlertFrequency {
-  return form.repeat
-    ? { kind: 'every', cooldownSec: form.cooldownSec }
-    : { kind: 'once' };
 }
 
 export function alertEnvOf(simulated: boolean): PriceAlertEnv {

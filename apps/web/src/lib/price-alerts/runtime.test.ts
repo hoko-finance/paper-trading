@@ -14,6 +14,7 @@ import {
 import {
   createPriceAlert,
   loadPriceAlerts,
+  priceAlertsKey,
   usePriceAlertsStore,
 } from './store';
 import { fakeLocks, newAlert, T0, tickerFrame } from './test-fixtures';
@@ -104,6 +105,21 @@ describe('PriceAlertEvaluator', () => {
     ev.step([a], entry('99', T0, T0), T0);
     const now = T0 + LIVE_MARK_MAX_AGE_MS + 1;
     expect(ev.step([a], entry('101', T0 + 1, T0 + 1), now)).toEqual([]);
+  });
+
+  test('moved since the last tick (#2051): the next tick primes afresh', () => {
+    const a = make();
+    const ev = new PriceAlertEvaluator();
+    ev.step([a], entry('99', T0), T0);
+    const moved = {
+      ...a,
+      target: { kind: 'price', price: '100.5' },
+      armedAt: T0 + 500,
+    } as const;
+    expect(ev.step([moved], entry('101', T0 + 1000), T0 + 1000)).toEqual([]);
+    expect(ev.step([moved], entry('100', T0 + 2000), T0 + 2000)).toHaveLength(
+      1,
+    );
   });
 
   test('the same frame is evaluated once', () => {
@@ -204,7 +220,7 @@ describe('startPriceAlertRuntime', () => {
     await tick();
     feed('99', now);
     localStorage.setItem(
-      `hoko:price-alerts:v1:${USER}`,
+      priceAlertsKey(USER),
       JSON.stringify([{ ...alert, status: 'paused' }]),
     );
     now += 1000;

@@ -1,5 +1,5 @@
 // Hoko — generated declarations; the source is not public. Elastic License 2.0, see LICENSE at the repository root.
-import type { PriceAlert } from '@hoko/schemas';
+import type { PriceAlert, PriceAlertTarget } from '@hoko/schemas';
 import { type AlertChartScope, type AlertDrawing } from '@/lib/price-alerts/chart';
 import { type DrawingScope } from '@/lib/price-alerts/store';
 import type { OrderLineDraw } from './order-layer';
@@ -51,7 +51,16 @@ export declare function alertIdOfKey(key: string): string | undefined;
 export interface AlertTagDrag {
     id: string;
     price: number;
+    bound?: AlertBound;
 }
+export type AlertBound = 'lower' | 'upper';
+export declare function alertBoundOfKey(key: string): AlertBound | undefined;
 export declare function alertMarkerLines(alerts: readonly PriceAlert[], scope: AlertChartScope, now: number, tick: string | undefined, drag?: AlertTagDrag | null): OrderLineDraw[];
 export declare function alertDropPrice(alert: PriceAlert | undefined, raw: number, tick: string | undefined): string | undefined;
+export declare function alertDropTarget(alert: PriceAlert | undefined, raw: number, tick: string | undefined, bound: AlertBound | undefined): {
+    target: PriceAlertTarget;
+    price: string;
+} | {
+    refused: 'order';
+} | undefined;
 export {};

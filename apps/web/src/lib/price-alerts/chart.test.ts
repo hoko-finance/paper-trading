@@ -1,8 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { PRICE_ALERT_NOTE_MAX_CHARS } from '@hoko/schemas';
 import {
-  type AlertForm,
-  alertFormErrors,
   alertPriceAt,
   alertsOnDrawing,
   decimalOf,
@@ -116,37 +113,7 @@ describe('alertPriceAt', () => {
   });
 });
 
-describe('the dialog checks', () => {
-  const form = (over: Partial<AlertForm> = {}): AlertForm => ({
-    condition: 'cross',
-    repeat: false,
-    cooldownSec: 60,
-    note: '',
-    price: '100',
-    ...over,
-  });
-
-  test('a price alert needs a positive price', () => {
-    expect(alertFormErrors(form(), 'price')).toEqual([]);
-    for (const price of ['', '0', '-1', 'abc', '1e5', '1.2.3'])
-      expect(alertFormErrors(form({ price }), 'price')).toEqual(['price']);
-  });
-
-  test('a line alert ignores the price field', () => {
-    expect(alertFormErrors(form({ price: '' }), 'line')).toEqual([]);
-  });
-
-  test('the note fits the schema', () => {
-    const long = 'x'.repeat(PRICE_ALERT_NOTE_MAX_CHARS + 1);
-    expect(alertFormErrors(form({ note: long }), 'price')).toEqual(['note']);
-    expect(
-      alertFormErrors(
-        form({ note: 'x'.repeat(PRICE_ALERT_NOTE_MAX_CHARS) }),
-        'price',
-      ),
-    ).toEqual([]);
-  });
-
+describe('normalizePrice', () => {
   test('a comma reads as the decimal point', () => {
     expect(normalizePrice(' 82966,5 ')).toBe('82966.5');
   });

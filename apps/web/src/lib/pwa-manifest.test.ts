@@ -70,7 +70,7 @@ describe('paper manifest', () => {
     expect(paperManifest('zh').name).toBe('Hoko 模拟交易');
     for (const l of LANGS) {
       const m = paperManifest(l);
-      expect(m.short_name).toBe('Hoko Paper');
+      expect(m.short_name).toBe('Hoko Terminal');
       expect(m.icons.map((i) => i.src)).toEqual([
         '/paper-pwa-192.png',
         '/paper-pwa-512.png',

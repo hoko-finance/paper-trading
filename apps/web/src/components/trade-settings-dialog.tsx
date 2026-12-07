@@ -32,8 +32,10 @@ import { SlippageSettingRow } from '@/components/slippage-setting';
 import {
   AlertSoundToggleRow,
   FillSoundToggleRow,
+  SilentModeSoundRow,
 } from '@/components/sound-toggles';
 import { type MessageKey, t } from '@/i18n';
+import { BRAND } from '@/lib/product-brand';
 import type { ChartShortcuts } from '@/lib/vela/chart-shortcuts';
 import type {
   ChartVisibility,
@@ -92,6 +94,7 @@ interface LayerRow {
   hint: MessageKey;
   desktopOnly?: boolean;
   sheetOnly?: boolean;
+  paperOnly?: boolean;
 }
 
 const TRADING_LAYER_ROWS: readonly LayerRow[] = [
@@ -140,6 +143,12 @@ const DISPLAY_LAYER_ROWS: readonly LayerRow[] = [
     layer: 'symbolWatermark',
     label: 'perp-chart-symbol-watermark',
     hint: 'perp-chart-symbol-watermark-hint',
+  },
+  {
+    layer: 'paperWatermark',
+    label: 'paper-chart-watermark-toggle',
+    hint: 'paper-chart-watermark-toggle-hint',
+    paperOnly: true,
   },
 ];
 
@@ -247,7 +256,8 @@ function ChartTab({ chart }: { chart: TradeSettingsChartContext }) {
     (visibility ?? NO_VISIBILITY).snapshot,
   );
   const setLayer = useUiStore((s) => s.setPerpChartLayer);
-  const applies = (r: LayerRow) => (sheet ? !r.desktopOnly : !r.sheetOnly);
+  const applies = (r: LayerRow) =>
+    (!r.paperOnly || BRAND.paper) && (sheet ? !r.desktopOnly : !r.sheetOnly);
   const layerRow = (r: LayerRow) => (
     <div key={r.layer} className='flex items-center justify-between gap-4 py-3'>
       <SettingLabel
@@ -341,6 +351,7 @@ function OrdersTab() {
       <SettingsGroup title={t('perp-trade-settings-feedback')}>
         <FillSoundToggleRow id={`${id}-fill-sound`} />
         <AlertSoundToggleRow id={`${id}-alert-sound`} />
+        <SilentModeSoundRow id={`${id}-silent-mode-sound`} />
       </SettingsGroup>
     </>
   );

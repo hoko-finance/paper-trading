@@ -244,6 +244,7 @@
       "name": "@hoko/price-alerts",
       "version": "0.0.1",
       "dependencies": {
+        "@hoko/market-hours": "workspace:*",
         "@hoko/schemas": "workspace:*",
       },
       "devDependencies": {
