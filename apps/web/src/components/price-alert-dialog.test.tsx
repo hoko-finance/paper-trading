@@ -1,9 +1,19 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  spyOn,
+  test,
+} from 'bun:test';
 import { fireEvent, render, within } from '@testing-library/react';
+import { toast } from 'react-toastify';
 import { t } from '@/i18n';
 import {
   createPriceAlert,
   loadPriceAlerts,
+  priceAlertsKey,
   usePriceAlertsStore,
 } from '@/lib/price-alerts/store';
 import { newAlert, T0 } from '@/lib/price-alerts/test-fixtures';
@@ -35,11 +45,19 @@ const submit = (
   key: 'price-alert-create' | 'price-alert-save',
 ) => fireEvent.click(ui.getByRole('button', { name: t(key) }));
 
+let success: ReturnType<typeof spyOn>;
+let error: ReturnType<typeof spyOn>;
 beforeEach(() => {
   localStorage.clear();
   loadPriceAlerts('u1');
+  success = spyOn(toast, 'success');
+  error = spyOn(toast, 'error');
 });
-afterEach(() => loadPriceAlerts(null));
+afterEach(() => {
+  loadPriceAlerts(null);
+  success.mockRestore();
+  error.mockRestore();
+});
 
 describe('PriceAlertDialog', () => {
   test('a price alert: the price is checked, then the alert is created', () => {
@@ -56,6 +74,7 @@ describe('PriceAlertDialog', () => {
     expect(ui.getByText(t('price-alert-invalid-price'))).toBeTruthy();
     expect(alerts()).toEqual([]);
     expect(onClose).not.toHaveBeenCalled();
+    expect(error.mock.calls).toEqual([[t('price-alert-invalid')]]);
 
     typeInto(input, '83000,5');
     submit(ui, 'price-alert-create');
@@ -129,5 +148,27 @@ describe('PriceAlertDialog', () => {
       note: 'breakout',
       target: { kind: 'price', price: '101' },
     });
+    expect(success.mock.calls).toEqual([[t('price-alert-updated')]]);
+  });
+
+  test('edit: delete, and a save or delete that fails, each get a toast', () => {
+    const a = createPriceAlert(newAlert())!;
+    const deleting = open({ mode: 'edit', id: a.id });
+    fireEvent.click(
+      deleting.ui.getByRole('button', { name: t('price-alert-delete') }),
+    );
+    expect(alerts()).toEqual([]);
+    expect(success.mock.calls).toEqual([[t('price-alert-deleted')]]);
+
+    const b = createPriceAlert(newAlert())!;
+    const failing = open({ mode: 'edit', id: b.id });
+    localStorage.setItem(priceAlertsKey('u1'), '[]');
+    submit(failing.ui, 'price-alert-save');
+    expect(error.mock.calls).toEqual([[t('price-alert-save-failed')]]);
+    expect(failing.onClose).not.toHaveBeenCalled();
+    fireEvent.click(
+      failing.ui.getByRole('button', { name: t('price-alert-delete') }),
+    );
+    expect(error.mock.calls.at(-1)).toEqual([t('price-alert-delete-failed')]);
   });
 });

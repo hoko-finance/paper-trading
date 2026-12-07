@@ -96,6 +96,32 @@ export const priceAlert = {
   'price-alert-save': { zh: '保存', en: 'Save' },
   'price-alert-delete': { zh: '删除', en: 'Delete' },
   'price-alert-created': { zh: '已添加价格提醒', en: 'Price alert added' },
+  'price-alert-key-add': { zh: '添加价格提醒', en: 'Add price alert' },
+  'price-alert-key-no-price': {
+    zh: '还没取到价格，稍后再试',
+    en: 'No price yet; try again in a moment',
+  },
+  'price-alert-tag-hint': {
+    zh: '拖动以移动提醒，点击编辑',
+    en: 'Drag to move the alert, click to edit it',
+  },
+  'price-alert-tag-hint-line': {
+    zh: '提醒跟随画线移动，点击编辑',
+    en: 'The alert moves with its drawing; click to edit it',
+  },
+  'price-alert-updated': { zh: '价格提醒已更新', en: 'Price alert updated' },
+  'price-alert-moved': {
+    zh: '价格提醒已改到 {price}',
+    en: 'Price alert moved to {price}',
+  },
+  'price-alert-invalid': {
+    zh: '没有保存：请先修正标红的内容',
+    en: 'Not saved: fix the fields marked in red first',
+  },
+  'price-alert-delete-failed': {
+    zh: '没能删除：浏览器存储不可用或已满',
+    en: "Couldn't delete: browser storage is unavailable or full",
+  },
   'price-alert-save-failed': {
     zh: '没能保存：浏览器存储不可用或已满',
     en: "Couldn't save: browser storage is unavailable or full",

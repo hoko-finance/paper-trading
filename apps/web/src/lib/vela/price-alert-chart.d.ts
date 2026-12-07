@@ -47,5 +47,11 @@ export declare class AlertDrawingSync {
     history(): void;
     replaced(): void;
 }
-export declare function alertMarkerLines(alerts: readonly PriceAlert[], scope: AlertChartScope, now: number, tick: string | undefined): OrderLineDraw[];
+export declare function alertIdOfKey(key: string): string | undefined;
+export interface AlertTagDrag {
+    id: string;
+    price: number;
+}
+export declare function alertMarkerLines(alerts: readonly PriceAlert[], scope: AlertChartScope, now: number, tick: string | undefined, drag?: AlertTagDrag | null): OrderLineDraw[];
+export declare function alertDropPrice(alert: PriceAlert | undefined, raw: number, tick: string | undefined): string | undefined;
 export {};

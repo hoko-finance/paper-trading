@@ -23,6 +23,7 @@ export interface BodyMenuLayout {
     indicators: number;
     toggles: readonly BodyMenuToggle[];
     resetKey?: string | undefined;
+    alertKey?: string | undefined;
 }
 export declare function arrangeBodyMenu(items: readonly MenuItem[], layout: BodyMenuLayout): MenuItem[];
 export interface BodyMenuHost {

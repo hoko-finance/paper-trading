@@ -48,6 +48,10 @@ export interface OrderDragCallbacks {
         can: (key: string) => boolean;
         open: (key: string) => void;
     };
+    labelClick?: {
+        can: (key: string) => boolean;
+        click: (key: string) => void;
+    };
 }
 export declare const BUTTON_DRAG_MIN_PX = 6;
 type Hit = ReturnType<typeof pickGroupHit>;

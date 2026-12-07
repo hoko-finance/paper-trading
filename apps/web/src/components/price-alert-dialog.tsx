@@ -193,7 +193,11 @@ export function PriceAlertDialog({
 
   const submit = () => {
     setTried(true);
-    if (errors.length || (request.mode === 'create' && !supported)) return;
+    if (request.mode === 'create' && !supported) return;
+    if (errors.length) {
+      toast.error(t('price-alert-invalid'));
+      return;
+    }
     const nextTarget: PriceAlertTarget =
       target.kind === 'price'
         ? { kind: 'price', price: normalizePrice(form.price) ?? target.price }
@@ -220,6 +224,7 @@ export function PriceAlertDialog({
         frequency,
         note,
       });
+      if (ok) toast.success(t('price-alert-updated'));
     }
     if (!ok) {
       toast.error(t('price-alert-save-failed'));
@@ -415,7 +420,9 @@ export function PriceAlertDialog({
             <button
               type='button'
               onClick={() => {
-                removePriceAlert(request.id);
+                if (removePriceAlert(request.id))
+                  toast.success(t('price-alert-deleted'));
+                else toast.error(t('price-alert-delete-failed'));
                 onClose();
               }}
               className='basis-20 rounded-lg border border-input py-2.5 text-destructive text-sm'

@@ -16,6 +16,7 @@ export interface OrderLineDraw {
     highlighted: boolean;
     dim?: boolean;
     tagOnly?: boolean;
+    labelSide?: 'left';
     buttons?: readonly {
         id: string;
         text: string;

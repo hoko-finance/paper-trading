@@ -49,6 +49,7 @@ export interface GroupHit {
     closeX0?: number;
     closeX1?: number;
     interactive?: boolean;
+    labelOnly?: boolean;
     buttons?: readonly {
         id: string;
         x0: number;
