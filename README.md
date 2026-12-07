@@ -25,6 +25,10 @@ as a service to others (see below).
 
 English | [中文](README.zh.md)
 
+**Ideas, questions and bug reports are all welcome** —
+[open an issue](https://github.com/hoko-finance/paper-trading/issues/new/choose)
+(see [Feedback and ideas](#feedback-and-ideas)).
+
 ## Run it with Docker
 
 Requirements: Docker with Compose v2, Git.
@@ -109,6 +113,26 @@ Fix: switch to `HOKO_AUTH_MODE=privy` as described above. Do not work around
 the check by rewriting `Host` or stripping the forwarding headers at the
 tunnel or proxy: `local` has no login, so everyone who finds the URL would
 share your account.
+
+## Feedback and ideas
+
+This project grows with the people using it, and issues are the easiest way to
+take part — you don't need to have found a bug.
+[Open an issue](https://github.com/hoko-finance/paper-trading/issues/new/choose)
+and pick one of:
+
+- **💡 Idea or suggestion** — a feature you miss, something that could be
+  easier, a market or exchange you'd like to practice on, a better way to
+  review your trades. Rough, one-line ideas are welcome; we'll work out the
+  details together in the issue.
+- **🐛 Bug report** — something broken, wrong numbers, a confusing error.
+- **❓ Question or feedback** — how something works, why it behaves the way it
+  does, or simply what you like and what gets in your way.
+
+English or Chinese, both are fine. Before opening one, a quick search of
+[existing issues](https://github.com/hoko-finance/paper-trading/issues) helps —
+adding a 👍 or your use case to an existing one counts too. Security problems
+go through [SECURITY.md](SECURITY.md), not public issues.
 
 ## Architecture
 

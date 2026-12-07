@@ -1,0 +1,20 @@
+name: ❓ Question or feedback / 提问与反馈
+description: How do I…? Why does…? Or anything you want to tell us. 怎么用、为什么这样，或者任何想说的。
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        No question is too small, and general feedback (what you like, what confuses you) is just as welcome.
+        问题不分大小；用得顺手或让人困惑的地方，也欢迎直接说。
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question or feedback / 你的问题或反馈
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context / 背景（可选）
+      description: What you were doing, screenshots, your setup. 当时在做什么、截图、运行环境。

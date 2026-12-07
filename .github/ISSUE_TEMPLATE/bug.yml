@@ -1,70 +1,65 @@
-name: Bug report
-description: Something does not behave as expected
+name: 🐛 Bug report / 问题反馈
+description: Something does not work or looks wrong. 哪里不对、报错、和预期不一样。
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        **Security problems do not belong here.** Report them privately as described in SECURITY.md (Security tab → Report a vulnerability).
+        Thanks for taking the time to report this! English or Chinese, both are fine.
+        感谢反馈！中文、英文都可以，写不全也没关系，我们会追问。
 
-        Never paste API keys, secrets, or your `.env` into an issue.
+        Never paste secrets or your `.env` here. 请不要贴 `.env` 或任何密钥。
   - type: textarea
     id: symptom
     attributes:
-      label: What happened
-      description: What you saw. Include error messages, logs and screenshots (with keys and account identifiers removed).
+      label: What happened / 发生了什么
+      description: What you saw. Error messages and screenshots help a lot. 看到的现象，附上报错或截图更好。
     validations:
       required: true
   - type: textarea
     id: repro
     attributes:
-      label: Steps to reproduce
+      label: Steps to reproduce / 复现步骤
       placeholder: |
-        1. Bind an OKX demo-trading API key
-        2. Open the perpetuals page and …
+        1. Open the perpetuals page, BTC, 15m
+        2. Place a limit order at …
         3. …
-    validations:
-      required: true
   - type: textarea
     id: expected
     attributes:
-      label: Expected behavior
-    validations:
-      required: true
+      label: What you expected / 你期望的结果
   - type: dropdown
-    id: env
+    id: area
     attributes:
-      label: Account type
+      label: Where / 在哪一块
+      multiple: true
       options:
-        - Exchange demo / testnet
-        - Live account
-        - Not exchange-related
-    validations:
-      required: true
+        - Perpetuals / 永续
+        - Options / 期权
+        - Take-profit / stop-loss / 止盈止损
+        - Charts & indicators / 图表与指标
+        - Paper wallet & rounds / 模拟钱包与每期
+        - Analytics & trade notes / 复盘与交易笔记
+        - Install, Docker & update.sh / 安装、Docker 与更新
+        - Login / 登录
+        - Other / 其他
   - type: dropdown
-    id: exchange
+    id: feed
     attributes:
-      label: Exchange
+      label: Price feed / 行情来源
       multiple: true
       options:
         - OKX
         - Bitget
         - Deribit
-        - Not exchange-related
+        - Not sure / 不确定
   - type: input
     id: version
     attributes:
-      label: Version
-      description: The commit you are running (`git rev-parse --short HEAD`), and the upstream revision named in that export commit if you know it.
-    validations:
-      required: true
+      label: Version / 版本
+      description: "`git rev-parse --short HEAD` and `source` in `OSS_EXPORT.json`, if you know them. 知道的话填上。"
   - type: textarea
     id: setup
     attributes:
-      label: Setup
-      description: OS, Bun version (`bun --version`), browser, `AUTH_MODE`, and which optional integrations are configured. Do not paste values of secrets.
-  - type: textarea
-    id: notes
-    attributes:
-      label: Anything else
-      description: Where you suspect the problem is, related issues, workarounds you found.
+      label: Setup / 运行环境
+      description: Docker (`./update.sh`) or from source, OS, browser, `HOKO_AUTH_MODE`. 用 Docker 还是源码运行、系统、浏览器、登录模式。

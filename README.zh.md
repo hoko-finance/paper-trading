@@ -19,6 +19,10 @@ Hoko Paper Trading 是**源码公开（source-available）**，不是开源软�
 
 [English](README.md) | 中文
 
+**欢迎提想法、提问和报问题**——
+[开一个 issue](https://github.com/hoko-finance/paper-trading/issues/new/choose)
+（见[反馈与想法](#反馈与想法)）。
+
 ## 用 Docker 运行
 
 需要 Docker（含 Compose v2）与 Git。
@@ -93,6 +97,20 @@ docker compose logs gateway | grep '" 403 '
 
 在 Vela 之上写的图表代码（`apps/web/src/lib/vela/`）以**编译产物**发布（压缩后的 `.js`
 加 `.d.ts` 声明），不含源码。图表功能完全一样，但无法接受修改这个目录的 PR，图表问题请提 issue。
+
+## 反馈与想法
+
+这个项目跟着用它的人一起长，issue 是参与进来最简单的方式——不一定非得是遇到了 bug。
+[开一个 issue](https://github.com/hoko-finance/paper-trading/issues/new/choose)，选一种：
+
+- **💡 想法与建议**——缺的功能、可以更顺手的地方、想练习的品种或交易所、更好的复盘方式。
+  一句话、没想成熟的想法也欢迎，细节我们在 issue 里一起讨论。
+- **🐛 问题反馈**——哪里坏了、数字不对、看不懂的报错。
+- **❓ 提问与反馈**——某个功能怎么用、为什么这样，或者只是说说哪里好用、哪里别扭。
+
+中文、英文都可以。提之前先搜一下[已有的 issue](https://github.com/hoko-finance/paper-trading/issues)
+会更快——在已有的 issue 下点个 👍 或补充你的用法也同样有用。安全问题请按
+[SECURITY.md](SECURITY.md) 私下报告，不要公开提 issue。
 
 ## 架构
 

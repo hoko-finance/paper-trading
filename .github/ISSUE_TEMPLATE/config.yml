@@ -1,1 +1,8 @@
-blank_issues_enabled: false
+# Paper edition only: replaces oss/overlay/.github/ISSUE_TEMPLATE/config.yml.
+# Blank issues stay on: a one-line idea is welcome, the forms are a help,
+# not a gate.
+blank_issues_enabled: true
+contact_links:
+  - name: 🔒 Security problem / 安全问题
+    url: https://github.com/hoko-finance/paper-trading/security/policy
+    about: Report privately, not in a public issue. 请私下报告，不要公开提 issue。
