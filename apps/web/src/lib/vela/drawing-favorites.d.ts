@@ -16,3 +16,6 @@ export interface LeftToolbar {
 export declare function clampBarPos(pos: Point, box: Size, bar: Size, toolbar?: LeftToolbar): Point;
 export declare function storedBarPos(stored: unknown): Point | null;
 export declare function favoritesBarShown(stored: unknown): boolean;
+export declare function mergeFavoriteOrder(prev: readonly string[], next: readonly string[]): string[];
+export declare function moveFavorite<T>(list: readonly T[], from: number, to: number): T[];
+export declare function reorderTarget(centers: readonly number[], from: number, pointer: number): number;

@@ -179,16 +179,16 @@ export function RichTextEditor<D>({
   return (
     <div
       className={cn(
-        'flex flex-col rounded-md border border-input bg-background focus-within:border-primary',
+        '@container flex flex-col rounded-md border border-input bg-background focus-within:border-primary',
         over && 'border-destructive focus-within:border-destructive',
         className,
       )}
     >
-      <div className='flex shrink-0 items-center gap-0.5 border-input border-b px-1 py-1'>
+      <div className='flex shrink-0 flex-wrap items-center gap-0.5 border-input border-b px-1 py-1'>
         <div
           role='toolbar'
           aria-label={cfg.toolbarLabel}
-          className='flex flex-wrap items-center gap-0.5'
+          className='flex shrink-0 items-center gap-0.5'
         >
           {cfg.tools.map((tool, i) => {
             const spec = TOOLS[tool];
@@ -199,6 +199,7 @@ export function RichTextEditor<D>({
                   <span className='inline-flex'>
                     <Toggle
                       size='sm'
+                      className='@max-[21rem]:h-7 @max-[21rem]:min-w-7 @max-[21rem]:px-1'
                       aria-label={label}
                       pressed={active?.[i] ?? false}
                       disabled={disabled || !editor}
@@ -224,7 +225,8 @@ export function RichTextEditor<D>({
           aria-live='polite'
           title={cfg.charsLabel(length, cfg.maxChars)}
         >
-          {length}/{cfg.maxChars}
+          {length}
+          <span className='@max-[21rem]:hidden'>/{cfg.maxChars}</span>
         </span>
       </div>
       <EditorContent editor={editor} className={cfg.scrollClassName} />

@@ -66,7 +66,12 @@ describe('TradeNoteDialog', () => {
     });
     const save = button(t('trade-note-save')) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
-    body.getByText(`${TRADE_NOTE_MAX_CHARS + 1}/${TRADE_NOTE_MAX_CHARS}`);
+    body.getByText(
+      (_, el) =>
+        el?.getAttribute('aria-live') === 'polite' &&
+        el.textContent ===
+          `${TRADE_NOTE_MAX_CHARS + 1}/${TRADE_NOTE_MAX_CHARS}`,
+    );
     body.getByText(t('trade-note-too-long', { max: TRADE_NOTE_MAX_CHARS }));
     save.click();
     expect(onSave).not.toHaveBeenCalled();
