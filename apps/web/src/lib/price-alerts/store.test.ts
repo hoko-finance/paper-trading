@@ -1,40 +1,38 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
-import { act, renderHook } from '@testing-library/react';
+import type { PriceAlert } from '@hoko/schemas';
 import { setupDom } from '../../test/dom';
+import { useFiringLogStore } from './log';
 import {
+  applyFiredAlert,
   createPriceAlert,
   loadPriceAlerts,
-  parseStoredAlerts,
   pausePriceAlert,
+  priceAlertsBackupKey,
   priceAlertsKey,
+  priceAlertsV1Key,
   rearmPriceAlert,
-  recordFiring,
   removeByDrawing,
   removePriceAlert,
   restorePriceAlerts,
   resumePriceAlert,
+  serverPatchOf,
+  setPriceAlertsTransport,
   updateLineAnchors,
   updatePriceAlert,
   usePriceAlertsStore,
-  usePriceAlertsUser,
 } from './store';
-import { newAlert, T0 } from './test-fixtures';
+import { fakeServer, newAlert, settle, T0 } from './test-fixtures';
 
 setupDom();
 
 const USER = 'did:privy:alice';
-const KEY = priceAlertsKey(USER);
-
-const stored = () => JSON.parse(localStorage.getItem(KEY) ?? '[]');
 const state = () => usePriceAlertsStore.getState().alerts;
 
 const ANCHORS = [
   { time: T0, price: '100' },
   { time: T0 + 60_000, price: '110' },
 ];
-
 const SCOPE = { env: 'live', symbol: 'BTC-USDT-PERP' } as const;
-
 const lineInput = (drawingId = 'd1') =>
   newAlert({
     target: {
@@ -47,298 +45,224 @@ const lineInput = (drawingId = 'd1') =>
     },
   });
 
+let server: ReturnType<typeof fakeServer>;
 let warn: ReturnType<typeof spyOn>;
-beforeEach(() => {
+beforeEach(async () => {
   localStorage.clear();
   warn = spyOn(console, 'warn').mockImplementation(() => {});
-  loadPriceAlerts(USER);
+  server = fakeServer();
+  setPriceAlertsTransport(server.transport);
+  await loadPriceAlerts(USER);
 });
-afterEach(() => {
+afterEach(async () => {
   warn.mockRestore();
-  loadPriceAlerts(null);
+  await loadPriceAlerts(null);
 });
 
-describe('CRUD', () => {
-  test('create saves an active alert, valid under the schema', () => {
-    const a = createPriceAlert(newAlert({ note: 'breakout' }), T0);
+describe('writes: local at once, then the server, in order', () => {
+  test('create shows the alert now and stores it on the server', async () => {
+    const a = createPriceAlert(newAlert(), T0);
     expect(a?.status).toBe('active');
-    expect(a?.createdAt).toBe(T0);
-    expect(stored()).toEqual([a]);
-    expect(state()).toEqual([a!]);
+    expect(state().map((x) => x.id)).toEqual([a?.id ?? '']);
+    await settle();
+    expect(server.rows.get(a?.id ?? '')).toMatchObject({ status: 'active' });
   });
 
-  test('create refuses input the schema rejects, and saves nothing', () => {
-    const bad = createPriceAlert(
-      newAlert({ target: { kind: 'price', price: '-1' } }),
-    );
-    expect(bad).toBeUndefined();
-    expect(localStorage.getItem(KEY)).toBeNull();
+  test('a create and the edit right after reach the server in that order', async () => {
+    const a = createPriceAlert(newAlert(), T0);
+    if (!a) throw new Error('create');
+    expect(updatePriceAlert(a.id, { name: 'Breakout' }, T0)).toBe(true);
+    expect(pausePriceAlert(a.id)).toBe(true);
+    await settle();
+    expect(server.calls.filter((c) => c !== 'list')).toEqual([
+      'create',
+      'patch',
+      'pause',
+    ]);
+    expect(server.rows.get(a.id)).toMatchObject({
+      name: 'Breakout',
+      status: 'paused',
+    });
   });
 
-  test('signed out: nothing is created', () => {
-    loadPriceAlerts(null);
-    expect(createPriceAlert(newAlert())).toBeUndefined();
-  });
-
-  test('update changes the editable fields; an empty note clears it', () => {
-    const a = createPriceAlert(newAlert({ note: 'x' }))!;
-    expect(updatePriceAlert(a.id, { condition: 'crossUp', note: '' })).toBe(
-      true,
-    );
-    const [u] = stored();
-    expect(u.condition).toBe('crossUp');
-    expect('note' in u).toBe(false);
-    expect(u.id).toBe(a.id);
-  });
-
-  test('update refuses a patch that breaks the schema', () => {
-    const a = createPriceAlert(newAlert())!;
+  test('input the schema rejects is refused here and never sent', async () => {
     expect(
-      updatePriceAlert(a.id, {
-        frequency: { kind: 'every', cooldownSec: 0 },
-      }),
-    ).toBe(false);
-    expect(stored()[0].frequency).toEqual({ kind: 'once' });
+      createPriceAlert(newAlert({ condition: 'enterChannel' }), T0),
+    ).toBeUndefined();
+    await settle();
+    expect(server.calls).not.toContain('create');
   });
 
-  test('pause / resume / re-arm follow the status they apply to', () => {
-    const a = createPriceAlert(newAlert())!;
+  test('a write the server refuses reloads the server list', async () => {
+    const a = createPriceAlert(newAlert(), T0);
+    await settle();
+    server.state.fail = true;
+    expect(removePriceAlert(a?.id ?? '')).toBe(true);
+    expect(state()).toHaveLength(0);
+    await settle();
+    server.state.fail = false;
+    await settle();
+    expect(state().map((x) => x.id)).toEqual([a?.id ?? '']);
+  });
+
+  test('pause / resume / re-arm apply only where they make sense', async () => {
+    const a = createPriceAlert(newAlert(), T0);
+    if (!a) throw new Error('create');
     expect(resumePriceAlert(a.id)).toBe(false);
     expect(pausePriceAlert(a.id)).toBe(true);
-    expect(stored()[0].status).toBe('paused');
     expect(rearmPriceAlert(a.id)).toBe(false);
     expect(resumePriceAlert(a.id)).toBe(true);
-    expect(stored()[0].status).toBe('active');
-
-    recordFiring({
-      ...a,
-      status: 'triggered',
-      triggeredAt: T0 + 5,
-      lastTriggeredAt: T0 + 5,
-    });
-    expect(stored()[0].status).toBe('triggered');
-    expect(rearmPriceAlert(a.id)).toBe(true);
-    const [r] = stored();
-    expect(r.status).toBe('active');
-    expect('triggeredAt' in r).toBe(false);
-    expect(r.lastTriggeredAt).toBe(T0 + 5);
+    await settle();
+    expect(server.rows.get(a.id)?.status).toBe('active');
   });
 
-  test('remove', () => {
-    const a = createPriceAlert(newAlert())!;
-    const b = createPriceAlert(newAlert({ symbol: 'ETH-USDT-PERP' }))!;
-    expect(removePriceAlert(a.id)).toBe(true);
-    expect(removePriceAlert(a.id)).toBe(false);
-    expect(stored().map((x: { id: string }) => x.id)).toEqual([b.id]);
+  test('signed out: nothing is created', async () => {
+    await loadPriceAlerts(null);
+    expect(createPriceAlert(newAlert(), T0)).toBeUndefined();
   });
 });
 
-describe('drawing alerts (for #2023)', () => {
-  test('updateLineAnchors moves every alert on that drawing, only that one', () => {
-    const a = createPriceAlert(lineInput('d1'))!;
-    const b = createPriceAlert({ ...lineInput('d1'), condition: 'crossUp' })!;
-    const other = createPriceAlert(lineInput('d2'))!;
-    const anchors = [
-      { time: T0, price: '200' },
-      { time: T0 + 60_000, price: '210' },
-    ];
-    expect(updateLineAnchors(SCOPE, 'd1', anchors, { scale: 'log' })).toBe(
-      true,
-    );
-    const byId = new Map(
-      stored().map((x: { id: string }) => [x.id, x] as const),
-    );
-    for (const id of [a.id, b.id]) {
-      const t = (byId.get(id) as { target: unknown }).target as {
-        anchors: unknown;
-        scale: string;
-      };
-      expect(t.anchors).toEqual(anchors);
-      expect(t.scale).toBe('log');
-    }
+describe('serverPatchOf', () => {
+  test('a clearable key with no value becomes null; absent stays absent', () => {
     expect(
-      (byId.get(other.id) as { target: { anchors: unknown } }).target.anchors,
-    ).toEqual(ANCHORS);
+      serverPatchOf({ name: undefined, note: '', condition: 'crossUp' }),
+    ).toEqual({ name: null, note: null, condition: 'crossUp' });
+    expect(serverPatchOf({ condition: 'crossUp' })).toEqual({
+      condition: 'crossUp',
+    });
   });
 
-  test('a geometry the schema rejects leaves the alerts on the old line', () => {
-    createPriceAlert(lineInput('d1'));
-    const before = stored();
-    expect(
-      updateLineAnchors(SCOPE, 'd1', [
-        { time: T0, price: '1' },
-        { time: T0, price: '2' },
-      ]),
-    ).toBe(false);
-    expect(stored()).toEqual(before);
+  test('an edit clears the note on the page and on the server', async () => {
+    const a = createPriceAlert(newAlert({ note: 'x' }), T0);
+    if (!a) throw new Error('create');
+    updatePriceAlert(a.id, { note: undefined }, T0);
+    expect(state()[0]?.note).toBeUndefined();
+    await settle();
+    expect(server.rows.get(a.id)?.note).toBeUndefined();
   });
+});
 
-  test('same drawing id on another contract or env is another line', () => {
-    const eth = createPriceAlert({
-      ...lineInput('d1'),
-      symbol: 'ETH-USDT-PERP',
-    })!;
-    const demo = createPriceAlert({ ...lineInput('d1'), env: 'demo' })!;
-    const mine = createPriceAlert(lineInput('d1'))!;
+describe('drawing alerts', () => {
+  test('a moved drawing moves its alerts here and on the server', async () => {
+    const a = createPriceAlert(lineInput('d1'), T0);
+    const other = createPriceAlert(lineInput('d2'), T0);
+    await settle();
     const moved = [
-      { time: T0, price: '300' },
-      { time: T0 + 60_000, price: '310' },
+      { time: T0, price: '100' },
+      { time: T0 + 60_000, price: '120' },
     ];
     expect(updateLineAnchors(SCOPE, 'd1', moved)).toBe(true);
-    const anchorsOf = (id: string) =>
-      (
-        stored().find((x: { id: string }) => x.id === id) as {
-          target: { anchors: unknown };
-        }
-      ).target.anchors;
-    expect(anchorsOf(mine.id)).toEqual(moved);
-    expect(anchorsOf(eth.id)).toEqual(ANCHORS);
-    expect(anchorsOf(demo.id)).toEqual(ANCHORS);
-    expect(removeByDrawing(SCOPE, 'd1')).toHaveLength(1);
-    expect(stored().map((x: { id: string }) => x.id)).toEqual([
-      eth.id,
-      demo.id,
-    ]);
-  });
-
-  test('restorePriceAlerts puts removed alerts back as they were, once', () => {
-    const a = createPriceAlert(lineInput('d1'))!;
-    expect(pausePriceAlert(a.id)).toBe(true);
-    const removed = removeByDrawing(SCOPE, 'd1');
-    expect(stored()).toEqual([]);
-    expect(restorePriceAlerts(removed)).toBe(1);
-    expect(stored()).toEqual(removed);
-    expect(stored()[0].status).toBe('paused');
-    expect(restorePriceAlerts(removed)).toBe(0);
-  });
-
-  test('an unchanged geometry is not a write', () => {
-    createPriceAlert(lineInput('d1'));
-    expect(updateLineAnchors(SCOPE, 'd1', ANCHORS)).toBe(false);
-  });
-
-  test('removeByDrawing deletes that drawing’s alerts and says how many', () => {
-    createPriceAlert(lineInput('d1'));
-    createPriceAlert(lineInput('d1'));
-    const keep = createPriceAlert(lineInput('d2'))!;
-    const price = createPriceAlert(newAlert())!;
-    expect(removeByDrawing(SCOPE, 'd1')).toHaveLength(2);
-    expect(removeByDrawing(SCOPE, 'd1')).toEqual([]);
-    expect(stored().map((x: { id: string }) => x.id)).toEqual([
-      keep.id,
-      price.id,
-    ]);
-  });
-});
-
-describe('validation of stored data', () => {
-  test('bad records are dropped and logged, good ones kept', () => {
-    const good = createPriceAlert(newAlert())!;
-    localStorage.setItem(
-      KEY,
-      JSON.stringify([
-        good,
-        { ...good, id: 'not-a-uuid' },
-        { hello: 1 },
-        { ...good, extra: true },
-        good,
-      ]),
-    );
-    loadPriceAlerts(USER);
-    expect(state()).toEqual([good]);
-    expect(warn).toHaveBeenCalled();
-  });
-
-  test('a value that is not a JSON list loads as empty, without throwing', () => {
-    expect(parseStoredAlerts('{oops')).toEqual([]);
-    expect(parseStoredAlerts('{"a":1}')).toEqual([]);
-    expect(parseStoredAlerts(null)).toEqual([]);
-  });
-
-  test('writing on top of a bad stored value rewrites it clean', () => {
-    localStorage.setItem(KEY, '[{"broken":true}]');
-    const a = createPriceAlert(newAlert())!;
-    expect(stored()).toEqual([a]);
-  });
-});
-
-describe('per user and across tabs', () => {
-  test('alerts are kept per user', () => {
-    createPriceAlert(newAlert());
-    loadPriceAlerts('did:privy:bob');
-    expect(state()).toEqual([]);
-    createPriceAlert(newAlert({ symbol: 'ETH-USDT-PERP' }));
-    loadPriceAlerts(USER);
-    expect(state().map((a) => a.symbol)).toEqual(['BTC-USDT-PERP']);
-  });
-
-  test('a write in another tab reaches this one through the storage event', () => {
-    loadPriceAlerts(null);
-    const { unmount } = renderHook(() => usePriceAlertsUser(USER));
-    expect(state()).toEqual([]);
-    const other = {
-      ...newAlert(),
-      id: '00000000-0000-4000-8000-00000000000a',
-      status: 'active',
-      createdAt: T0,
-    };
-    localStorage.setItem(KEY, JSON.stringify([other]));
-    act(() => {
-      window.dispatchEvent(new StorageEvent('storage', { key: KEY }));
-    });
-    expect(state().map((a) => a.id)).toEqual([other.id]);
-    act(() => {
-      window.dispatchEvent(
-        new StorageEvent('storage', { key: priceAlertsKey('x') }),
-      );
-    });
-    expect(state()).toHaveLength(1);
-    unmount();
-    expect(usePriceAlertsStore.getState().userId).toBeNull();
-  });
-
-  test('a write starts from the stored list, not this tab’s stale copy', () => {
-    const mine = createPriceAlert(newAlert())!;
-    const theirs = {
-      ...newAlert({ symbol: 'ETH-USDT-PERP' }),
-      id: '00000000-0000-4000-8000-00000000000b',
-      status: 'active',
-      createdAt: T0,
-    };
-    localStorage.setItem(KEY, JSON.stringify([mine, theirs]));
-    pausePriceAlert(mine.id);
-    expect(stored().map((x: { id: string }) => x.id)).toEqual([
-      mine.id,
-      theirs.id,
-    ]);
-  });
-});
-
-describe('recordFiring', () => {
-  test('saves only the firing’s fields onto the stored record', () => {
-    const a = createPriceAlert(newAlert())!;
-    updatePriceAlert(a.id, { note: 'edited' });
+    const price = (x?: PriceAlert) =>
+      x?.target.kind === 'line' ? x.target.anchors[1]?.price : undefined;
+    expect(price(state().find((x) => x.id === a?.id))).toBe('120');
+    expect(price(state().find((x) => x.id === other?.id))).toBe('110');
+    await settle();
+    expect(price(server.rows.get(a?.id ?? ''))).toBe('120');
     expect(
-      recordFiring({
-        ...a,
-        status: 'triggered',
-        triggeredAt: T0 + 1,
-        lastTriggeredAt: T0 + 1,
-      }),
-    ).toBe(true);
-    const [r] = stored();
-    expect(r.status).toBe('triggered');
-    expect(r.note).toBe('edited');
+      updateLineAnchors({ env: 'live', symbol: 'ETH-USDT-PERP' }, 'd1', [
+        ...moved,
+      ]),
+    ).toBe(false);
   });
 
-  test('a paused or deleted alert stays as the user left it', () => {
-    const a = createPriceAlert(newAlert())!;
-    pausePriceAlert(a.id);
-    const fired = { ...a, lastTriggeredAt: T0 + 1 };
-    expect(recordFiring(fired)).toBe(false);
-    expect(stored()[0].status).toBe('paused');
-    removePriceAlert(a.id);
-    expect(recordFiring(fired)).toBe(false);
-    expect(stored()).toEqual([]);
+  test('a deleted drawing takes its alerts; undo puts them back as they were', async () => {
+    const a = createPriceAlert(lineInput('d1'), T0);
+    await settle();
+    const removed = removeByDrawing(SCOPE, 'd1');
+    expect(removed.map((x) => x.id)).toEqual([a?.id ?? '']);
+    expect(state()).toHaveLength(0);
+    await settle();
+    expect(server.rows.size).toBe(0);
+    expect(restorePriceAlerts(removed)).toBe(1);
+    expect(restorePriceAlerts(removed)).toBe(0);
+    await settle();
+    expect(server.rows.get(a?.id ?? '')).toEqual(removed[0] as PriceAlert);
+  });
+});
+
+describe('the phase-1 browser list', () => {
+  const local = (id: string) => ({
+    ...newAlert(),
+    id,
+    status: 'triggered',
+    createdAt: T0 - 1,
+    triggeredAt: T0,
+    lastTriggeredAt: T0,
+    triggerCount: 1,
+  });
+  const ID = '00000000-0000-4000-8000-0000000000aa';
+
+  test('imported once, as is; v2 emptied (not removed), a backup kept', async () => {
+    await loadPriceAlerts(null);
+    localStorage.setItem(priceAlertsKey(USER), JSON.stringify([local(ID)]));
+    await loadPriceAlerts(USER);
+    expect(server.rows.get(ID)).toMatchObject({ status: 'triggered' });
+    expect(state().map((x) => x.id)).toEqual([ID]);
+    expect(localStorage.getItem(priceAlertsKey(USER))).toBe('[]');
+    expect(
+      JSON.parse(localStorage.getItem(priceAlertsBackupKey(USER)) ?? '[]'),
+    ).toHaveLength(1);
+
+    server.calls.length = 0;
+    await loadPriceAlerts(USER);
+    expect(server.calls).not.toContain('import');
+  });
+
+  test('v1 is read when v2 was never written', async () => {
+    await loadPriceAlerts(null);
+    localStorage.setItem(priceAlertsV1Key(USER), JSON.stringify([local(ID)]));
+    await loadPriceAlerts(USER);
+    expect(server.rows.has(ID)).toBe(true);
+    expect(localStorage.getItem(priceAlertsKey(USER))).toBe('[]');
+  });
+
+  test('a failed import keeps the browser list for the next sign-in', async () => {
+    await loadPriceAlerts(null);
+    localStorage.setItem(priceAlertsKey(USER), JSON.stringify([local(ID)]));
+    server.state.fail = true;
+    await loadPriceAlerts(USER);
+    expect(
+      JSON.parse(localStorage.getItem(priceAlertsKey(USER)) ?? ''),
+    ).toHaveLength(1);
+  });
+});
+
+describe('from the server', () => {
+  test('the list and the firing log load with the user', async () => {
+    const a = createPriceAlert(newAlert(), T0);
+    await settle();
+    server.setFirings([
+      {
+        id: '00000000-0000-4000-8000-0000000000f1',
+        alertId: a?.id ?? '',
+        firedAt: T0,
+        exchange: 'okx',
+        env: 'live',
+        symbol: 'BTC-USDT-PERP',
+        price: 101,
+        level: 100,
+        direction: 'up',
+        late: false,
+      },
+    ]);
+    await loadPriceAlerts(USER);
+    expect(state()).toHaveLength(1);
+    expect(useFiringLogStore.getState().log).toHaveLength(1);
+  });
+
+  test('a pushed firing replaces the alert with the recorded one', async () => {
+    const a = createPriceAlert(newAlert(), T0);
+    await settle();
+    if (!a) throw new Error('create');
+    applyFiredAlert({ ...a, status: 'triggered', triggeredAt: T0 + 5 });
+    expect(state()[0]?.status).toBe('triggered');
+  });
+
+  test('answers for a user who signed out are dropped', async () => {
+    createPriceAlert(newAlert(), T0);
+    await loadPriceAlerts(null);
+    await settle();
+    expect(state()).toHaveLength(0);
+    expect(usePriceAlertsStore.getState().userId).toBeNull();
   });
 });

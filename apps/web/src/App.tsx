@@ -68,6 +68,7 @@ import {
 } from '@/lib/notifications';
 import { useSoundUnlock } from '@/lib/sounds';
 import { identifyUser, resetTelemetryIdentity } from '@/lib/telemetry';
+import { useTpslSoundEvents } from '@/lib/tpsl-sound';
 import { useTradePrefsSync } from '@/lib/trade-prefs';
 import { RegisterRedirectPage } from '@/pages/register-redirect';
 import { desktopNav, mobileTabs } from '@/shell-nav';
@@ -780,6 +781,7 @@ export function App() {
   useDisplayPrefsSync();
   useDisplayTimeZoneChoice();
   useSoundUnlock();
+  useTpslSoundEvents(useAuth().authenticated);
   return (
     <ErrorBoundary>
       <BrowserRouter>

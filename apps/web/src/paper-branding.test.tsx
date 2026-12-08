@@ -413,7 +413,13 @@ describe('notification settings', () => {
 
   test('paper: no account-problem row; expiry as on live (options trade on paper, epic #1997)', () => {
     const rows = paper.notificationRows(NOTIFICATION_SETTINGS);
-    expect(rows.map((r) => r.id)).toEqual(['fill', 'tpsl', 'expiry', 'liq']);
+    expect(rows.map((r) => r.id)).toEqual([
+      'fill',
+      'tpsl',
+      'expiry',
+      'liq',
+      'price',
+    ]);
     for (const r of rows)
       expect(r).toBe(
         NOTIFICATION_SETTINGS.find(

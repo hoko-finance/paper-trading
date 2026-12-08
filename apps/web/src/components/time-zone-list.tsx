@@ -13,7 +13,11 @@ import { Check } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
 import { t } from '@/i18n';
 import { resolveTimeZone } from '@/lib/display-time';
-import { timeZoneOptions } from '@/lib/time-zone-options';
+import {
+  alertTimeZoneOptions,
+  type TimeZoneOption,
+  timeZoneOptions,
+} from '@/lib/time-zone-options';
 import {
   updateDisplayTimeZone,
   useDisplayTimeZoneChoice,
@@ -34,7 +38,11 @@ export function TimeZoneList({
   const current: DisplayTimeZone | string = onPick
     ? (value ?? display)
     : display;
-  const options = useMemo(() => timeZoneOptions(), []);
+  const picking = onPick !== undefined;
+  const options: TimeZoneOption<string>[] = useMemo(
+    () => (picking ? alertTimeZoneOptions() : timeZoneOptions()),
+    [picking],
+  );
   const fixed = options.slice(0, 3);
   const named = options.slice(3);
   const listRef = useRef<HTMLDivElement>(null);
@@ -44,9 +52,9 @@ export function TimeZoneList({
   }, []);
   const itemValue = (o: (typeof options)[number]) => `${o.label} ${o.keywords}`;
   const currentOption = options.find((o) => o.value === current);
-  const pick = (tz: DisplayTimeZone) => {
-    if (onPick) onPick(resolveTimeZone(tz));
-    else if (tz !== current) updateDisplayTimeZone(tz);
+  const pick = (tz: string) => {
+    if (onPick) onPick(resolveTimeZone(tz as DisplayTimeZone));
+    else if (tz !== current) updateDisplayTimeZone(tz as DisplayTimeZone);
     onPicked?.();
   };
   const row = (o: (typeof options)[number]) => (

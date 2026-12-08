@@ -1,100 +1,46 @@
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { setupDom } from '../../test/dom';
+import { beforeEach, expect, test } from 'bun:test';
 import {
-  appendToLog,
-  clearFiringLog,
   FIRING_LOG_MAX,
   type FiringLogEntry,
-  firingLogKey,
-  loadFiringLog,
-  parseFiringLog,
-  recordFiringLog,
+  prependFiring,
+  setFiringLog,
   useFiringLogStore,
 } from './log';
 import { T0 } from './test-fixtures';
 
-setupDom();
-
-const USER = 'did:privy:alice';
-const KEY = firingLogKey(USER);
-
-function entry(i: number, over: Partial<FiringLogEntry> = {}): FiringLogEntry {
-  return {
-    alertId: `a${i}`,
-    firedAt: T0 + i * 1000,
-    exchange: 'okx',
-    env: 'live',
-    symbol: 'BTC-USDT-PERP',
-    price: 100 + i,
-    direction: 'up',
-    ...over,
-  };
-}
-
-const log = () => useFiringLogStore.getState().log;
-
-beforeEach(() => {
-  localStorage.clear();
-  loadFiringLog(USER);
-});
-afterEach(() => loadFiringLog(null));
-
-describe('appendToLog', () => {
-  test('puts the newest first and keeps at most 50', () => {
-    let l: FiringLogEntry[] = [];
-    for (let i = 0; i < FIRING_LOG_MAX + 7; i++) l = appendToLog(l, entry(i));
-    expect(FIRING_LOG_MAX).toBe(50);
-    expect(l).toHaveLength(50);
-    expect(l[0]?.alertId).toBe(`a${FIRING_LOG_MAX + 6}`);
-    expect(l.at(-1)?.alertId).toBe('a7');
-  });
+const entry = (
+  n: number,
+  over: Partial<FiringLogEntry> = {},
+): FiringLogEntry => ({
+  id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+  alertId: '00000000-0000-4000-8000-000000000001',
+  firedAt: T0 + n,
+  exchange: 'okx',
+  env: 'live',
+  symbol: 'BTC-USDT-PERP',
+  price: 101,
+  level: 100,
+  direction: 'up',
+  late: false,
+  ...over,
 });
 
-describe('recordFiringLog', () => {
-  test('stores per user and caps at 50 in storage too', () => {
-    for (let i = 0; i < 60; i++) recordFiringLog(USER, entry(i));
-    const stored = JSON.parse(localStorage.getItem(KEY) ?? '[]');
-    expect(stored).toHaveLength(50);
-    expect(stored[0].alertId).toBe('a59');
-    expect(log()).toEqual(stored);
-  });
+beforeEach(() => setFiringLog([]));
 
-  test("another user's firing is written to their key, not shown here", () => {
-    recordFiringLog('did:privy:bob', entry(1));
-    expect(log()).toEqual([]);
-    expect(localStorage.getItem(KEY)).toBeNull();
-    expect(
-      JSON.parse(localStorage.getItem(firingLogKey('did:privy:bob')) ?? '[]'),
-    ).toHaveLength(1);
-  });
-
-  test('an invalid entry is not stored', () => {
-    recordFiringLog(USER, entry(1, { price: Number.NaN }));
-    expect(log()).toEqual([]);
-  });
+test('a pushed firing goes first; the same one twice stays one line', () => {
+  setFiringLog([entry(1)]);
+  prependFiring(entry(2));
+  prependFiring({ ...entry(2), id: 'another-local-id' });
+  expect(useFiringLogStore.getState().log.map((e) => e.firedAt)).toEqual([
+    T0 + 2,
+    T0 + 1,
+  ]);
 });
 
-test('clearFiringLog empties the signed-in user’s log', () => {
-  recordFiringLog(USER, entry(1));
-  recordFiringLog('did:privy:bob', entry(2));
-  expect(clearFiringLog()).toBe(true);
-  expect(log()).toEqual([]);
-  expect(localStorage.getItem(KEY)).toBeNull();
-  expect(localStorage.getItem(firingLogKey('did:privy:bob'))).not.toBeNull();
-});
-
-describe('parseFiringLog', () => {
-  test('drops bad lines, keeps the rest, applies the cap', () => {
-    const many = Array.from({ length: 55 }, (_, i) => entry(i));
-    const raw = JSON.stringify([{ junk: true }, ...many]);
-    const out = parseFiringLog(raw);
-    expect(out).toHaveLength(50);
-    expect(out[0]?.alertId).toBe('a0');
-  });
-
-  test('not JSON / not a list → empty', () => {
-    expect(parseFiringLog('{')).toEqual([]);
-    expect(parseFiringLog('{}')).toEqual([]);
-    expect(parseFiringLog(null)).toEqual([]);
-  });
+test('kept to FIRING_LOG_MAX, oldest dropped', () => {
+  setFiringLog(Array.from({ length: FIRING_LOG_MAX }, (_, i) => entry(i)));
+  prependFiring(entry(999));
+  const log = useFiringLogStore.getState().log;
+  expect(log).toHaveLength(FIRING_LOG_MAX);
+  expect(log[0]?.firedAt).toBe(T0 + 999);
 });

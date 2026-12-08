@@ -224,13 +224,21 @@ export const perp = {
     zh: '图表上的价格提醒触发时响一声，和成交音不同；切到别的标签页也会响',
     en: 'Plays when a chart price alert triggers, distinct from the fill sound. Also plays when this tab is in the background',
   },
+  'perp-trade-settings-tpsl-sound': {
+    zh: '止盈止损提示音',
+    en: 'TP / SL sound',
+  },
+  'perp-trade-settings-tpsl-sound-hint': {
+    zh: '止盈、止损触发时各响一种声音；止损在保本或盈利时平仓（止损上移过），换成另一种声音。页面开着时才响，后台标签页超过 5 分钟后不响',
+    en: 'A take profit and a stop loss each have their own sound; a stop that closed at break-even or better (moved up) plays a third. Only while a page is open; a tab in the background for over 5 minutes stays silent',
+  },
   'perp-trade-settings-silent-mode-sound': {
     zh: '静音模式下也响',
     en: 'Play in silent mode',
   },
   'perp-trade-settings-silent-mode-sound-hint': {
-    zh: '默认跟随设备：iPhone / iPad 开着静音时，成交提示音和价格提醒音都不响。打开后静音时照样响，但会像播放视频一样打断其他 App 正在放的音乐',
-    en: 'Off: follows the device, so an iPhone / iPad in silent mode plays neither the fill nor the alert sound. On: they play anyway, and like a video they interrupt music playing in other apps',
+    zh: '默认跟随设备：iPhone / iPad 开着静音时，成交、价格提醒、止盈止损提示音都不响。打开后静音时照样响，但会像播放视频一样打断其他 App 正在放的音乐',
+    en: 'Off: follows the device, so an iPhone / iPad in silent mode plays none of the fill, alert or TP / SL sounds. On: they play anyway, and like a video they interrupt music playing in other apps',
   },
   'perp-chart-open-orders': { zh: '委托订单', en: 'Open orders' },
   'perp-chart-open-orders-hint': {

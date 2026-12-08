@@ -6,6 +6,7 @@ export * from './format';
 export * from './i18n';
 export * from './order-fill';
 export * from './position-thread';
+export * from './price-alert';
 export * from './push';
 export * from './quiet-digest';
 export * from './telegram';

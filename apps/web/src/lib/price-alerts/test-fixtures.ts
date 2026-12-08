@@ -1,6 +1,16 @@
-import type { Ticker } from '@hoko/schemas';
-import type { LockManagerLike } from './leader';
-import type { NewPriceAlert } from './store';
+import {
+  applyAlertPatch,
+  moveLineAnchors,
+  pauseAlert,
+  rearmAlert,
+  resumeAlert,
+} from '@hoko/price-alerts';
+import {
+  type PriceAlert,
+  type PriceAlertFiring,
+  priceAlert,
+} from '@hoko/schemas';
+import type { NewPriceAlert, PriceAlertsTransport } from './store';
 
 export const T0 = 1_800_000_000_000;
 
@@ -16,65 +26,105 @@ export function newAlert(over: Partial<NewPriceAlert> = {}): NewPriceAlert {
   };
 }
 
-export function tickerFrame(
-  price: string,
-  ts: number,
-  over: { exchange?: 'okx' | 'bitget'; symbol?: string } = {},
-): Ticker {
-  return {
-    ref: {
-      exchange: over.exchange ?? 'okx',
-      marketType: 'perp',
-      symbol: over.symbol ?? 'BTC-USDT-PERP',
+export function fakeServer() {
+  const rows = new Map<string, PriceAlert>();
+  let firings: PriceAlertFiring[] = [];
+  const calls: string[] = [];
+  const state = { fail: false };
+  const write = <T>(name: string, run: () => T): Promise<T> => {
+    calls.push(name);
+    if (state.fail) return Promise.reject(new Error(`${name} refused`));
+    return Promise.resolve(run());
+  };
+  const update = (id: string, fn: (a: PriceAlert) => PriceAlert | null) => {
+    const cur = rows.get(id);
+    const next = cur ? fn(cur) : null;
+    if (!next) throw new Error('not applicable');
+    rows.set(id, priceAlert.parse(next));
+    return rows.get(id) as PriceAlert;
+  };
+  const onDrawing = (
+    a: PriceAlert,
+    s: { env: string; symbol: string; drawingId: string },
+  ) =>
+    a.target.kind === 'line' &&
+    a.target.drawingId === s.drawingId &&
+    a.env === s.env &&
+    a.symbol === s.symbol;
+  const transport: PriceAlertsTransport = {
+    list: () => {
+      calls.push('list');
+      return Promise.resolve({ alerts: [...rows.values()], firings });
     },
-    last: price,
-    bid: price,
-    ask: price,
-    volume24h: '0',
-    change24hPct: '0',
-    ts,
+    create: (req) =>
+      write('create', () => {
+        const a = priceAlert.parse({ ...req, status: 'active', createdAt: T0 });
+        rows.set(a.id, a);
+        return a;
+      }),
+    patch: (id, patch) =>
+      write('patch', () => update(id, (a) => applyAlertPatch(a, patch, T0))),
+    action: (id, name) =>
+      write(name, () =>
+        update(id, (a) =>
+          name === 'pause'
+            ? pauseAlert(a)
+            : name === 'resume'
+              ? resumeAlert(a)
+              : rearmAlert(a, T0),
+        ),
+      ),
+    remove: (id) => write('remove', () => void rows.delete(id)),
+    import: (list) =>
+      write('import', () => {
+        const added: string[] = [];
+        const existing: string[] = [];
+        for (const a of list) {
+          if (rows.has(a.id)) existing.push(a.id);
+          else {
+            rows.set(a.id, a);
+            added.push(a.id);
+          }
+        }
+        return { added, existing, skipped: [] };
+      }),
+    moveDrawing: (req) =>
+      write('moveDrawing', () => {
+        const out: PriceAlert[] = [];
+        for (const a of rows.values()) {
+          if (!onDrawing(a, req)) continue;
+          const next = moveLineAnchors(a, req.anchors);
+          if (next) {
+            rows.set(a.id, next);
+            out.push(next);
+          }
+        }
+        return out;
+      }),
+    removeDrawing: (req) =>
+      write('removeDrawing', () => {
+        const gone = [...rows.values()].filter((a) => onDrawing(a, req));
+        for (const a of gone) rows.delete(a.id);
+        return gone;
+      }),
+    clearFirings: () =>
+      write('clearFirings', () => {
+        firings = [];
+      }),
+  };
+  return {
+    transport,
+    rows,
+    calls,
+    state,
+    setFirings: (f: PriceAlertFiring[]) => {
+      firings = f;
+    },
   };
 }
 
-interface Waiter {
-  run: () => void;
-  signal?: AbortSignal;
-}
-
-export function fakeLocks(): LockManagerLike {
-  const held = new Set<string>();
-  const queues = new Map<string, Waiter[]>();
-  const pump = (name: string) => {
-    if (held.has(name)) return;
-    const next = queues.get(name)?.shift();
-    if (next) next.run();
-  };
-  return {
-    request(name, options, callback) {
-      return new Promise((resolve, reject) => {
-        const waiter: Waiter = {
-          signal: options.signal,
-          run: () => {
-            held.add(name);
-            void Promise.resolve(callback({ name })).finally(() => {
-              held.delete(name);
-              resolve(undefined);
-              pump(name);
-            });
-          },
-        };
-        options.signal?.addEventListener('abort', () => {
-          const q = queues.get(name) ?? [];
-          const i = q.indexOf(waiter);
-          if (i < 0) return;
-          q.splice(i, 1);
-          reject(new Error('AbortError'));
-        });
-        const q = queues.get(name) ?? [];
-        q.push(waiter);
-        queues.set(name, q);
-        pump(name);
-      });
-    },
-  };
+export async function settle(): Promise<void> {
+  for (let i = 0; i < 10; i += 1) await Promise.resolve();
+  await new Promise((r) => setTimeout(r, 0));
+  for (let i = 0; i < 10; i += 1) await Promise.resolve();
 }

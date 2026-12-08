@@ -667,3 +667,78 @@ describe('Telegram message language', () => {
     expect(markdownOf(noLang)).toContain('在 Hoko 中查看');
   });
 });
+
+describe('per-event delivery channels (#2025)', () => {
+  function fakeDb() {
+    const reads = { push: 0, telegram: 0 };
+    const db = {
+      query: {
+        notifications: { findFirst: async () => undefined },
+        pushSubscriptions: {
+          findMany: async () => {
+            reads.push += 1;
+            return [];
+          },
+        },
+        telegramBindings: {
+          findMany: async () => {
+            reads.telegram += 1;
+            return [];
+          },
+        },
+        users: { findFirst: async () => ({ lang: 'zh' }) },
+      },
+      insert: () => ({
+        values: () => ({
+          onConflictDoNothing: () => ({
+            returning: async () => [{ id: 'x' }],
+          }),
+        }),
+      }),
+    };
+    return { db: db as unknown as Db, reads };
+  }
+  const event = {
+    userId: 'u1',
+    category: 'price' as const,
+    render: () => ({ title: 'BTC 价格提醒' }),
+    dedupeKey: 'price:a1:1',
+  };
+
+  test('absent = every channel', async () => {
+    const f = fakeDb();
+    await emitNotification(f.db, event);
+    expect(f.reads).toEqual({ push: 1, telegram: 1 });
+  });
+
+  test('telegram off → its bindings are never read (no send, no hold)', async () => {
+    const f = fakeDb();
+    await emitNotification(f.db, {
+      ...event,
+      channels: { push: true, telegram: false },
+    });
+    expect(f.reads).toEqual({ push: 1, telegram: 0 });
+  });
+
+  test('push off → its subscriptions are never read', async () => {
+    const f = fakeDb();
+    await emitNotification(f.db, {
+      ...event,
+      channels: { push: false, telegram: true },
+    });
+    expect(f.reads).toEqual({ push: 0, telegram: 1 });
+  });
+
+  test('price is pushable and quiet hours hold it (user decision: not exempt)', () => {
+    const prefs: NotificationPreferences = {
+      categories: {},
+      quietHours: true,
+      tzOffsetMinutes: CST,
+    };
+    expect(shouldDeliver('price', prefs, utc(6))).toBe(true);
+    expect(shouldDeliver('price', prefs, utc(16))).toBe(false);
+    expect(
+      shouldDeliver('price', prefs, utc(16), { bypassQuietHours: true }),
+    ).toBe(true);
+  });
+});

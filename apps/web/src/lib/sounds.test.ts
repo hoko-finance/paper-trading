@@ -105,7 +105,13 @@ describe('loading and playing', () => {
     unlockSounds();
     await settle();
     expect(resumed).toBe(1);
-    expect(fetched.sort()).toEqual(['/sounds/alert.mp3', '/sounds/fill.mp3']);
+    expect(fetched.sort()).toEqual([
+      '/sounds/alert.mp3',
+      '/sounds/fill.mp3',
+      '/sounds/sl-locked.mp3',
+      '/sounds/sl.mp3',
+      '/sounds/tp.mp3',
+    ]);
     expect(started).toEqual([]);
     playFillSound();
     expect(started).toEqual(['/sounds/fill.mp3']);
@@ -162,7 +168,7 @@ describe('failures are silent', () => {
   });
 });
 
-describe('the two toggles are independent', () => {
+describe('the sound toggles are independent', () => {
   test('alert sound is on when never set; an unreadable value falls back', () => {
     expect(alertSoundOf(EMPTY_TRADE_PREFS)).toBe(true);
     expect(alertSoundOf({ alertSound: false })).toBe(false);
@@ -178,7 +184,7 @@ describe('the two toggles are independent', () => {
   });
 
   test('alert off: alert silent, fill still plays; unlock warms only fill', async () => {
-    updateTradePrefs((d) => ({ ...d, alertSound: false }));
+    updateTradePrefs((d) => ({ ...d, alertSound: false, tpslSound: false }));
     unlockSounds();
     await settle();
     expect(fetched).toEqual(['/sounds/fill.mp3']);
@@ -188,8 +194,24 @@ describe('the two toggles are independent', () => {
     expect(started).toEqual(['/sounds/fill.mp3']);
   });
 
-  test('both off: gestures do not even create a context', async () => {
+  test('TP / SL on alone: unlock warms just its three (#2061)', async () => {
     updateTradePrefs((d) => ({ ...d, fillSound: false, alertSound: false }));
+    unlockSounds();
+    await settle();
+    expect(fetched.sort()).toEqual([
+      '/sounds/sl-locked.mp3',
+      '/sounds/sl.mp3',
+      '/sounds/tp.mp3',
+    ]);
+  });
+
+  test('all off: gestures do not even create a context', async () => {
+    updateTradePrefs((d) => ({
+      ...d,
+      fillSound: false,
+      alertSound: false,
+      tpslSound: false,
+    }));
     unlockSounds();
     playFillSound();
     playAlertSound();
@@ -259,8 +281,22 @@ describe('silent mode (iPhone / iPad)', () => {
     expect(created).toBe(2);
     updateTradePrefs((d) => ({ ...d, soundInSilentMode: false }));
     unlockSounds();
-    expect(session.type).toBe('auto');
+    expect(session.type).toBe('ambient');
     expect(created).toBe(3);
+    unlockSounds();
+    playAlertSound();
+    expect(session.type).toBe('ambient');
+    expect(created).toBe(3);
+  });
+
+  test('never turned on: the session is left at the browser default', () => {
+    device(5);
+    unlockSounds();
+    playAlertSound();
+    unlockSounds();
+    expect(session.type).toBe('auto');
+    expect(created).toBe(1);
+    expect(closed).toBe(0);
   });
 
   test('changed outside a gesture (the setting arrives from the server): the type follows, the context stays', () => {

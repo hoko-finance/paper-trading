@@ -1,5 +1,5 @@
-import type { PriceAlert } from '@hoko/schemas';
-import { useEffect, useRef, useState } from 'react';
+import { ACCOUNT_EVENTS_ALIAS, type PriceAlert } from '@hoko/schemas';
+import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { marketWs, useMarketChannels } from '@/hooks/use-market-ws';
@@ -12,22 +12,24 @@ import {
   maxAlertToasts,
   PRICE_ALERT_TOAST_CONTAINER,
 } from '@/lib/price-alerts/alert-toasts';
-import {
-  describeFiring,
-  type FiringText,
-  firingBody,
-} from '@/lib/price-alerts/describe';
+import { describeFiring, type FiringText } from '@/lib/price-alerts/describe';
+import { prependFiring } from '@/lib/price-alerts/log';
 import {
   type FiredPriceAlert,
-  priceAlertChannels,
-  startPriceAlertRuntime,
+  firedFromEvent,
+  logEntryOf,
 } from '@/lib/price-alerts/runtime';
 import {
-  usePriceAlertsStore,
+  applyFiredAlert,
+  setPriceAlertsTransport,
   usePriceAlertsUser,
 } from '@/lib/price-alerts/store';
+import { httpPriceAlertsTransport } from '@/lib/price-alerts/transport';
 import { playAlertSound } from '@/lib/sounds';
+import { playOnce } from '@/lib/tpsl-sound';
 import type { PerpCarryState } from '@/pages/perps';
+
+setPriceAlertsTransport(httpPriceAlertsTransport);
 
 function useAlertUserId(): string | null {
   const { enabled, authenticated, did } = useAuth();
@@ -69,41 +71,6 @@ function AlertToast({ text }: { text: FiringText }) {
   );
 }
 
-function showSystemNotification(
-  f: FiredPriceAlert,
-  text: FiringText,
-  open: () => void,
-): void {
-  if (typeof document === 'undefined' || document.visibilityState !== 'hidden')
-    return;
-  if (typeof Notification === 'undefined') return;
-  if (Notification.permission !== 'granted') return;
-  const body = firingBody(text);
-  const tag = `price-alert:${f.alert.id}:${f.alert.lastTriggeredAt ?? ''}`;
-  try {
-    const n = new Notification(text.title, { body, tag });
-    n.onclick = () => {
-      window.focus();
-      open();
-      n.close();
-    };
-  } catch {
-    const params = new URLSearchParams({
-      ex: f.alert.exchange,
-      symbol: f.alert.symbol,
-    });
-    void navigator.serviceWorker?.ready
-      .then((reg) =>
-        reg.showNotification(text.title, {
-          body,
-          tag,
-          data: { url: `/perps?${params.toString()}` },
-        }),
-      )
-      .catch(() => {});
-  }
-}
-
 function showAlertToast(
   slots: AlertToastSlots,
   f: FiredPriceAlert,
@@ -137,15 +104,7 @@ function showAlertToast(
 export function PriceAlertRuntime() {
   const userId = useAlertUserId();
   usePriceAlertsUser(userId);
-  const [leader, setLeader] = useState(false);
-  const alerts = usePriceAlertsStore((s) => s.alerts);
-  const channels = leader ? priceAlertChannels(alerts) : [];
-  useMarketChannels(channels);
-  const watching = channels.length > 0;
-  useEffect(() => {
-    if (!watching) return;
-    return marketWs.keepAwake();
-  }, [watching]);
+  useMarketChannels(userId ? EVENT_CHANNELS : NO_CHANNELS);
 
   const openChart = useOpenAlertChart();
   const openRef = useRef(openChart);
@@ -154,22 +113,21 @@ export function PriceAlertRuntime() {
   useEffect(() => {
     if (!userId) return;
     const slots = new AlertToastSlots();
-    const stop = startPriceAlertRuntime({
-      userId,
-      onLeaderChange: setLeader,
-      onFire: (f) => {
-        const text = describeFiring(f);
-        const open = () => openRef.current(f.alert);
-        playAlertSound();
-        showAlertToast(slots, f, text, open);
-        showSystemNotification(f, text, open);
-      },
+    return marketWs.onPush(ACCOUNT_EVENTS_ALIAS, (data) => {
+      const got = firedFromEvent(data);
+      if (!got) return;
+      const { event, fired } = got;
+      applyFiredAlert(fired.alert);
+      prependFiring(logEntryOf(event));
+      const text = describeFiring(fired);
+      const open = () => openRef.current(fired.alert);
+      showAlertToast(slots, fired, text, open);
+      void playOnce(event.id, playAlertSound);
     });
-    return () => {
-      stop();
-      setLeader(false);
-    };
   }, [userId]);
 
   return null;
 }
+
+const EVENT_CHANNELS: readonly string[] = [ACCOUNT_EVENTS_ALIAS];
+const NO_CHANNELS: readonly string[] = [];

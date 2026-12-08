@@ -20,6 +20,7 @@
     "@hoko/paper-exchange": "workspace:*",
     "@hoko/paper-venue": "workspace:*",
     "@hoko/position-risk": "workspace:*",
+    "@hoko/price-alerts": "workspace:*",
     "@hoko/schemas": "workspace:*",
     "@hoko/telemetry": "workspace:*",
     "@hoko/tpsl-domain": "workspace:*",

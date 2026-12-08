@@ -73,7 +73,7 @@ async function cachedLookup(
   return value;
 }
 
-const privyDidOf = (userId: string) =>
+export const privyDidOf = (userId: string) =>
   cachedLookup(didCache, userId, (k) => lookup.privyDid(k));
 
 export async function inAccountContext<T>(

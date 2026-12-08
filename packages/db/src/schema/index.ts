@@ -17,6 +17,7 @@ export * from './perp-positions';
 export * from './perp-tpsl-amendments';
 export * from './perp-tpsl-leg-sightings';
 export * from './position-lots';
+export * from './price-alerts';
 export * from './rth-daily-bars';
 export * from './template-propagations';
 export * from './tpsl-templates';

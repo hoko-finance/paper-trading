@@ -10,6 +10,7 @@ import {
   generatedAlertName,
   initialAlertForm,
   windowChoices,
+  withLower,
 } from './form';
 import { T0 } from './test-fixtures';
 
@@ -83,6 +84,15 @@ describe('what a form saves', () => {
       note: undefined,
       activeWindow: undefined,
       end: undefined,
+      channels: { push: true, telegram: true },
+    });
+  });
+
+  test('channels: the form keeps the alert’s choice', () => {
+    const f = form({ channels: { push: false, telegram: true } });
+    expect(formRecord(f, PRICE, '15m', NOW)?.channels).toEqual({
+      push: false,
+      telegram: true,
     });
   });
 
@@ -96,6 +106,32 @@ describe('what a form saves', () => {
     expect(alertFormErrors({ ...f, upper: '80' }, PRICE, NOW)).toEqual([
       'order',
     ]);
+  });
+
+  test('the upper bound starts as the lower bound and follows it until edited', () => {
+    expect(initialAlertForm(PRICE, CTX, undefined, NOW)).toMatchObject({
+      lower: '100',
+      upper: '100',
+    });
+    expect(withLower({ lower: '100', upper: '100' }, '95')).toEqual({
+      lower: '95',
+      upper: '95',
+    });
+    expect(withLower({ lower: '', upper: '' }, '9')).toEqual({
+      lower: '9',
+      upper: '9',
+    });
+    expect(withLower({ lower: '100', upper: '120' }, '95')).toEqual({
+      lower: '95',
+      upper: '120',
+    });
+    expect(
+      alertFormErrors(
+        form({ condition: 'enterChannel', lower: '100', upper: '100' }),
+        PRICE,
+        NOW,
+      ),
+    ).toEqual(['order']);
   });
 
   test('per bar takes the chart interval; once a minute is a 1m bar', () => {

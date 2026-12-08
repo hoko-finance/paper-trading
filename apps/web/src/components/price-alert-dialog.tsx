@@ -1,5 +1,9 @@
 import { targetLevelAt } from '@hoko/price-alerts';
-import type { PriceAlertCondition, PriceAlertTarget } from '@hoko/schemas';
+import type {
+  PriceAlertChannels,
+  PriceAlertCondition,
+  PriceAlertTarget,
+} from '@hoko/schemas';
 import {
   Checkbox,
   cn,
@@ -15,8 +19,9 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from '@hoko/ui';
-import { BellRing, ChevronDown, Info } from 'lucide-react';
+import { BellRing, ChevronDown, MonitorSmartphone, Send } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
   MODAL_FOOT,
@@ -25,6 +30,7 @@ import {
   ModalSheet,
 } from '@/components/modal-sheet';
 import { TimeZoneList } from '@/components/time-zone-list';
+import { HOST } from '@/host-edition';
 import { type MessageKey, t } from '@/i18n';
 import {
   displayTimeZone,
@@ -32,6 +38,12 @@ import {
   parseInputValue,
 } from '@/lib/display-time';
 import { exchangeName } from '@/lib/exchanges';
+import { useTelegramStatus } from '@/lib/notification-feed';
+import {
+  currentPushSubscription,
+  notificationSupport,
+  subscribeToPush,
+} from '@/lib/notifications';
 import {
   ALERT_COOLDOWNS,
   type AlertChartScope,
@@ -54,6 +66,7 @@ import {
   shortSymbol,
   type WindowChoice,
   windowChoices,
+  withLower,
 } from '@/lib/price-alerts/form';
 import { priceAlertSupported } from '@/lib/price-alerts/runtime';
 import {
@@ -64,7 +77,7 @@ import {
   usePriceAlertsStore,
 } from '@/lib/price-alerts/store';
 import { fmtPrice } from '@/lib/price-format';
-import { timeZoneOptions } from '@/lib/time-zone-options';
+import { alertTimeZoneOptions } from '@/lib/time-zone-options';
 
 export type AlertDialogRequest =
   | {
@@ -260,7 +273,7 @@ function TimeZoneSelect({
   const [open, setOpen] = useState(false);
   const label = useMemo(
     () =>
-      timeZoneOptions()
+      alertTimeZoneOptions()
         .slice(3)
         .find((o) => o.value === value)?.label ?? value,
     [value],
@@ -293,70 +306,187 @@ function TimeZoneSelect({
   );
 }
 
-type NotifyState = 'unsupported' | 'default' | 'granted' | 'denied';
+type PushState =
+  | 'checking'
+  | 'subscribed'
+  | 'none'
+  | 'denied'
+  | 'unsupported'
+  | 'failed';
 
-function notifyState(): NotifyState {
-  if (typeof Notification === 'undefined') return 'unsupported';
-  return Notification.permission;
+function usePushState(): [PushState, () => Promise<boolean>] {
+  const [state, setState] = useState<PushState>(() =>
+    notificationSupport().push ? 'checking' : 'unsupported',
+  );
+  useEffect(() => {
+    if (state !== 'checking') return;
+    let alive = true;
+    void currentPushSubscription()
+      .then((sub) => {
+        if (!alive) return;
+        if (sub) setState('subscribed');
+        else
+          setState(
+            typeof Notification !== 'undefined' &&
+              Notification.permission === 'denied'
+              ? 'denied'
+              : 'none',
+          );
+      })
+      .catch(() => alive && setState('none'));
+    return () => {
+      alive = false;
+    };
+  }, [state]);
+  const subscribe = async () => {
+    const r = await subscribeToPush();
+    if (r.ok) {
+      setState('subscribed');
+      return true;
+    }
+    setState(
+      r.reason === 'denied'
+        ? 'denied'
+        : r.reason === 'unsupported' || r.reason === 'not-configured'
+          ? 'unsupported'
+          : 'failed',
+    );
+    return false;
+  };
+  return [state, subscribe];
 }
 
-function NotifyToggle() {
+const PUSH_HINT: Record<PushState, MessageKey> = {
+  checking: 'price-alert-push-hint',
+  subscribed: 'price-alert-push-hint',
+  none: 'price-alert-push-none',
+  denied: 'price-alert-push-denied',
+  unsupported: 'price-alert-push-unsupported',
+  failed: 'price-alert-push-failed',
+};
+
+function ChannelRow({
+  icon,
+  label,
+  hint,
+  warn,
+  checked,
+  disabled,
+  onChange,
+  extra,
+}: {
+  icon: ReactNode;
+  label: string;
+  hint: string;
+  warn?: boolean;
+  checked: boolean;
+  disabled?: boolean;
+  onChange?: (on: boolean) => void;
+  extra?: ReactNode;
+}) {
   const id = useId();
-  const [state, setState] = useState<NotifyState>(notifyState);
-  const [asking, setAsking] = useState(false);
-  const ask = async () => {
-    if (typeof Notification === 'undefined') return;
-    setAsking(true);
-    try {
-      const r = await Notification.requestPermission();
-      setState(r);
-    } catch {
-      setState(notifyState());
-    } finally {
-      setAsking(false);
-    }
-  };
-  const hint =
-    state === 'granted'
-      ? t('price-alert-notify-on')
-      : state === 'denied'
-        ? t('price-alert-notify-denied')
-        : state === 'unsupported'
-          ? t('price-alert-notify-unsupported')
-          : undefined;
   return (
-    <label
-      htmlFor={id}
-      className={cn(
-        'flex gap-2 text-xs leading-relaxed',
-        state === 'default'
-          ? 'cursor-pointer text-foreground'
-          : 'cursor-not-allowed text-muted-foreground',
-      )}
-    >
+    <div className='flex items-start gap-2.5 px-3 py-2 text-sm'>
       <Checkbox
         id={id}
         className='mt-0.5'
-        checked={state === 'granted'}
-        disabled={state !== 'default' || asking}
-        onCheckedChange={(v) => {
-          if (v === true) void ask();
-        }}
+        checked={checked}
+        disabled={disabled}
+        aria-label={label}
+        onCheckedChange={(v) => onChange?.(v === true)}
       />
-      <span>
-        {t('price-alert-notify')}
-        {hint ? (
-          <span
-            className={cn(
-              'block text-[11px]',
-              state === 'denied' ? 'text-warning' : 'text-faint',
+      <span className='mt-px text-muted-foreground'>{icon}</span>
+      <label htmlFor={id} className='flex flex-col leading-tight'>
+        {label}
+        <span
+          className={cn('text-[11px]', warn ? 'text-warning' : 'text-faint')}
+        >
+          {hint}
+          {extra}
+        </span>
+      </label>
+    </div>
+  );
+}
+
+function ChannelsField({
+  value,
+  onChange,
+}: {
+  value: PriceAlertChannels;
+  onChange: (v: PriceAlertChannels) => void;
+}) {
+  const [push, subscribe] = usePushState();
+  const [asking, setAsking] = useState(false);
+  const telegram = useTelegramStatus();
+  const bound = telegram.data?.bindings.some((b) => b.enabled) === true;
+  const tgConfigured = telegram.data?.configured !== false;
+  const settings = (
+    <Link
+      to='/notifications/settings'
+      className='ml-1 text-primary underline-offset-2 hover:underline'
+    >
+      {t('price-alert-channel-setup')}
+    </Link>
+  );
+  return (
+    <div className='flex flex-col divide-y divide-border rounded-lg border border-input'>
+      <ChannelRow
+        icon={<BellRing className='size-4' />}
+        label={t('price-alert-in-app')}
+        hint={t('price-alert-in-app-hint')}
+        checked
+        disabled
+      />
+      {HOST.pushChannels ? (
+        <>
+          <ChannelRow
+            icon={<MonitorSmartphone className='size-4' />}
+            label={t('price-alert-push')}
+            hint={t(PUSH_HINT[push])}
+            warn={
+              value.push &&
+              (push === 'denied' || push === 'failed' || push === 'none')
+            }
+            checked={value.push && push !== 'unsupported'}
+            disabled={asking || push === 'unsupported'}
+            onChange={(on) => {
+              if (!on || push === 'subscribed') {
+                onChange({ ...value, push: on });
+                return;
+              }
+              setAsking(true);
+              void subscribe()
+                .then((ok) => onChange({ ...value, push: ok }))
+                .finally(() => setAsking(false));
+            }}
+          />
+          <ChannelRow
+            icon={<Send className='size-4' />}
+            label='Telegram'
+            hint={t(
+              !tgConfigured
+                ? 'price-alert-telegram-unavailable'
+                : bound
+                  ? 'price-alert-telegram-hint'
+                  : 'price-alert-telegram-unbound',
             )}
-          >
-            {hint}
-          </span>
-        ) : null}
-      </span>
-    </label>
+            warn={
+              value.telegram && tgConfigured && !bound && telegram.isSuccess
+            }
+            checked={value.telegram && tgConfigured}
+            disabled={!tgConfigured}
+            onChange={(on) => onChange({ ...value, telegram: on })}
+            extra={
+              tgConfigured && !bound && telegram.isSuccess ? settings : null
+            }
+          />
+          <div className='px-3 py-1.5 text-[11px] text-faint leading-relaxed'>
+            {t('price-alert-channels-note')}
+          </div>
+        </>
+      ) : null}
+    </div>
   );
 }
 
@@ -508,7 +638,13 @@ export function PriceAlertDialog({
       <input
         id={`${uid}-${key}`}
         value={form[key]}
-        onChange={(e) => set({ [key]: e.target.value })}
+        onChange={(e) =>
+          set(
+            key === 'lower'
+              ? withLower(form, e.target.value)
+              : { [key]: e.target.value },
+          )
+        }
         inputMode='decimal'
         autoComplete='off'
         className={cn(
@@ -546,10 +682,6 @@ export function PriceAlertDialog({
         </div>
 
         <div className={cn(MODAL_SCROLL, 'flex flex-col gap-3.5 py-3.5')}>
-          <div className='flex gap-2 rounded-lg bg-secondary/60 px-3 py-2 text-xs leading-relaxed'>
-            <Info className='mt-0.5 size-3.5 shrink-0 text-primary' />
-            <span>{t('price-alert-open-only')}</span>
-          </div>
           {!supported ? (
             <div className='text-warning text-xs leading-relaxed'>
               {t('price-alert-unsupported')}
@@ -568,7 +700,10 @@ export function PriceAlertDialog({
                   .includes(condition);
                 set(
                   toChannel && !channel
-                    ? { condition, lower: form.price || form.lower }
+                    ? {
+                        condition,
+                        ...withLower(form, form.price || form.lower),
+                      }
                     : !toChannel && channel
                       ? { condition, price: form.lower || form.price }
                       : { condition },
@@ -592,8 +727,8 @@ export function PriceAlertDialog({
             </Field>
           ) : channel ? (
             <div className='grid grid-cols-2 gap-2.5'>
-              {priceInput('upper', t('price-alert-upper'))}
               {priceInput('lower', t('price-alert-lower'))}
+              {priceInput('upper', t('price-alert-upper'))}
               {err('order') ? (
                 <div className='col-span-2 -mt-1 text-[11px] text-destructive'>
                   {err('order')}
@@ -780,25 +915,10 @@ export function PriceAlertDialog({
           </Field>
 
           <Field label={t('price-alert-destinations')}>
-            <div className='flex flex-col divide-y divide-border rounded-lg border border-input'>
-              <div className='flex items-center gap-2.5 px-3 py-2 text-sm'>
-                <Checkbox
-                  checked
-                  disabled
-                  aria-label={t('price-alert-in-app')}
-                />
-                <BellRing className='size-4 text-muted-foreground' />
-                <span className='flex flex-col leading-tight'>
-                  {t('price-alert-in-app')}
-                  <span className='text-[11px] text-faint'>
-                    {t('price-alert-in-app-hint')}
-                  </span>
-                </span>
-              </div>
-              <div className='px-3 py-2'>
-                <NotifyToggle />
-              </div>
-            </div>
+            <ChannelsField
+              value={form.channels}
+              onChange={(channels) => set({ channels })}
+            />
           </Field>
 
           <Field

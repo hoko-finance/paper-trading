@@ -7,22 +7,31 @@ import {
   spyOn,
   test,
 } from 'bun:test';
+import { PAPER_ONLY_BUILD } from '@hoko/schemas';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { t } from '@/i18n';
 import {
   createPriceAlert,
   loadPriceAlerts,
-  priceAlertsKey,
+  setPriceAlertsTransport,
   usePriceAlertsStore,
 } from '@/lib/price-alerts/store';
-import { newAlert, T0 } from '@/lib/price-alerts/test-fixtures';
+import {
+  fakeServer,
+  newAlert,
+  settle,
+  T0,
+} from '@/lib/price-alerts/test-fixtures';
 import { setupDom, typeInto } from '../test/dom';
 import {
   type AlertDialogRequest,
   PriceAlertDialog,
 } from './price-alert-dialog';
 
+afterEach(settle);
 setupDom();
 
 const SCOPE = {
@@ -33,8 +42,15 @@ const SCOPE = {
 
 function open(request: AlertDialogRequest) {
   const onClose = mock(() => {});
+  const client = new QueryClient({
+    defaultOptions: { queries: { enabled: false, retry: false } },
+  });
   const r = render(
-    <PriceAlertDialog request={request} tick='0.1' onClose={onClose} />,
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <PriceAlertDialog request={request} tick='0.1' onClose={onClose} />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
   return { ui: within(r.baseElement as HTMLElement), onClose };
 }
@@ -47,14 +63,15 @@ const submit = (
 
 let success: ReturnType<typeof spyOn>;
 let error: ReturnType<typeof spyOn>;
-beforeEach(() => {
+beforeEach(async () => {
   localStorage.clear();
-  loadPriceAlerts('u1');
+  setPriceAlertsTransport(fakeServer().transport);
+  await loadPriceAlerts('u1');
   success = spyOn(toast, 'success');
   error = spyOn(toast, 'error');
 });
-afterEach(() => {
-  loadPriceAlerts(null);
+afterEach(async () => {
+  await loadPriceAlerts(null);
   success.mockRestore();
   error.mockRestore();
 });
@@ -66,7 +83,7 @@ describe('PriceAlertDialog', () => {
       scope: SCOPE,
       target: { kind: 'price', price: '82966.5' },
     });
-    expect(ui.getByText(t('price-alert-open-only'))).toBeTruthy();
+    expect(ui.queryByText(t('price-alert-panel-note'))).toBeNull();
     const input = ui.getByLabelText(t('price-alert-price')) as HTMLInputElement;
     expect(input.value).toBe('82966.5');
     typeInto(input, '0');
@@ -211,6 +228,24 @@ describe('PriceAlertDialog', () => {
     expect('name' in (alerts()[0] ?? {})).toBe(false);
   });
 
+  test.skipIf(PAPER_ONLY_BUILD)(
+    'channels (#2025): unticking Telegram saves it on the alert',
+    () => {
+      const { ui } = open({
+        mode: 'create',
+        scope: SCOPE,
+        target: { kind: 'price', price: '82966.5' },
+      });
+      const tg = ui.getByRole('checkbox', { name: 'Telegram' });
+      expect(tg.getAttribute('data-state')).toBe('checked');
+      fireEvent.click(tg);
+      const inApp = ui.getByRole('checkbox', { name: t('price-alert-in-app') });
+      expect(inApp.hasAttribute('disabled')).toBe(true);
+      submit(ui, 'price-alert-create');
+      expect(alerts()[0]?.channels).toEqual({ push: true, telegram: false });
+    },
+  );
+
   test('edit: delete, and a save or delete that fails, each get a toast', () => {
     const a = createPriceAlert(newAlert())!;
     const deleting = open({ mode: 'edit', id: a.id });
@@ -222,7 +257,7 @@ describe('PriceAlertDialog', () => {
 
     const b = createPriceAlert(newAlert())!;
     const failing = open({ mode: 'edit', id: b.id });
-    localStorage.setItem(priceAlertsKey('u1'), '[]');
+    usePriceAlertsStore.setState({ userId: null });
     submit(failing.ui, 'price-alert-save');
     expect(error.mock.calls).toEqual([[t('price-alert-save-failed')]]);
     expect(failing.onClose).not.toHaveBeenCalled();

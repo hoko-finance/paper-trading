@@ -19,6 +19,7 @@ const PREFIXES = [
   'void',
   'liq',
   'wrong-sl',
+  'price',
   'copy',
   'test',
   'fault',

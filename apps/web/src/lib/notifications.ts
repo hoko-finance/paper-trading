@@ -58,6 +58,12 @@ export const NOTIFICATION_SETTINGS: readonly NotificationChannelSetting[] = [
     needsPush: true,
     defaultOn: true,
   },
+  {
+    id: 'price',
+    label: t('notify-price-alerts'),
+    needsPush: true,
+    defaultOn: true,
+  },
 ];
 
 interface NotificationPrefsState {

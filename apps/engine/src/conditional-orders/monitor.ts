@@ -1685,6 +1685,7 @@ export class ConditionalOrderMonitor {
   ): void {
     void notifyConditionalExecuted({
       userId: t.row.userId,
+      exchangeAccountId: t.row.exchangeAccountId,
       conditionalId: t.row.id,
       revision: t.row.revision,
       kind: notifyKindOf(t.row),

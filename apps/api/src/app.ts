@@ -18,6 +18,7 @@ import { perpsRoutes } from './routes/perps';
 import { platformStatusRoutes } from './routes/platform-status';
 import { positionsRoutes } from './routes/positions';
 import { preferencesRoutes } from './routes/preferences';
+import { priceAlertsRoutes } from './routes/price-alerts';
 import { templatesRoutes } from './routes/templates';
 import { timeRoutes } from './routes/time';
 import { tradeNotesRoutes } from './routes/trade-notes';
@@ -82,6 +83,7 @@ const routes = app
   .route('/preferences', preferencesRoutes)
   .route('/notifications', notificationsRoutes)
   .route('/trade-notes', tradeNotesRoutes)
+  .route('/price-alerts', priceAlertsRoutes)
   .get(
     '/ws',
     wsHandshakeRateLimit,

@@ -20,8 +20,8 @@ export const priceAlert = {
   },
   'price-alert-now': { zh: '现价 {price}', en: 'Now {price}' },
   'price-alert-late': {
-    zh: '页面曾休眠或断线，这条提醒可能延迟',
-    en: 'The page slept or lost its feed; this alert may be late',
+    zh: '行情曾中断，这条提醒可能延迟',
+    en: 'The price feed had dropped; this alert may be late',
   },
   'price-alert-open-chart': {
     zh: '点击查看图表',
@@ -124,8 +124,8 @@ export const priceAlert = {
   'price-alert-upper': { zh: '上沿', en: 'Upper bound' },
   'price-alert-lower': { zh: '下沿', en: 'Lower bound' },
   'price-alert-channel-order': {
-    zh: '上沿要高于下沿',
-    en: 'The upper bound must be above the lower bound',
+    zh: '上沿价格必须高于下沿价格',
+    en: 'The upper bound price must be above the lower bound price',
   },
   'price-alert-window': { zh: '生效时段', en: 'Active' },
   'price-alert-window-always': { zh: '始终', en: 'Always' },
@@ -196,29 +196,47 @@ export const priceAlert = {
     zh: '请输入大于 0 的价格',
     en: 'Enter a price above 0',
   },
-  'price-alert-open-only': {
-    zh: '仅在 Hoko 页面打开时提醒：关闭所有 Hoko 页面后，这条提醒不会触发。',
-    en: 'Alerts only while a Hoko page is open: with every Hoko page closed, this alert will not fire.',
-  },
   'price-alert-unsupported': {
     zh: '这个交易所暂不支持价格提醒（没有实时价格推送），提醒不会触发。',
     en: "Price alerts aren't available on this exchange yet (no live price feed), so the alert would never fire.",
   },
-  'price-alert-notify': {
-    zh: '同时发系统通知',
-    en: 'Also send a system notification',
+  'price-alert-push': { zh: '浏览器推送', en: 'Browser push' },
+  'price-alert-push-hint': {
+    zh: '页面关着也会弹系统通知',
+    en: 'A system notification, even with every page closed',
   },
-  'price-alert-notify-on': {
-    zh: '已允许：Hoko 页面在后台时也会弹出系统通知（对所有提醒生效，可在浏览器的网站设置里关闭）。',
-    en: 'Allowed: a system notification shows while the Hoko page is in the background (for every alert; turn it off in the browser’s site settings).',
+  'price-alert-push-none': {
+    zh: '这个浏览器还没开启推送，勾选时会请求通知权限',
+    en: "Push isn't on in this browser yet; ticking this asks for permission",
   },
-  'price-alert-notify-denied': {
-    zh: '浏览器没有允许通知，所以只在页面里提醒。要系统通知，请在浏览器的网站设置里允许 Hoko 发通知。',
-    en: "The browser didn't allow notifications, so alerts show in the page only. For system notifications, allow them for Hoko in the browser’s site settings.",
+  'price-alert-push-denied': {
+    zh: '浏览器没有允许通知：请在浏览器的网站设置里允许 Hoko 发通知',
+    en: 'The browser blocks notifications: allow them for Hoko in its site settings',
   },
-  'price-alert-notify-unsupported': {
-    zh: '这个浏览器不支持系统通知，只在页面里提醒。',
-    en: "This browser doesn't support system notifications; alerts show in the page only.",
+  'price-alert-push-unsupported': {
+    zh: '这个浏览器收不到推送（iPhone / iPad 要先把 Hoko 添加到主屏幕）',
+    en: "This browser can't receive push (on iPhone / iPad, add Hoko to the Home Screen first)",
+  },
+  'price-alert-push-failed': {
+    zh: '开启推送没有成功，可以在通知设置里重试',
+    en: "Couldn't turn push on; try again in notification settings",
+  },
+  'price-alert-telegram-hint': {
+    zh: '发到已绑定的 Telegram',
+    en: 'To your linked Telegram',
+  },
+  'price-alert-telegram-unbound': {
+    zh: '还没绑定 Telegram。',
+    en: "Telegram isn't linked yet.",
+  },
+  'price-alert-telegram-unavailable': {
+    zh: '服务端没有接入 Telegram',
+    en: "Telegram isn't set up on this server",
+  },
+  'price-alert-channel-setup': { zh: '去绑定', en: 'Link it' },
+  'price-alert-channels-note': {
+    zh: '浏览器推送与 Telegram 也受「通知设置」里的「价格提醒」开关与免打扰（23:00–08:00，次日早上补发摘要）管。',
+    en: 'Browser push and Telegram also follow the "Price alerts" switch and quiet hours (23:00–08:00, caught up in a morning digest) in notification settings.',
   },
   'price-alert-create': { zh: '创建提醒', en: 'Create alert' },
   'price-alert-save': { zh: '保存', en: 'Save' },
@@ -247,12 +265,12 @@ export const priceAlert = {
     en: 'Not saved: fix the fields marked in red first',
   },
   'price-alert-delete-failed': {
-    zh: '没能删除：浏览器存储不可用或已满',
-    en: "Couldn't delete: browser storage is unavailable or full",
+    zh: '没能删除：请刷新页面后重试',
+    en: "Couldn't delete: reload the page and try again",
   },
   'price-alert-save-failed': {
-    zh: '没能保存：浏览器存储不可用或已满',
-    en: "Couldn't save: browser storage is unavailable or full",
+    zh: '没能保存：请刷新页面后重试',
+    en: "Couldn't save: reload the page and try again",
   },
   'price-alert-gone': {
     zh: '这条提醒已不存在（可能在别的标签页里删掉了）',
@@ -280,8 +298,16 @@ export const priceAlert = {
     en: 'Price alerts ({n} active)',
   },
   'price-alert-panel-note': {
-    zh: '仅在 Hoko 页面打开时提醒；服务端推送（Telegram / Web Push）在后续版本。',
-    en: 'Alerts only fire while a Hoko page is open; server push (Telegram / Web Push) comes in a later version.',
+    zh: '提醒在服务端判定，页面关着也会触发；推送渠道在每条提醒里选。',
+    en: 'Alerts are checked on the server and fire with every page closed; each alert picks where it is sent.',
+  },
+  'price-alert-sync-failed': {
+    zh: '价格提醒没有保存到服务器，已重新加载',
+    en: "The price alert change didn't reach the server; reloaded",
+  },
+  'price-alert-import-skipped': {
+    zh: '本机有 {n} 条价格提醒没能导入（已达 500 条上限）',
+    en: "{n} price alerts from this browser weren't imported (the 500-alert limit)",
   },
   'price-alert-tab-alerts': { zh: '提醒 {n}', en: 'Alerts {n}' },
   'price-alert-tab-log': { zh: '触发记录', en: 'Firing log' },
@@ -333,8 +359,8 @@ export const priceAlert = {
   'price-alert-deleted': { zh: '已删除提醒', en: 'Alert deleted' },
   'price-alert-undo': { zh: '撤销', en: 'Undo' },
   'price-alert-log-note': {
-    zh: '最近 {n} 条，只存在这个浏览器里',
-    en: 'The last {n}, kept in this browser only',
+    zh: '最近 {n} 条，页面关着时触发的也在',
+    en: 'The last {n}, including those fired with no page open',
   },
   'price-alert-log-empty': {
     zh: '还没有触发过的提醒',

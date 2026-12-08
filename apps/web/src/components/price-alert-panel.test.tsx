@@ -2,34 +2,36 @@ import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { fireEvent, render, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { t } from '@/i18n';
+import { setFiringLog, useFiringLogStore } from '@/lib/price-alerts/log';
 import {
-  loadFiringLog,
-  recordFiringLog,
-  useFiringLogStore,
-} from '@/lib/price-alerts/log';
-import {
+  applyFiredAlert,
   createPriceAlert,
   loadPriceAlerts,
   pausePriceAlert,
-  recordFiring,
+  setPriceAlertsTransport,
   usePriceAlertsStore,
 } from '@/lib/price-alerts/store';
-import { newAlert, T0 } from '@/lib/price-alerts/test-fixtures';
+import {
+  fakeServer,
+  newAlert,
+  settle,
+  T0,
+} from '@/lib/price-alerts/test-fixtures';
 import { setupDom } from '../test/dom';
 import { FiringLog, PriceAlertPanelBody } from './price-alert-panel';
 
+afterEach(settle);
 setupDom();
 
 const USER = 'did:privy:alice';
 
-beforeEach(() => {
+beforeEach(async () => {
   localStorage.clear();
-  loadPriceAlerts(USER);
-  loadFiringLog(USER);
+  setPriceAlertsTransport(fakeServer().transport);
+  await loadPriceAlerts(USER);
 });
-afterEach(() => {
-  loadPriceAlerts(null);
-  loadFiringLog(null);
+afterEach(async () => {
+  await loadPriceAlerts(null);
 });
 
 function open() {
@@ -55,7 +57,7 @@ const buttonNames = (ui: ReturnType<typeof within>) =>
     .map((b: HTMLElement) => b.getAttribute('aria-label'))
     .filter((n: string | null): n is string => n !== null);
 
-test('empty: says how to create one, and the open-only note is there', () => {
+test('empty: says how to create one, and the server-side note is there', () => {
   const { ui } = open();
   expect(ui.getByText(t('price-alert-empty-title'))).toBeTruthy();
   expect(ui.getByText(t('price-alert-empty-how'))).toBeTruthy();
@@ -87,10 +89,11 @@ describe('row actions follow the status', () => {
     expect(alerts()[0]?.status).toBe('active');
   });
 
-  test('triggered → re-enable, no pause', () => {
+  test('triggered → re-enable, no pause', async () => {
     const a = createPriceAlert(newAlert(), T0);
+    await settle();
     if (a)
-      recordFiring({
+      applyFiredAlert({
         ...a,
         status: 'triggered',
         triggeredAt: T0 + 1,
@@ -120,15 +123,20 @@ describe('row actions follow the status', () => {
 });
 
 test('the firing log lists firings and clears them', () => {
-  recordFiringLog(USER, {
-    alertId: 'a1',
-    firedAt: T0,
-    exchange: 'okx',
-    env: 'live',
-    symbol: 'ETH-USDT-PERP',
-    price: 2000,
-    direction: 'down',
-  });
+  setFiringLog([
+    {
+      id: '00000000-0000-4000-8000-0000000000f1',
+      alertId: '00000000-0000-4000-8000-0000000000a1',
+      firedAt: T0,
+      exchange: 'okx',
+      env: 'live',
+      symbol: 'ETH-USDT-PERP',
+      price: 2000,
+      level: 2001,
+      direction: 'down',
+      late: false,
+    },
+  ]);
   const r = render(<FiringLog log={useFiringLogStore.getState().log} />);
   const ui = within(r.container);
   const row = ui.getByRole('listitem');

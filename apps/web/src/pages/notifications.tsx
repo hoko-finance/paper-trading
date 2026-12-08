@@ -32,6 +32,7 @@ const DOT_CLASS: Record<NotificationCategory, string> = {
   market: 'bg-faint',
   commission: 'bg-faint',
   account: 'bg-warning',
+  price: 'bg-primary',
 };
 
 function relativeTime(iso: string): string {

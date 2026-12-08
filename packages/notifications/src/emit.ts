@@ -36,6 +36,12 @@ export interface NotificationEvent {
   cooldown?: { keyPrefix: string; windowMs: number } | undefined;
   threadKey?: string | undefined;
   urgent?: boolean | undefined;
+  channels?: DeliveryChannels | undefined;
+}
+
+export interface DeliveryChannels {
+  push?: boolean | undefined;
+  telegram?: boolean | undefined;
 }
 
 const PUSH_FAILURE_LIMIT = 5;
@@ -83,6 +89,7 @@ export async function emitNotification(
       lang,
       ...(event.threadKey ? { threadKey: event.threadKey } : {}),
       ...(event.urgent ? { bypassQuietHours: true } : {}),
+      ...(event.channels ? { channels: event.channels } : {}),
       notificationId: inserted[0]?.id,
     },
   );
@@ -128,6 +135,7 @@ export async function deliverToUser(
     lang?: NotifyLang;
     bypassQuietHours?: boolean;
     notificationId?: string | undefined;
+    channels?: DeliveryChannels;
   } = {},
 ): Promise<void> {
   const category = payload.category;
@@ -165,8 +173,20 @@ export async function deliverToUser(
     notificationId: options.notificationId,
   };
   await Promise.all([
-    fanoutPush(db, userId, payload, allow, quiet),
-    fanoutTelegram(db, userId, payload, allow, lang, options.threadKey, quiet),
+    options.channels?.push === false
+      ? undefined
+      : fanoutPush(db, userId, payload, allow, quiet),
+    options.channels?.telegram === false
+      ? undefined
+      : fanoutTelegram(
+          db,
+          userId,
+          payload,
+          allow,
+          lang,
+          options.threadKey,
+          quiet,
+        ),
   ]);
 }
 

@@ -33,6 +33,7 @@ import {
   AlertSoundToggleRow,
   FillSoundToggleRow,
   SilentModeSoundRow,
+  TpslSoundToggleRow,
 } from '@/components/sound-toggles';
 import { type MessageKey, t } from '@/i18n';
 import { BRAND } from '@/lib/product-brand';
@@ -351,6 +352,7 @@ function OrdersTab() {
       <SettingsGroup title={t('perp-trade-settings-feedback')}>
         <FillSoundToggleRow id={`${id}-fill-sound`} />
         <AlertSoundToggleRow id={`${id}-alert-sound`} />
+        <TpslSoundToggleRow id={`${id}-tpsl-sound`} />
         <SilentModeSoundRow id={`${id}-silent-mode-sound`} />
       </SettingsGroup>
     </>

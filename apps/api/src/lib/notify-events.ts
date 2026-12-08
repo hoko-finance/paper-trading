@@ -22,6 +22,7 @@ import {
 } from '@hoko/notifications';
 import { displaySymbol, type MarketType } from '@hoko/schemas';
 import { trackEvent } from '@hoko/telemetry';
+import { publishAccountEvent } from './account-events';
 import { db } from './db';
 
 type OrderRow = typeof schema.orders.$inferSelect;
@@ -197,7 +198,8 @@ export async function notifyExchangeTriggerExecuted(params: {
         filledAt: params.filledAt,
       })
     : undefined;
-  await safeEmit({
+  const dedupeKey = `tpsl:exchange-exec:${params.exchangeAccountId}:${params.exchangeOrderId}`;
+  const inserted = await safeEmit({
     userId: params.userId,
     category: 'tpsl',
     render: (lang) => ({
@@ -217,7 +219,7 @@ export async function notifyExchangeTriggerExecuted(params: {
       ),
     }),
     url: params.marketType === 'perp' ? '/perps' : '/options',
-    dedupeKey: `tpsl:exchange-exec:${params.exchangeAccountId}:${params.exchangeOrderId}`,
+    dedupeKey,
     ...threadKeyOf(
       protectionThreadKey({
         marketType: params.marketType,
@@ -230,6 +232,23 @@ export async function notifyExchangeTriggerExecuted(params: {
       }),
     ),
   });
+  if (
+    inserted &&
+    params.reduceOnly &&
+    Number(params.filledQuantity) > 0 &&
+    (params.marketType === 'perp' || params.marketType === 'option')
+  ) {
+    await publishAccountEvent(params.userId, {
+      type: 'tpsl-fired',
+      id: dedupeKey,
+      accountId: params.exchangeAccountId,
+      symbol: params.symbol,
+      marketType: params.marketType,
+      role: params.leg ?? null,
+      pnl: pnl?.pnl ?? null,
+      ts: Date.now(),
+    });
+  }
 }
 
 export function protectionThreadKey(args: {
@@ -251,14 +270,15 @@ const threadKeyOf = (threadKey: string | undefined): { threadKey?: string } =>
 
 async function safeEmit(
   event: Parameters<typeof emitNotification>[1],
-): Promise<void> {
+): Promise<boolean> {
   try {
-    await emitNotification(db, event);
+    return await emitNotification(db, event);
   } catch (error) {
     console.warn(
       `[notify] emit failed category=${event.category} key=${event.dedupeKey}: ${
         error instanceof Error ? error.message : error
       }`,
     );
+    return false;
   }
 }

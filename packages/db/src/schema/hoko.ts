@@ -62,4 +62,5 @@ export const notificationCategoryEnum = hoko.enum('notification_category', [
   'market',
   'commission',
   'account',
+  'price',
 ]);

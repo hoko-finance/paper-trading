@@ -1,9 +1,15 @@
 import { afterEach, describe, expect, test } from 'bun:test';
+import { TIMEZONES } from '@luxalgo/vela/widget';
 import { fireEvent, render, within } from '@testing-library/react';
 import { t } from '@/i18n';
 import { displayTimeZone, setDisplayTimeZone } from '@/lib/display-time';
 import { fmtTime } from '@/lib/time-format';
-import { timeZoneChoiceLabel, timeZoneOptions } from '@/lib/time-zone-options';
+import {
+  ALERT_EXTRA_TIME_ZONES,
+  alertTimeZoneOptions,
+  timeZoneChoiceLabel,
+  timeZoneOptions,
+} from '@/lib/time-zone-options';
 import { updateDisplayTimeZone } from '@/stores/display-prefs';
 import { setupDom, typeInto } from '../test/dom';
 import { TimeZoneList } from './time-zone-list';
@@ -70,5 +76,44 @@ describe('TimeZoneList (#1873)', () => {
       (r) => r.getAttribute('aria-hidden') !== 'true',
     );
     expect(rows.map((r) => r.textContent)).toEqual(['(UTC+5:30) Kolkata']);
+  });
+});
+
+describe('price alert window zones (2026-12-08)', () => {
+  test("every zone in Vela's table is offered (Denver as US/Mountain, UTC as its row)", () => {
+    const values = new Set(alertTimeZoneOptions(WINTER).map((o) => o.value));
+    const alias: Record<string, string> = {
+      'Etc/UTC': 'UTC',
+      'America/Denver': 'US/Mountain',
+    };
+    const missing = TIMEZONES.map((z) => alias[z.value] ?? z.value).filter(
+      (v) => !values.has(v),
+    );
+    expect(missing).toEqual([]);
+    for (const zone of Object.keys(ALERT_EXTRA_TIME_ZONES)) {
+      expect(timeZoneOptions(WINTER).some((o) => o.value === zone)).toBe(false);
+    }
+  });
+
+  test('UTC+14 and UTC-12 sit at the ends, sorted with the rest', () => {
+    const named = alertTimeZoneOptions(WINTER).slice(3);
+    expect(named[0]?.label).toBe('(UTC-12) International Date Line West');
+    expect(named.at(-1)?.label).toBe('(UTC+14) Kiritimati');
+    for (let i = 1; i < named.length; i++) {
+      expect(named[i - 1]!.offset).toBeLessThanOrEqual(named[i]!.offset);
+    }
+  });
+
+  test('the alert picker lists them and hands back the IANA name; the display setting does not', () => {
+    let zone = '';
+    const { container } = render(
+      <TimeZoneList value='Asia/Shanghai' onPick={(z) => (zone = z)} />,
+    );
+    fireEvent.click(within(container).getByText('(UTC+14) Kiritimati'));
+    expect(zone).toBe('Pacific/Kiritimati');
+    expect(displayTimeZone()).not.toBe('Pacific/Kiritimati');
+
+    const display = render(<TimeZoneList />);
+    expect(display.container.textContent).not.toContain('Kiritimati');
   });
 });

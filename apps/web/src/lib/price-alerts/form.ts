@@ -1,15 +1,18 @@
 import { alertSessionSpec } from '@hoko/price-alerts';
 import {
   CHANNEL_CONDITIONS,
+  PRICE_ALERT_DEFAULT_CHANNELS,
   PRICE_ALERT_MAX_END_COUNT,
   PRICE_ALERT_NAME_MAX_CHARS,
   PRICE_ALERT_NOTE_MAX_CHARS,
   type PriceAlert,
   type PriceAlertActiveWindow,
+  type PriceAlertChannels,
   type PriceAlertCondition,
   type PriceAlertEnd,
   type PriceAlertFrequency,
   type PriceAlertTarget,
+  priceAlertChannelsOf,
 } from '@hoko/schemas';
 import { type MessageKey, t } from '@/i18n';
 import { fmtPrice } from '@/lib/price-format';
@@ -43,6 +46,7 @@ export interface AlertForm {
   endAt: number | undefined;
   endCount: string;
   note: string;
+  channels: PriceAlertChannels;
 }
 
 export type AlertFormError =
@@ -152,7 +156,7 @@ export function initialAlertForm(
     condition: alert?.condition ?? 'cross',
     price,
     lower: target.kind === 'channel' ? target.lower : price,
-    upper: target.kind === 'channel' ? target.upper : '',
+    upper: target.kind === 'channel' ? target.upper : price,
     name: alert?.name ?? '',
     nameEdited: alert?.name !== undefined,
     frequency:
@@ -174,10 +178,21 @@ export function initialAlertForm(
         : Math.ceil((now + DEFAULT_END_IN_MS) / 60_000) * 60_000,
     endCount: e?.kind === 'count' ? String(e.count) : '3',
     note: alert?.note ?? '',
+    channels: alert
+      ? priceAlertChannelsOf(alert)
+      : PRICE_ALERT_DEFAULT_CHANNELS,
   };
 }
 
 const isChannel = (c: PriceAlertCondition) => CHANNEL_CONDITIONS.has(c);
+
+export function withLower(
+  form: Pick<AlertForm, 'lower' | 'upper'>,
+  lower: string,
+): Pick<AlertForm, 'lower' | 'upper'> {
+  const follows = form.upper === '' || form.upper === form.lower;
+  return { lower, upper: follows ? lower : form.upper };
+}
 
 export function formTarget(
   form: AlertForm,
@@ -247,7 +262,7 @@ export function formRecord(
   timeframe: string | undefined,
   now: number = Date.now(),
 ):
-  | (Pick<PriceAlert, 'target' | 'condition' | 'frequency'> & {
+  | (Pick<PriceAlert, 'target' | 'condition' | 'frequency' | 'channels'> & {
       name: string | undefined;
       note: string | undefined;
       activeWindow: PriceAlertActiveWindow | undefined;
@@ -266,6 +281,7 @@ export function formRecord(
     frequency,
     name: name || undefined,
     note: note || undefined,
+    channels: { ...form.channels },
     activeWindow:
       form.window === 'always'
         ? undefined

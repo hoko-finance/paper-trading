@@ -93,7 +93,7 @@ export type NotificationItem = z.infer<typeof notificationItem>;
 export const NOTIFICATION_PAGE_SIZE = 30;
 
 export const NOTIFICATION_GROUPS = {
-  trade: ['fill', 'tpsl', 'expiry', 'liq'],
+  trade: ['fill', 'tpsl', 'expiry', 'liq', 'price'],
   copy: ['copy'],
   system: ['market', 'commission', 'account'],
 } as const satisfies Record<string, readonly NotificationCategory[]>;

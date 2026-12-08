@@ -56,4 +56,5 @@ export const notify = {
     zh: '账户异常（API Key 失效 / IP 未加白）',
     en: 'Account problems (API key invalid / IP not allowlisted)',
   },
+  'notify-price-alerts': { zh: '价格提醒', en: 'Price alerts' },
 } as const satisfies Messages;

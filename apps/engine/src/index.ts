@@ -23,6 +23,7 @@ import { OrderChaser } from './order-chasing/chaser';
 import { OPTION_ASK_CHASE, PERP_BOOK_CHASE } from './order-chasing/policies';
 import { bootEngineInstance } from './paper/boot';
 import { createPaperMatcherModule } from './paper/module';
+import { PriceAlertMonitor } from './price-alerts/monitor';
 
 installErrorTelemetry(
   env.HOKO_PAPER
@@ -58,6 +59,7 @@ const chaser = new OrderChaser(bus, OPTION_ASK_CHASE);
 const perpChaser = new OrderChaser(bus, PERP_BOOK_CHASE);
 const copySync = new CopyTradingSync();
 const liqAlerts = new LiquidationAlertMonitor(bus);
+const priceAlertMonitor = new PriceAlertMonitor(bus);
 const propagation = new PropagationWorker();
 const accountStream = new AccountStreamManager();
 
@@ -69,6 +71,7 @@ const modules: { start(): Promise<void>; stop(): Promise<void> }[] = [
   copySync,
   propagation,
   liqAlerts,
+  priceAlertMonitor,
   accountStream,
 ];
 if (paperVenue) modules.push(createPaperMatcherModule(paperVenue));

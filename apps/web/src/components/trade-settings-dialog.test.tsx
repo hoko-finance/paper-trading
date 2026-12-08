@@ -10,6 +10,7 @@ import {
   needsConfirmNow,
   updateConfirmPrefs,
 } from '@/lib/confirm-prefs';
+import { BRAND } from '@/lib/product-brand';
 import {
   EMPTY_TRADE_PREFS,
   soundInSilentModeNow,
@@ -106,6 +107,7 @@ const ORDER_ROWS: readonly MessageKey[] = [
   'confirm-reverse',
   'perp-trade-settings-fill-sound',
   'perp-trade-settings-alert-sound',
+  'perp-trade-settings-tpsl-sound',
 ];
 
 const PRESET_ROWS: readonly MessageKey[] = [
@@ -173,6 +175,7 @@ describe('every setting appears exactly once', () => {
       'perp-chart-entry-buttons' as const,
       ...ORDER_ROWS,
       ...PRESET_ROWS,
+      ...(BRAND.paper ? (['paper-chart-watermark-toggle'] as const) : []),
     ].map((k) => t(k));
     expect([...labels].sort()).toEqual([...expected].sort());
   });
@@ -624,7 +627,7 @@ describe('play in silent mode (iPhone / iPad)', () => {
       name: t('perp-trade-settings-silent-mode-sound'),
     });
 
-  test('under the two sounds in Orders › feedback, off by default; flips the setting', () => {
+  test('under the sounds in Orders › feedback, off by default; flips the setting', () => {
     onTouchDevice();
     wrap(
       <TradeSettingsDialog
@@ -634,9 +637,10 @@ describe('play in silent mode (iPhone / iPad)', () => {
       />,
     );
     const labels = rowLabels();
-    expect(labels.slice(-3)).toEqual([
+    expect(labels.slice(-4)).toEqual([
       t('perp-trade-settings-fill-sound'),
       t('perp-trade-settings-alert-sound'),
+      t('perp-trade-settings-tpsl-sound'),
       t('perp-trade-settings-silent-mode-sound'),
     ]);
     expect(row().getAttribute('aria-checked')).toBe('false');
@@ -647,9 +651,14 @@ describe('play in silent mode (iPhone / iPad)', () => {
     expect(row().getAttribute('aria-checked')).toBe('true');
   });
 
-  test('greyed out with both sounds off', () => {
+  test('greyed out with every sound off', () => {
     onTouchDevice();
-    updateTradePrefs((d) => ({ ...d, fillSound: false, alertSound: false }));
+    updateTradePrefs((d) => ({
+      ...d,
+      fillSound: false,
+      alertSound: false,
+      tpslSound: false,
+    }));
     wrap(
       <TradeSettingsDialog
         initialTab='orders'

@@ -1,4 +1,5 @@
 import { schema } from '@hoko/db';
+import { accountEventsChannel } from '@hoko/schemas';
 import type { ServerWebSocket } from 'bun';
 import { and, eq, ne } from 'drizzle-orm';
 import type { Context } from 'hono';
@@ -257,8 +258,8 @@ function resolveAlias(channel: string, userId: string): string {
     : channel;
 }
 
-function aliasOf(channel: string): string {
-  const m = /^acct:[^:]+(?::[^:]+)*:(orders|positions)$/.exec(channel);
+export function aliasOf(channel: string): string {
+  const m = /^acct:[^:]+(?::[^:]+)*:(orders|positions|events)$/.exec(channel);
   return m ? `acct:me:${m[1]}` : channel;
 }
 
@@ -275,11 +276,12 @@ export function perAccountForwards(
   return out;
 }
 
-function channelAllowed(channel: string, userId: string): boolean {
+export function channelAllowed(channel: string, userId: string): boolean {
   if (MD_CHANNEL_RE.test(channel)) return true;
   return (
     channel === `acct:${userId}:orders` ||
     channel === `acct:${userId}:positions` ||
+    channel === accountEventsChannel(userId) ||
     perAccountPositionsId(channel, userId) !== undefined
   );
 }

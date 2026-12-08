@@ -191,19 +191,69 @@ export const priceAlertEnd = z.discriminatedUnion('kind', [
 ]);
 export type PriceAlertEnd = z.infer<typeof priceAlertEnd>;
 
+export const priceAlertChannels = z.strictObject({
+  push: z.boolean(),
+  telegram: z.boolean(),
+});
+export type PriceAlertChannels = z.infer<typeof priceAlertChannels>;
+
+export const PRICE_ALERT_DEFAULT_CHANNELS: PriceAlertChannels = {
+  push: true,
+  telegram: true,
+};
+
+export function priceAlertChannelsOf(a: {
+  channels?: PriceAlertChannels | undefined;
+}): PriceAlertChannels {
+  return a.channels ?? PRICE_ALERT_DEFAULT_CHANNELS;
+}
+
+const priceAlertSettings = {
+  exchange: exchangeId,
+  env: priceAlertEnv,
+  symbol: z.string().min(1).max(64),
+  target: priceAlertTarget,
+  condition: priceAlertCondition,
+  frequency: priceAlertFrequency,
+  name: z.string().trim().min(1).max(PRICE_ALERT_NAME_MAX_CHARS).optional(),
+  note: z.string().max(PRICE_ALERT_NOTE_MAX_CHARS).optional(),
+  activeWindow: priceAlertActiveWindow.optional(),
+  end: priceAlertEnd.optional(),
+  channels: priceAlertChannels.optional(),
+};
+
+function refineAlertSettings(
+  a: {
+    target: PriceAlertTarget;
+    condition: PriceAlertCondition;
+    frequency: PriceAlertFrequency;
+    end?: PriceAlertEnd | undefined;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  const channel = a.target.kind === 'channel';
+  if (channel !== CHANNEL_CONDITIONS.has(a.condition)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['condition'],
+      message: channel
+        ? 'a channel takes a channel condition'
+        : 'a channel condition needs a channel target',
+    });
+  }
+  if (a.end?.kind === 'count' && a.frequency.kind === 'once') {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['end'],
+      message: 'a once alert ends after its one firing',
+    });
+  }
+}
+
 export const priceAlert = z
   .strictObject({
     id: z.uuid(),
-    exchange: exchangeId,
-    env: priceAlertEnv,
-    symbol: z.string().min(1).max(64),
-    target: priceAlertTarget,
-    condition: priceAlertCondition,
-    frequency: priceAlertFrequency,
-    name: z.string().trim().min(1).max(PRICE_ALERT_NAME_MAX_CHARS).optional(),
-    note: z.string().max(PRICE_ALERT_NOTE_MAX_CHARS).optional(),
-    activeWindow: priceAlertActiveWindow.optional(),
-    end: priceAlertEnd.optional(),
+    ...priceAlertSettings,
     status: priceAlertStatus,
     createdAt: timestampMs,
     triggeredAt: timestampMs.optional(),
@@ -212,23 +262,79 @@ export const priceAlert = z
     lastBarStart: timestampMs.optional(),
     armedAt: timestampMs.optional(),
   })
-  .superRefine((a, ctx) => {
-    const channel = a.target.kind === 'channel';
-    if (channel !== CHANNEL_CONDITIONS.has(a.condition)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['condition'],
-        message: channel
-          ? 'a channel takes a channel condition'
-          : 'a channel condition needs a channel target',
-      });
-    }
-    if (a.end?.kind === 'count' && a.frequency.kind === 'once') {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['end'],
-        message: 'a once alert ends after its one firing',
-      });
-    }
-  });
+  .superRefine(refineAlertSettings);
 export type PriceAlert = z.infer<typeof priceAlert>;
+
+export const PRICE_ALERT_MAX_PER_USER = 500;
+
+export const PRICE_ALERTS_VERSION_KEY = 'price-alerts:version';
+
+export const priceAlertCreateRequest = z
+  .strictObject({ id: z.uuid(), ...priceAlertSettings })
+  .superRefine(refineAlertSettings);
+export type PriceAlertCreateRequest = z.infer<typeof priceAlertCreateRequest>;
+
+export const priceAlertPatch = z.strictObject({
+  target: priceAlertTarget.optional(),
+  condition: priceAlertCondition.optional(),
+  frequency: priceAlertFrequency.optional(),
+  name: priceAlertSettings.name.unwrap().nullable().optional(),
+  note: priceAlertSettings.note.unwrap().nullable().optional(),
+  activeWindow: priceAlertActiveWindow.nullable().optional(),
+  end: priceAlertEnd.nullable().optional(),
+  channels: priceAlertChannels.optional(),
+});
+export type PriceAlertPatch = z.infer<typeof priceAlertPatch>;
+
+export const priceAlertImportRequest = z.strictObject({
+  alerts: z.array(priceAlert).max(PRICE_ALERT_MAX_PER_USER),
+});
+export const priceAlertImportResult = z.object({
+  added: z.array(z.uuid()),
+  existing: z.array(z.uuid()),
+  skipped: z.array(z.uuid()),
+});
+export type PriceAlertImportResult = z.infer<typeof priceAlertImportResult>;
+
+const drawingScope = {
+  env: priceAlertEnv,
+  symbol: z.string().min(1).max(64),
+  drawingId: z.string().min(1).max(128),
+};
+
+export const priceAlertDrawingAnchorsRequest = z.strictObject({
+  ...drawingScope,
+  anchors: z.array(priceAlertAnchor).min(1).max(2),
+  extend: priceAlertExtend.optional(),
+  scale: z.enum(['linear', 'log']).optional(),
+});
+export type PriceAlertDrawingAnchorsRequest = z.infer<
+  typeof priceAlertDrawingAnchorsRequest
+>;
+
+export const priceAlertDrawingRemoveRequest = z.strictObject(drawingScope);
+export type PriceAlertDrawingRemoveRequest = z.infer<
+  typeof priceAlertDrawingRemoveRequest
+>;
+
+export const priceAlertFiring = z.object({
+  id: z.uuid(),
+  alertId: z.uuid(),
+  firedAt: timestampMs,
+  exchange: exchangeId,
+  env: priceAlertEnv,
+  symbol: z.string(),
+  price: z.number(),
+  level: z.number(),
+  direction: z.enum(['up', 'down']),
+  late: z.boolean(),
+});
+export type PriceAlertFiring = z.infer<typeof priceAlertFiring>;
+
+export const PRICE_ALERT_FIRINGS_MAX = 50;
+
+export const priceAlertListResult = z.object({
+  alerts: z.array(priceAlert),
+  firings: z.array(priceAlertFiring),
+});
+export type PriceAlertListResult = z.infer<typeof priceAlertListResult>;

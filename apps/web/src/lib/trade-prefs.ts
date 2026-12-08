@@ -18,6 +18,7 @@ import {
   SLIPPAGE_PCT_MAX,
   SLIPPAGE_PCT_MIN,
   SOUND_IN_SILENT_MODE_DEFAULT,
+  TPSL_SOUND_DEFAULT,
   TRADE_PREFS_KEY,
   type TradePrefsDoc,
   tradePrefsDoc,
@@ -50,6 +51,10 @@ export function fillSoundOf(doc: TradePrefsDoc): boolean {
 
 export function alertSoundOf(doc: TradePrefsDoc): boolean {
   return doc.alertSound ?? ALERT_SOUND_DEFAULT;
+}
+
+export function tpslSoundOf(doc: TradePrefsDoc): boolean {
+  return doc.tpslSound ?? TPSL_SOUND_DEFAULT;
 }
 
 export function soundInSilentModeOf(doc: TradePrefsDoc): boolean {
@@ -147,6 +152,14 @@ export function useAlertSound(): boolean {
 
 export function alertSoundNow(): boolean {
   return alertSoundOf(useTradePrefsStore.getState().doc);
+}
+
+export function useTpslSound(): boolean {
+  return useTradePrefsStore((s) => tpslSoundOf(s.doc));
+}
+
+export function tpslSoundNow(): boolean {
+  return tpslSoundOf(useTradePrefsStore.getState().doc);
 }
 
 export function useSoundInSilentMode(): boolean {

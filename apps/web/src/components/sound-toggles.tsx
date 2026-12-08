@@ -2,12 +2,18 @@ import { Switch } from '@hoko/ui';
 import { SettingLabel } from '@/components/setting-label';
 import { t } from '@/i18n';
 import { playFillSound } from '@/lib/fill-sound';
-import { playAlertSound, silentModeSettable, unlockSounds } from '@/lib/sounds';
+import {
+  playAlertSound,
+  playSound,
+  silentModeSettable,
+  unlockSounds,
+} from '@/lib/sounds';
 import {
   updateTradePrefs,
   useAlertSound,
   useFillSound,
   useSoundInSilentMode,
+  useTpslSound,
 } from '@/lib/trade-prefs';
 
 export function FillSoundToggleRow({ id }: { id: string }) {
@@ -52,10 +58,32 @@ export function AlertSoundToggleRow({ id }: { id: string }) {
   );
 }
 
+export function TpslSoundToggleRow({ id }: { id: string }) {
+  const enabled = useTpslSound();
+  return (
+    <div className='flex items-center justify-between gap-4 py-3'>
+      <SettingLabel
+        htmlFor={id}
+        label={t('perp-trade-settings-tpsl-sound')}
+        help={t('perp-trade-settings-tpsl-sound-hint')}
+      />
+      <Switch
+        id={id}
+        checked={enabled}
+        onCheckedChange={(on) => {
+          updateTradePrefs((doc) => ({ ...doc, tpslSound: on }));
+          if (on) playSound('tp');
+        }}
+      />
+    </div>
+  );
+}
+
 export function SilentModeSoundRow({ id }: { id: string }) {
   const enabled = useSoundInSilentMode();
   const fill = useFillSound();
   const alert = useAlertSound();
+  const tpsl = useTpslSound();
   if (!silentModeSettable()) return null;
   return (
     <div className='flex items-center justify-between gap-4 py-3'>
@@ -67,13 +95,14 @@ export function SilentModeSoundRow({ id }: { id: string }) {
       <Switch
         id={id}
         checked={enabled}
-        disabled={!fill && !alert}
+        disabled={!fill && !alert && !tpsl}
         onCheckedChange={(on) => {
           updateTradePrefs((doc) => ({ ...doc, soundInSilentMode: on }));
           unlockSounds();
           if (!on) return;
           if (alert) playAlertSound();
-          else playFillSound();
+          else if (fill) playFillSound();
+          else playSound('tp');
         }}
       />
     </div>

@@ -6,7 +6,8 @@ export type NotificationCategory =
   | 'copy'
   | 'market'
   | 'commission'
-  | 'account';
+  | 'account'
+  | 'price';
 
 export const NOTIFICATION_CATEGORIES: readonly NotificationCategory[] = [
   'fill',
@@ -17,6 +18,7 @@ export const NOTIFICATION_CATEGORIES: readonly NotificationCategory[] = [
   'market',
   'commission',
   'account',
+  'price',
 ];
 
 export function isNotificationCategory(

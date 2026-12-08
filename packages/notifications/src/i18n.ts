@@ -315,6 +315,52 @@ export const NOTIFY_MESSAGES = {
     en: 'Timed out waiting for a trigger order in the same group to settle',
   },
 
+  'price-alert-symbol': {
+    zh: '{symbol} 价格提醒',
+    en: 'Price alert: {symbol}',
+  },
+  'price-crossed-up': { zh: '上穿 {level}', en: 'Crossed up {level}' },
+  'price-crossed-down': { zh: '下穿 {level}', en: 'Crossed down {level}' },
+  'price-crossed-up-line': {
+    zh: '上穿画线（{level}）',
+    en: 'Crossed up the line ({level})',
+  },
+  'price-crossed-down-line': {
+    zh: '下穿画线（{level}）',
+    en: 'Crossed down the line ({level})',
+  },
+  'price-above': { zh: '高于 {level}', en: 'Above {level}' },
+  'price-below': { zh: '低于 {level}', en: 'Below {level}' },
+  'price-above-line': {
+    zh: '高于画线（{level}）',
+    en: 'Above the line ({level})',
+  },
+  'price-below-line': {
+    zh: '低于画线（{level}）',
+    en: 'Below the line ({level})',
+  },
+  'price-entered-channel': {
+    zh: '进入通道 {lower} – {upper}',
+    en: 'Entered the channel {lower} – {upper}',
+  },
+  'price-left-channel': {
+    zh: '离开通道 {lower} – {upper}',
+    en: 'Left the channel {lower} – {upper}',
+  },
+  'price-inside-channel': {
+    zh: '在通道内 {lower} – {upper}',
+    en: 'Inside the channel {lower} – {upper}',
+  },
+  'price-outside-channel': {
+    zh: '在通道外 {lower} – {upper}',
+    en: 'Outside the channel {lower} – {upper}',
+  },
+  'price-now': { zh: '现价 {price}', en: 'Now {price}' },
+  'price-may-be-late': {
+    zh: '行情曾中断，这条提醒可能延迟',
+    en: 'The price feed had dropped; this alert may be late',
+  },
+
   'liq-liquidation-warning-symbol': {
     zh: '⚠️ 爆仓预警 · {symbol}',
     en: '⚠️ Liquidation warning · {symbol}',

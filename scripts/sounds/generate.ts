@@ -166,9 +166,77 @@ const VIBES: readonly Partial[] = [
 
 const NOTE = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 
+function rng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function noiseBurst(
+  out: Buf,
+  at: number,
+  opts: { hz: number; q: number; decay: number; level: number; seed: number },
+): void {
+  const r = rng(opts.seed);
+  const start = Math.round(at * SR);
+  const len = Math.min(out.length - start, Math.round(opts.decay * 7 * SR));
+  const w0 = (2 * Math.PI * opts.hz) / SR;
+  const alpha = Math.sin(w0) / (2 * opts.q);
+  const a0 = 1 + alpha;
+  const a1 = -2 * Math.cos(w0);
+  const a2 = 1 - alpha;
+  const atk = Math.round(0.001 * SR);
+  let x1 = 0;
+  let x2 = 0;
+  let y1 = 0;
+  let y2 = 0;
+  for (let i = 0; i < len; i++) {
+    const env = Math.exp(-i / (opts.decay * SR)) * (i < atk ? i / atk : 1);
+    const x = (r() * 2 - 1) * env;
+    const y = (alpha * x - alpha * x2 - a1 * y1 - a2 * y2) / a0;
+    x2 = x1;
+    x1 = x;
+    y2 = y1;
+    y1 = y;
+    out[start + i] = (out[start + i] ?? 0) + opts.level * y;
+  }
+}
+
+const COIN: readonly Partial[] = [
+  { ratio: 1, gain: 1, decay: 0.22 },
+  { ratio: 1.58, gain: 0.55, decay: 0.16 },
+  { ratio: 2.31, gain: 0.4, decay: 0.11 },
+  { ratio: 2.92, gain: 0.28, decay: 0.08 },
+  { ratio: 3.61, gain: 0.18, decay: 0.05 },
+];
+
+function coinDrop(
+  out: Buf,
+  at: number,
+  hz: number,
+  level: number,
+  bounces = 6,
+  firstGap = 0.11,
+): void {
+  let t = at;
+  let gap = firstGap;
+  let lv = level;
+  for (let k = 0; k < bounces; k++) {
+    strike(out, t, hz * (1 + k * 0.003), COIN, lv, 0.0008);
+    t += gap;
+    gap *= 0.68;
+    lv *= 0.62;
+  }
+}
+
 export type Candidate = {
   id: string;
-  kind: 'fill' | 'alert';
+  kind: 'fill' | 'alert' | 'tp' | 'sl' | 'sl-locked';
   title: string;
   description: string;
   render: () => Buf;
@@ -267,6 +335,215 @@ export const CANDIDATES: readonly Candidate[] = [
       return finish(reverb(b, 0.2), -3, 80);
     },
   },
+
+  {
+    id: 'tp-a',
+    kind: 'tp',
+    title: 'TP A · Glass sparkle',
+    description:
+      'Fast glass run G6 → C7 → E7 with the top note left ringing: light, high, unmistakably "good".',
+    render: () => {
+      const b = buf(0.9);
+      strike(b, 0, NOTE(91), GLASS, 0.6, 0.001);
+      strike(b, 0.06, NOTE(96), GLASS, 0.75, 0.001);
+      strike(b, 0.12, NOTE(100), GLASS, 1, 0.001);
+      strike(b, 0.12, NOTE(88), GLASS, 0.35, 0.001);
+      return finish(reverb(b, 0.24), -4, 80);
+    },
+  },
+  {
+    id: 'tp-b',
+    kind: 'tp',
+    title: 'TP B · Coin chime',
+    description:
+      'Two bright metallic strikes a fourth apart (B6 → E7), the second one longer: a short "cha-ching" without the cash register.',
+    render: () => {
+      const b = buf(0.95);
+      const coin = { ratio: 3.5, index: 1.3, decay: 0.16, indexDecay: 0.04 };
+      fmBell(b, 0, NOTE(95), { ...coin, level: 0.75 });
+      fmBell(b, 0.09, NOTE(100), { ...coin, decay: 0.3, level: 1 });
+      return finish(reverb(b, 0.2), -4, 80);
+    },
+  },
+  {
+    id: 'tp-c',
+    kind: 'tp',
+    title: 'TP C · Kalimba lift',
+    description:
+      'Kalimba hop C6 → E6 → A6 ending on a soft A6 + C7 chord: warm and round, the gentlest of the three.',
+    render: () => {
+      const b = buf(0.9);
+      strike(b, 0, NOTE(84), KALIMBA, 0.7);
+      strike(b, 0.08, NOTE(88), KALIMBA, 0.8);
+      strike(b, 0.16, NOTE(93), KALIMBA, 0.95);
+      strike(b, 0.17, NOTE(96), KALIMBA, 0.5);
+      return finish(reverb(b, 0.2), -4, 80);
+    },
+  },
+  {
+    id: 'tp-d',
+    kind: 'tp',
+    title: 'TP D · Coins dropping',
+    description:
+      'Two coins dropped on a counter (D7, then F7), each bouncing to a stop: money landing, no music.',
+    render: () => {
+      const b = buf(1.0);
+      coinDrop(b, 0, NOTE(98), 1);
+      coinDrop(b, 0.16, NOTE(101), 0.8, 6, 0.09);
+      return finish(reverb(b, 0.16), -4, 80);
+    },
+  },
+  {
+    id: 'tp-e',
+    kind: 'tp',
+    title: 'TP E · Till cha-ching',
+    description:
+      'A till drawer\'s "cha" (a short mechanical rasp and thunk), then the bright "ching" of its bell with a coin on top.',
+    render: () => {
+      const b = buf(1.05);
+      noiseBurst(b, 0, { hz: 3200, q: 1.1, decay: 0.03, level: 3.2, seed: 7 });
+      strike(
+        b,
+        0,
+        NOTE(55),
+        [
+          { ratio: 1, gain: 1, decay: 0.04 },
+          { ratio: 2.7, gain: 0.3, decay: 0.015 },
+        ],
+        0.45,
+      );
+      const bell = { ratio: 3.5, index: 1.5, decay: 0.34, indexDecay: 0.05 };
+      fmBell(b, 0.08, NOTE(100), { ...bell, level: 1 });
+      fmBell(b, 0.08, NOTE(107), { ...bell, decay: 0.2, level: 0.35 });
+      coinDrop(b, 0.2, NOTE(103), 0.45, 4, 0.07);
+      return finish(reverb(b, 0.2), -3, 80);
+    },
+  },
+  {
+    id: 'tp-f',
+    kind: 'tp',
+    title: 'TP F · Coins pouring in',
+    description:
+      'A short shower of coins (about ten, quick and slightly uneven) closing on one bright ring: "a pile came in".',
+    render: () => {
+      const b = buf(1.1);
+      const r = rng(2056);
+      const pitches = [NOTE(98), NOTE(100), NOTE(101), NOTE(103)];
+      let t = 0;
+      for (let k = 0; k < 10; k++) {
+        const hz = pitches[Math.floor(r() * pitches.length)] ?? NOTE(100);
+        strike(b, t, hz * (0.99 + r() * 0.02), COIN, 0.45 + r() * 0.35, 0.0008);
+        noiseBurst(b, t, {
+          hz: 5000,
+          q: 2,
+          decay: 0.006,
+          level: 0.6,
+          seed: 100 + k,
+        });
+        t += 0.035 + r() * 0.035;
+      }
+      fmBell(b, t + 0.02, NOTE(103), {
+        ratio: 3.5,
+        index: 1.3,
+        decay: 0.3,
+        indexDecay: 0.05,
+        level: 1,
+      });
+      return finish(reverb(b, 0.18), -3, 80);
+    },
+  },
+  {
+    id: 'sl-a',
+    kind: 'sl',
+    title: 'SL A · Low bell, falling',
+    description:
+      'Two darker bell strikes falling a minor third (E5 → C#5): serious, noticeable, not an alarm.',
+    render: () => {
+      const b = buf(1.0);
+      const bell = { ratio: 1.4, index: 1.4, decay: 0.3, indexDecay: 0.06 };
+      fmBell(b, 0, NOTE(76), { ...bell, level: 0.85 });
+      fmBell(b, 0.18, NOTE(73), { ...bell, decay: 0.42, level: 1 });
+      return finish(reverb(b, 0.22), -3, 80);
+    },
+  },
+  {
+    id: 'sl-b',
+    kind: 'sl',
+    title: 'SL B · Marimba falling minor',
+    description:
+      'Marimba A5 → F5 → D5 going down: the same instrument as the fill sound, clearly heading the other way.',
+    render: () => {
+      const b = buf(0.6);
+      strike(b, 0, NOTE(81), MARIMBA, 0.75);
+      strike(b, 0.1, NOTE(77), MARIMBA, 0.85);
+      strike(b, 0.2, NOTE(74), MARIMBA, 1);
+      return finish(reverb(b, 0.16), -4, 60);
+    },
+  },
+  {
+    id: 'sl-c',
+    kind: 'sl',
+    title: 'SL C · Soft double knock',
+    description:
+      'Two muted low wooden knocks (D5, D5): the most neutral — "a stop happened", no melody.',
+    render: () => {
+      const b = buf(0.5);
+      const wood: readonly Partial[] = [
+        { ratio: 1, gain: 1, decay: 0.05 },
+        { ratio: 2.7, gain: 0.25, decay: 0.02 },
+      ];
+      strike(b, 0, NOTE(74), wood, 1);
+      strike(b, 0.14, NOTE(74), wood, 0.85);
+      return finish(reverb(b, 0.12), -4, 50);
+    },
+  },
+  {
+    id: 'sl-locked-a',
+    kind: 'sl-locked',
+    title: 'SL locked A · Low bell, falls and returns',
+    description:
+      "SL A's bell (E5 → C#5) then back up to E5: the stop is recognisable, but it lands where it started — gain kept.",
+    render: () => {
+      const b = buf(1.15);
+      const bell = { ratio: 1.4, index: 1.4, decay: 0.28, indexDecay: 0.06 };
+      fmBell(b, 0, NOTE(76), { ...bell, level: 0.8 });
+      fmBell(b, 0.16, NOTE(73), { ...bell, level: 0.8 });
+      fmBell(b, 0.32, NOTE(76), { ...bell, decay: 0.42, level: 1 });
+      return finish(reverb(b, 0.22), -3, 80);
+    },
+  },
+  {
+    id: 'sl-locked-b',
+    kind: 'sl-locked',
+    title: 'SL locked B · Marimba dip and rise',
+    description:
+      'SL B\'s marimba dips A5 → F5, then resolves up to a soft A5 + C#6: "stopped out, still green".',
+    render: () => {
+      const b = buf(0.7);
+      strike(b, 0, NOTE(81), MARIMBA, 0.75);
+      strike(b, 0.1, NOTE(77), MARIMBA, 0.8);
+      strike(b, 0.22, NOTE(81), MARIMBA, 0.95);
+      strike(b, 0.23, NOTE(85), MARIMBA, 0.6);
+      return finish(reverb(b, 0.16), -4, 60);
+    },
+  },
+  {
+    id: 'sl-locked-c',
+    kind: 'sl-locked',
+    title: 'SL locked C · Knock then glass',
+    description:
+      "SL C's single knock followed by a small glass tick on E6: neutral stop, with a light positive finish.",
+    render: () => {
+      const b = buf(0.65);
+      const wood: readonly Partial[] = [
+        { ratio: 1, gain: 1, decay: 0.05 },
+        { ratio: 2.7, gain: 0.25, decay: 0.02 },
+      ];
+      strike(b, 0, NOTE(74), wood, 1);
+      strike(b, 0.14, NOTE(88), GLASS, 0.7, 0.001);
+      return finish(reverb(b, 0.16), -4, 60);
+    },
+  },
 ];
 
 async function encodeMp3(wavPath: string, mp3Path: string): Promise<void> {
@@ -287,9 +564,12 @@ async function encodeMp3(wavPath: string, mp3Path: string): Promise<void> {
   if ((await proc.exited) !== 0) throw new Error(`lame failed on ${wavPath}`);
 }
 
-const CHOSEN: Readonly<Record<'fill' | 'alert', string>> = {
+const CHOSEN: Readonly<Record<Candidate['kind'], string>> = {
   fill: 'fill-a',
   alert: 'alert-a',
+  tp: 'tp-e',
+  sl: 'sl-a',
+  'sl-locked': 'sl-locked-a',
 };
 
 const PUBLIC_SOUNDS = join(import.meta.dir, '../../apps/web/public/sounds');

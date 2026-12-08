@@ -3,13 +3,17 @@ import {
   alertSoundNow,
   fillSoundNow,
   soundInSilentModeNow,
+  tpslSoundNow,
 } from '@/lib/trade-prefs';
 
-export type SoundName = 'fill' | 'alert';
+export type SoundName = 'fill' | 'alert' | 'tp' | 'sl' | 'sl-locked';
 
 const URLS: Readonly<Record<SoundName, string>> = {
   fill: '/sounds/fill.mp3',
   alert: '/sounds/alert.mp3',
+  tp: '/sounds/tp.mp3',
+  sl: '/sounds/sl.mp3',
+  'sl-locked': '/sounds/sl-locked.mp3',
 };
 
 const LATE_PLAY_MS = 1500;
@@ -21,7 +25,7 @@ let ctxSession: SessionType | undefined;
 const buffers = new Map<SoundName, AudioBuffer>();
 const loading = new Map<SoundName, Promise<AudioBuffer | null>>();
 
-type SessionType = 'playback' | 'auto';
+type SessionType = 'playback' | 'ambient';
 
 interface AudioSessionLike {
   type: string;
@@ -41,16 +45,26 @@ export function silentModeSettable(): boolean {
 }
 
 function wantedSession(): SessionType {
-  return soundInSilentModeNow() ? 'playback' : 'auto';
+  return soundInSilentModeNow() ? 'playback' : 'ambient';
+}
+
+function sessionToSet(
+  current: string,
+  want: SessionType,
+): SessionType | undefined {
+  if (current === want) return undefined;
+  if (want === 'ambient' && current === 'auto') return undefined;
+  return want;
 }
 
 function applySession(inGesture: boolean): void {
   const s = audioSession();
   if (!s) return;
   const want = wantedSession();
-  if (s.type !== want) {
+  const next = sessionToSet(s.type, want);
+  if (next) {
     try {
-      s.type = want;
+      s.type = next;
     } catch {}
   }
   if (inGesture && ctx && ctxSession !== want) {
@@ -136,6 +150,7 @@ function enabledSounds(): SoundName[] {
   const on: SoundName[] = [];
   if (fillSoundNow()) on.push('fill');
   if (alertSoundNow()) on.push('alert');
+  if (tpslSoundNow()) on.push('tp', 'sl', 'sl-locked');
   return on;
 }
 

@@ -15,12 +15,21 @@ import {
   orderThreadKey,
   type PositionThread,
   pnlLine,
+  renderPriceAlertFired,
   resolvePositionThreadKey,
 } from '@hoko/notifications';
 import { closePnl, type StopLossProtection } from '@hoko/position-risk';
-import { displaySymbol, isBreakevenBackstop, QTY_DP } from '@hoko/schemas';
+import {
+  displaySymbol,
+  isBreakevenBackstop,
+  type PriceAlert,
+  priceAlertChannelsOf,
+  QTY_DP,
+  tpslFiredRoleOfKind,
+} from '@hoko/schemas';
 import { trackEvent } from '@hoko/telemetry';
 import { eq } from 'drizzle-orm';
+import { publishAccountEvent } from './account-events';
 import { db } from './db';
 import { decStr } from './util';
 
@@ -119,6 +128,7 @@ const FAIL_COOLDOWN_MS = 30 * 60_000;
 
 export async function notifyConditionalExecuted(params: {
   userId: string;
+  exchangeAccountId?: string | undefined;
   conditionalId: string;
   revision: number;
   kind: string;
@@ -162,7 +172,8 @@ export async function notifyConditionalExecuted(params: {
           qty: params.filledBase,
           leverage: params.leverage,
         });
-  await safeEmit({
+  const dedupeKey = `tpsl:done:${params.conditionalId}:${params.revision}:${params.localOrderId}`;
+  const inserted = await safeEmit({
     userId: params.userId,
     category: 'tpsl',
     render: (lang) => {
@@ -195,9 +206,29 @@ export async function notifyConditionalExecuted(params: {
       };
     },
     url: params.marketType === 'perp' ? '/perps' : '/options',
-    dedupeKey: `tpsl:done:${params.conditionalId}:${params.revision}:${params.localOrderId}`,
+    dedupeKey,
     ...(params.threadKey ? { threadKey: params.threadKey } : {}),
   });
+  const role = tpslFiredRoleOfKind(params.kind);
+  const marketType = params.marketType ?? 'option';
+  if (
+    inserted &&
+    filled > 0 &&
+    role &&
+    params.exchangeAccountId &&
+    (marketType === 'perp' || marketType === 'option')
+  ) {
+    await publishAccountEvent(params.userId, {
+      type: 'tpsl-fired',
+      id: dedupeKey,
+      accountId: params.exchangeAccountId,
+      symbol: params.symbol,
+      marketType,
+      role,
+      pnl: pnl?.pnl ?? null,
+      ts: Date.now(),
+    });
+  }
 }
 
 export async function notifyConditionalExpired(params: {
@@ -535,7 +566,7 @@ export async function notifyExchangeTriggerExecuted(params: {
         filledAt: params.filledAt,
       })
     : undefined;
-  await safeEmit({
+  const inserted = await safeEmit({
     userId: params.userId,
     category: 'tpsl',
     render: (lang) => ({
@@ -561,19 +592,68 @@ export async function notifyExchangeTriggerExecuted(params: {
     dedupeKey: `tpsl:exchange-exec:${params.exchangeAccountId}:${params.exchangeOrderId}`,
     ...(threadKey ? { threadKey } : {}),
   });
+  if (inserted && params.reduceOnly && Number(params.filledQuantity) > 0) {
+    await publishAccountEvent(params.userId, {
+      type: 'tpsl-fired',
+      id: `tpsl:exchange-exec:${params.exchangeAccountId}:${params.exchangeOrderId}`,
+      accountId: params.exchangeAccountId,
+      symbol: params.symbol,
+      marketType: 'perp',
+      role: null,
+      pnl: pnl?.pnl ?? null,
+      ts: Date.now(),
+    });
+  }
+}
+
+export async function notifyPriceAlertFired(params: {
+  userId: string;
+  alert: PriceAlert;
+  firedAt: number;
+  direction: 'up' | 'down';
+  level: number;
+  price: number;
+  late: boolean;
+}): Promise<void> {
+  const { alert } = params;
+  const dedupeKey = `price:${alert.id}:${params.firedAt}`;
+  const query = new URLSearchParams({
+    ex: alert.exchange,
+    symbol: alert.symbol,
+  });
+  const inserted = await safeEmit({
+    userId: params.userId,
+    category: 'price',
+    render: (lang) => renderPriceAlertFired(lang, params),
+    url: `/perps?${query.toString()}`,
+    dedupeKey,
+    channels: priceAlertChannelsOf(alert),
+  });
+  if (!inserted) return;
+  await publishAccountEvent(params.userId, {
+    type: 'price-alert-fired',
+    id: dedupeKey,
+    alert,
+    direction: params.direction,
+    level: params.level,
+    price: params.price,
+    late: params.late,
+    ts: params.firedAt,
+  });
 }
 
 async function safeEmit(
   event: Parameters<typeof emitNotification>[1],
-): Promise<void> {
+): Promise<boolean> {
   try {
-    await emitNotification(db, event);
+    return await emitNotification(db, event);
   } catch (error) {
     console.warn(
       `[notify] emit failed category=${event.category} key=${event.dedupeKey}: ${
         error instanceof Error ? error.message : error
       }`,
     );
+    return false;
   }
 }
 

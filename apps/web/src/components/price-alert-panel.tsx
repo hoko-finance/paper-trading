@@ -38,7 +38,6 @@ import { exchangeName } from '@/lib/exchanges';
 import type { AlertChartScope, AlertCooldown } from '@/lib/price-alerts/chart';
 import { requestDrawingFocus } from '@/lib/price-alerts/focus';
 import {
-  clearFiringLog,
   FIRING_LOG_MAX,
   type FiringLogEntry,
   useFiringLogStore,
@@ -51,6 +50,7 @@ import {
 } from '@/lib/price-alerts/panel';
 import { priceAlertSupported } from '@/lib/price-alerts/runtime';
 import {
+  clearFiringLog,
   pausePriceAlert,
   rearmPriceAlert,
   removePriceAlert,
