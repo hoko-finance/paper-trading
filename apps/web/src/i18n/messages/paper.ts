@@ -52,6 +52,7 @@ export const paper = {
     en: 'Virtual balance',
   },
   'paper-wallet-equity': { zh: '虚拟权益', en: 'Virtual equity' },
+  'paper-wallet-card-title': { zh: '模拟钱包', en: 'Paper wallet' },
   'paper-wallet-available': { zh: '可用', en: 'Available' },
   'paper-wallet-round': { zh: '当前轮次', en: 'Round' },
   'paper-wallet-initial': {

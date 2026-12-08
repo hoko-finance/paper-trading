@@ -64,6 +64,7 @@ import { isResetClosed } from '@/lib/paper-reset-close';
 import { fmtExactUsd, fmtSignedUsd, fmtUsd } from '@/lib/perp-format';
 import { fmtClosePrice, fmtInstrumentPrice } from '@/lib/position-price';
 import {
+  excludedNote,
   unattributedNote,
   usePositionHistory,
   usePositionsSummary,
@@ -104,29 +105,6 @@ function fmtDuration(ms: number): string {
   const hr = Math.floor(min / 60);
   if (hr < 24) return t('positions-hr-h', { hr });
   return t('positions-v0', { v0: Math.floor(hr / 24) });
-}
-
-function excludedNote(
-  totals:
-    | { uncountedPositions: number; simulatedPositions: number }
-    | undefined,
-): string | undefined {
-  if (!totals) return undefined;
-  const parts = [
-    totals.uncountedPositions > 0
-      ? t('positions-uncountedpositions-not-converted-usd', {
-          uncountedPositions: totals.uncountedPositions,
-        })
-      : null,
-    totals.simulatedPositions > 0
-      ? t('positions-simulatedpositions-demo', {
-          simulatedPositions: totals.simulatedPositions,
-        })
-      : null,
-  ].filter((v): v is string => v !== null);
-  return parts.length
-    ? t('positions-v0-not-included', { v0: parts.join(joinSep()) })
-    : undefined;
 }
 
 function SummaryCards() {

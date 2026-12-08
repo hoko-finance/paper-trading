@@ -268,7 +268,6 @@ describe('dashboard', () => {
       ['/options', t('misc-options-buy-call')],
       ['/options', t('misc-options-buy-put')],
       ['/perps', t('misc-perps-long-short')],
-      ['/copy-trading', t('misc-copy-trading')],
     ]);
     expect(live.onboardingTasks).toBe(true);
     expect(live.perpsOnly).toBe(false);

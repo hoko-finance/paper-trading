@@ -8,7 +8,8 @@ import { PaperEntryButton } from '@/components/paper-entry-button';
 import { PaperLiveCta, PaperLoginLiveHint } from '@/components/paper-live-cta';
 import { PaperProductSwitcher } from '@/components/paper-product-switcher';
 import {
-  PaperEquityCard,
+  PaperEquityBlock,
+  PaperWalletCard,
   PaperWalletSummary,
 } from '@/components/paper-wallet-summary';
 import {
@@ -57,6 +58,7 @@ export interface HostSurface {
   } | null;
   useResetBoundaries: () => readonly number[];
   DashboardEquity: ComponentType | null;
+  DashboardWallet: ComponentType<{ className?: string }> | null;
   PerpsVenueExtra: ComponentType<{
     exchange: ExchangeId | undefined;
     symbol: string;
@@ -139,6 +141,7 @@ export function hostSurface(
       AssetsExtraTab: null,
       useResetBoundaries: useNoResetBoundaries,
       DashboardEquity: null,
+      DashboardWallet: null,
       PerpsVenueExtra: paperEntry ? PaperEntryButton : null,
     };
   }
@@ -175,7 +178,8 @@ export function hostSurface(
       Component: PaperAnalyticsTab,
     },
     useResetBoundaries: usePaperResetBoundaries,
-    DashboardEquity: PaperEquityCard,
+    DashboardEquity: PaperEquityBlock,
+    DashboardWallet: PaperWalletCard,
     PerpsVenueExtra: null,
   };
 }

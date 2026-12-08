@@ -5,7 +5,7 @@ import type {
   PositionHistoryStats,
 } from '@hoko/schemas';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { t } from '@/i18n';
+import { joinSep, t } from '@/i18n';
 import { api, queryInit } from '@/lib/api';
 import { type HistoryRange, rangeKey, rangeQuery } from '@/lib/history-range';
 import { usePageSize } from '@/stores/ui';
@@ -110,6 +110,29 @@ export {
   sortByPnlImpact,
   sortPositions,
 } from './position-sort';
+
+export function excludedNote(
+  totals:
+    | { uncountedPositions: number; simulatedPositions: number }
+    | undefined,
+): string | undefined {
+  if (!totals) return undefined;
+  const parts = [
+    totals.uncountedPositions > 0
+      ? t('positions-uncountedpositions-not-converted-usd', {
+          uncountedPositions: totals.uncountedPositions,
+        })
+      : null,
+    totals.simulatedPositions > 0
+      ? t('positions-simulatedpositions-demo', {
+          simulatedPositions: totals.simulatedPositions,
+        })
+      : null,
+  ].filter((v): v is string => v !== null);
+  return parts.length
+    ? t('positions-v0-not-included', { v0: parts.join(joinSep()) })
+    : undefined;
+}
 
 export function unattributedNote(
   stats: PositionHistoryStats | undefined,

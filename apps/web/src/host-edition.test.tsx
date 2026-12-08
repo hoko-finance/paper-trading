@@ -24,7 +24,7 @@ const { usePaperReset, useNoResetBoundaries, usePaperResetBoundaries } =
   await import('./lib/paper-api');
 const { PaperAnalyticsTab } = await import('./components/paper-analytics');
 const { PaperEnsureGate } = await import('./components/paper-ensure-gate');
-const { PaperWalletSummary, PaperEquityCard } = await import(
+const { PaperWalletSummary, PaperEquityBlock, PaperWalletCard } = await import(
   './components/paper-wallet-summary'
 );
 const { LoadErrorProvider } = await import('./lib/load-errors');
@@ -179,6 +179,7 @@ describe('live host', () => {
     expect(live.BootGate).toBeNull();
     expect(live.AssetsSummary).toBeNull();
     expect(live.DashboardEquity).toBeNull();
+    expect(live.DashboardWallet).toBeNull();
     expect(live.AssetsExtraTab).toBeNull();
     expect(live.useResetBoundaries).toBe(useNoResetBoundaries);
     expect(live.binding).toBe(true);
@@ -254,7 +255,8 @@ describe('paper host', () => {
     expect(paper.Banner).toBe(PaperBanner);
     expect(paper.BootGate).toBe(PaperEnsureGate);
     expect(paper.AssetsSummary).toBe(PaperWalletSummary);
-    expect(paper.DashboardEquity).toBe(PaperEquityCard);
+    expect(paper.DashboardEquity).toBe(PaperEquityBlock);
+    expect(paper.DashboardWallet).toBe(PaperWalletCard);
     expect(paper.AssetsExtraTab?.Component).toBe(PaperAnalyticsTab);
     expect(paper.AssetsExtraTab?.label()).toBe(t('paper-analytics-tab'));
     expect(paper.useResetBoundaries).toBe(usePaperResetBoundaries);
@@ -347,13 +349,22 @@ describe('paper host', () => {
     ).toBe(4);
   });
 
-  test('dashboard: the equity card is the wallet equity, with no binding entry', () => {
+  test('dashboard: the equity is the wallet equity, with no binding entry', () => {
     const client = newClient();
     client.setQueryData(['paper-status'], STATUS);
-    const { container } = render(withClient(client, <PaperEquityCard />));
+    const { container } = render(
+      withClient(
+        client,
+        <>
+          <PaperEquityBlock />
+          <PaperWalletCard />
+        </>,
+      ),
+    );
     const box = within(container);
     expect(box.getByText(t('paper-wallet-equity'))).toBeTruthy();
     expect(box.getByText('$10,300.25')).toBeTruthy();
+    expect(box.getByText('$10,250.50')).toBeTruthy();
     expect(box.getByText(t('paper-wallet-shared'))).toBeTruthy();
     expect(box.queryAllByRole('link')).toEqual([]);
     const coins = container.querySelector('[data-paper-coins]');

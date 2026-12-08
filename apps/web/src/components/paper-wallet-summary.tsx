@@ -1,3 +1,4 @@
+import { cn } from '@hoko/ui';
 import { Fragment } from 'react';
 import { t } from '@/i18n';
 import { fmtDateMinute } from '@/lib/display-time';
@@ -109,20 +110,17 @@ function WalletCard({
   );
 }
 
-export function PaperEquityCard() {
+export function PaperEquityBlock() {
   const status = usePaperStatus();
   useReportLoadError('dash-equity', t('paper-wallet-equity'), status);
   const s = status.data;
   return (
-    <div
-      data-paper-equity-card=''
-      className='rounded-lg border border-input bg-card p-4.5'
-    >
-      <div className='mb-2 text-[12px] text-muted-foreground'>
+    <div data-paper-equity='' className='flex min-w-0 flex-col justify-center'>
+      <div className='text-[12px] text-muted-foreground'>
         {t('paper-wallet-equity')}
       </div>
       <div
-        className={`font-mono font-semibold text-[28px] md:text-[30px] ${status.isPending ? 'animate-pulse text-faint' : ''}`}
+        className={`mt-1 font-mono font-semibold text-[28px] leading-tight md:text-[30px] ${status.isPending ? 'animate-pulse text-faint' : ''}`}
       >
         {s ? fmtUsd(s.equity) : status.isPending ? '$--' : '—'}
       </div>
@@ -131,23 +129,51 @@ export function PaperEquityCard() {
           className='mt-1.5 text-[12px]'
           onRetry={() => void status.refetch()}
         />
-      ) : null}
+      ) : (
+        <div className='mt-1 text-[11px] text-faint'>
+          {t('paper-wallet-includes-unrealized')}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function PaperWalletCard({ className }: { className?: string }) {
+  const status = usePaperStatus();
+  const s = status.data;
+  return (
+    <section
+      data-paper-wallet-card=''
+      className={cn(
+        'min-w-0 rounded-lg border border-input bg-card p-4 md:p-4.5',
+        className,
+      )}
+    >
+      <h2 className='mb-3 font-semibold text-[14px] md:text-[15px]'>
+        {t('paper-wallet-card-title')}
+      </h2>
       {s ? (
-        <div className='mt-3 grid grid-cols-3 gap-2 text-[12px]'>
-          <div>
+        <div className='grid grid-cols-3 gap-2 text-[12px]'>
+          <div className='min-w-0'>
             <div className='text-faint'>{t('paper-wallet-balance')}</div>
-            <div className='font-mono'>{fmtUsd(s.balance)}</div>
+            <div className='truncate font-mono'>{fmtUsd(s.balance)}</div>
           </div>
-          <div>
+          <div className='min-w-0'>
             <div className='text-faint'>{t('paper-wallet-available')}</div>
-            <div className='font-mono'>{fmtUsd(s.available)}</div>
+            <div className='truncate font-mono'>{fmtUsd(s.available)}</div>
           </div>
-          <div>
+          <div className='min-w-0'>
             <div className='text-faint'>{t('paper-wallet-round')}</div>
             <div className='font-mono'>{s.epoch}</div>
           </div>
         </div>
-      ) : null}
+      ) : (
+        <div
+          className={`text-[12px] text-faint ${status.isPending ? 'animate-pulse' : ''}`}
+        >
+          {status.isPending ? '…' : '—'}
+        </div>
+      )}
       {s?.coins && s.coins.length > 0 ? (
         <div
           data-paper-coins=''
@@ -159,8 +185,12 @@ export function PaperEquityCard() {
           {s.coins.map((c) => (
             <Fragment key={c.currency}>
               <div className='text-faint'>{c.currency}</div>
-              <div className='font-mono'>{fmtCoin(c.balance, c.currency)}</div>
-              <div className='font-mono'>{fmtCoin(c.equity, c.currency)}</div>
+              <div className='truncate font-mono'>
+                {fmtCoin(c.balance, c.currency)}
+              </div>
+              <div className='truncate font-mono'>
+                {fmtCoin(c.equity, c.currency)}
+              </div>
             </Fragment>
           ))}
         </div>
@@ -168,6 +198,6 @@ export function PaperEquityCard() {
       <div className='mt-3 text-[11px] text-faint'>
         {t('paper-wallet-shared')}
       </div>
-    </div>
+    </section>
   );
 }
