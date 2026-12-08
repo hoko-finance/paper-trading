@@ -8,14 +8,22 @@ import {
   draftRiskNow,
   draftRiskOf,
   EMPTY_TRADE_PREFS,
+  lossAmountFromBalance,
+  lossFillNow,
+  lossFillOf,
+  parseDraftRiskAccountBalance,
   parseDraftRiskCostPct,
   parseDraftRiskLossAmount,
   parseDraftRiskRewardRisk,
+  parseDraftRiskRiskPct,
   parseSlippagePct,
   pullTradePrefs,
   resolveTradePrefs,
+  riskPctOfEquity,
+  setLossFill,
   slippagePctOf,
   updateDraftRisk,
+  updateManualLoss,
   updateTradePrefs,
 } from './trade-prefs';
 import type { RemoteChartStore } from './vela/chart-persistence';
@@ -259,5 +267,120 @@ describe('draft-risk fields: what the settings inputs accept (refused, never rou
     for (const text of ['0.9', '1.55', '10.1', '0', '', 'x']) {
       expect(parseDraftRiskRewardRisk(text)).toBeUndefined();
     }
+  });
+});
+
+describe('loss amount fill (#2075): balance × risk %, or typed against live equity', () => {
+  afterEach(() => updateTradePrefs(() => EMPTY_TRADE_PREFS));
+
+  test('never set: the actual fill, Vela position tool defaults 10000 × 1%, loss amount still 100', () => {
+    expect(lossFillOf(EMPTY_TRADE_PREFS)).toEqual({
+      fill: 'actual',
+      accountBalance: 10_000,
+      riskPct: 1,
+    });
+    expect(lossAmountFromBalance(10_000, 1)).toBe(
+      draftRiskOf(EMPTY_TRADE_PREFS).lossAmount,
+    );
+  });
+
+  test('balance × risk % is cut down to the cent, never rounded up, in exact integer cents', () => {
+    expect(lossAmountFromBalance(12_345, 0.5)).toBe(61.72);
+    expect(lossAmountFromBalance(10_000, 0.3)).toBe(30);
+    expect(lossAmountFromBalance(999, 0.7)).toBe(6.99);
+    expect(lossAmountFromBalance(1e12, 100)).toBe(1e12);
+    expect(lossAmountFromBalance(10, 0.1)).toBe(0.01);
+    expect(lossAmountFromBalance(1, 0.1)).toBeUndefined();
+    expect(lossAmountFromBalance(9, 0.1)).toBeUndefined();
+  });
+
+  test('manual: changing balance or risk % writes the loss amount in the same update', () => {
+    setLossFill('manual');
+    expect(draftRiskNow().lossAmount).toBe(100);
+    expect(updateManualLoss({ accountBalance: 25_000 })).toBe(true);
+    expect(draftRiskNow().lossAmount).toBe(250);
+    expect(updateManualLoss({ riskPct: 2.5 })).toBe(true);
+    expect(draftRiskNow().lossAmount).toBe(625);
+    expect(lossFillNow()).toEqual({
+      fill: 'manual',
+      accountBalance: 25_000,
+      riskPct: 2.5,
+    });
+    expect(updateManualLoss({ accountBalance: 1, riskPct: 0.1 })).toBe(false);
+    expect(lossFillNow().accountBalance).toBe(25_000);
+    expect(draftRiskNow().lossAmount).toBe(625);
+  });
+
+  test('switching back and forth keeps balance and risk %; actual keeps the loss amount, manual recomputes it', () => {
+    setLossFill('manual');
+    updateManualLoss({ accountBalance: 5000, riskPct: 2 });
+    expect(draftRiskNow().lossAmount).toBe(100);
+
+    setLossFill('actual');
+    expect(draftRiskNow().lossAmount).toBe(100);
+    updateDraftRisk({ lossAmount: 42.5 });
+    expect(lossFillNow()).toEqual({
+      fill: 'actual',
+      accountBalance: 5000,
+      riskPct: 2,
+    });
+
+    setLossFill('manual');
+    expect(lossFillNow()).toEqual({
+      fill: 'manual',
+      accountBalance: 5000,
+      riskPct: 2,
+    });
+    expect(draftRiskNow().lossAmount).toBe(100);
+  });
+
+  test('only the stored loss amount is what the draft preset resolves to', () => {
+    updateTradePrefs(() => ({
+      draftRisk: { lossFill: 'manual', accountBalance: 3000, riskPct: 1.5 },
+    }));
+    expect(draftRiskNow().lossAmount).toBe(100);
+  });
+
+  test('risk % of live equity: undefined (shown as —) when equity is unknown or not positive', () => {
+    expect(riskPctOfEquity(100, 10_000)).toBe(1);
+    expect(riskPctOfEquity(250, 5000)).toBe(5);
+    for (const e of [undefined, 0, -5, Number.NaN, Number.POSITIVE_INFINITY])
+      expect(riskPctOfEquity(100, e)).toBeUndefined();
+  });
+
+  test('a stored doc with the new fields round-trips; a newer unknown field survives the parse', () => {
+    const doc = {
+      draftRisk: {
+        lossFill: 'manual',
+        accountBalance: 20_000,
+        riskPct: 0.5,
+        lossAmount: 100,
+        later: 'x',
+      },
+    };
+    expect(resolveTradePrefs(doc)).toEqual(doc as TradePrefsDoc);
+    expect(resolveTradePrefs({ draftRisk: { riskPct: 0.25 } })).toEqual(
+      EMPTY_TRADE_PREFS,
+    );
+  });
+
+  test('balance: whole numbers 1 … 1e12; risk %: (0, 100], one decimal', () => {
+    for (const [text, v] of [
+      ['1', 1],
+      ['10000', 10_000],
+      ['1000000000000', 1e12],
+    ] as const)
+      expect(parseDraftRiskAccountBalance(text)).toBe(v);
+    for (const text of ['0', '1.5', '1000000000001', '', '-1', '1e4'])
+      expect(parseDraftRiskAccountBalance(text)).toBeUndefined();
+    for (const [text, v] of [
+      ['0.1', 0.1],
+      ['1', 1],
+      ['2.5', 2.5],
+      ['100', 100],
+    ] as const)
+      expect(parseDraftRiskRiskPct(text)).toBe(v);
+    for (const text of ['0', '0.0', '0.05', '1.25', '100.1', '', 'x'])
+      expect(parseDraftRiskRiskPct(text)).toBeUndefined();
   });
 });

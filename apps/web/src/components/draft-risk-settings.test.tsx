@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
+import type { PerpAccountSummary } from '@hoko/schemas';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, within } from '@testing-library/react';
 import { t } from '@/i18n';
 import { setupDom, typeInto } from '../test/dom';
@@ -9,8 +11,13 @@ Object.assign(globalThis, {
   __TELEMETRY_DISABLED__: '1',
 });
 const { DraftRiskSettings } = await import('./draft-risk-settings');
-const { draftRiskNow, EMPTY_TRADE_PREFS, updateDraftRisk, updateTradePrefs } =
-  await import('@/lib/trade-prefs');
+const {
+  draftRiskNow,
+  EMPTY_TRADE_PREFS,
+  lossFillNow,
+  updateDraftRisk,
+  updateTradePrefs,
+} = await import('@/lib/trade-prefs');
 
 setupDom();
 
@@ -18,9 +25,23 @@ afterEach(() => {
   act(() => updateTradePrefs(() => EMPTY_TRADE_PREFS));
 });
 
-function setup() {
+function setup(account?: PerpAccountSummary) {
+  const client = new QueryClient({
+    defaultOptions: {
+      queries: { staleTime: Number.POSITIVE_INFINITY, retry: false },
+    },
+  });
+  client.setQueryData(['exchange-accounts'], []);
+  client.setQueryData(
+    ['perp-account', 'okx', undefined],
+    account ?? { error: 'no_exchange_account' },
+  );
   const prefix = 'dr';
-  const { container } = render(<DraftRiskSettings id={prefix} />);
+  const { container } = render(
+    <QueryClientProvider client={client}>
+      <DraftRiskSettings id={prefix} />
+    </QueryClientProvider>,
+  );
   const q = within(container);
   const input = (id: string) =>
     container.querySelector<HTMLInputElement>(`#${id}`) as HTMLInputElement;
@@ -28,7 +49,12 @@ function setup() {
     q.getByRole('radio', {
       name: t(`perp-trade-settings-draft-risk-mode-${key}`),
     });
-  return { container, q, input, mode };
+  const fill = (key: 'actual' | 'manual') =>
+    q.getByRole('radio', {
+      name: t(`perp-trade-settings-draft-risk-loss-fill-${key}`),
+    });
+  const riskOut = () => container.querySelector('#dr-actual-risk')?.textContent;
+  return { container, q, input, mode, fill, riskOut };
 }
 
 function commit(el: HTMLInputElement, text: string) {
@@ -151,5 +177,125 @@ describe('DraftRiskSettings', () => {
     expect(draftRiskNow().costPct).toBe(50);
     commit(input('dr-stop'), '80');
     expect(draftRiskNow().costPct).toBe(80);
+  });
+});
+
+describe('DraftRiskSettings: how the loss amount is filled (#2075)', () => {
+  test('never set: the actual fill, loss amount 100 typed directly, risk % — when not bound', () => {
+    const { fill, input, riskOut, container } = setup();
+    expect(fill('actual').getAttribute('aria-checked')).toBe('true');
+    expect(input('dr-value').disabled).toBe(false);
+    expect(input('dr-value').value).toBe('100');
+    expect(input('dr-balance')).toBeNull();
+    expect(input('dr-risk')).toBeNull();
+    expect(riskOut()).toBe('—');
+    expect(container.textContent).not.toContain('0.00%');
+  });
+
+  test('a failed equity read is "—" too', () => {
+    const { riskOut } = setup({ accountId: undefined, error: 'unavailable' });
+    expect(riskOut()).toBe('—');
+  });
+
+  test('actual: the risk % is the loss amount over live equity, shown not stored', () => {
+    const { input, riskOut, q } = setup({
+      accountId: '00000000-0000-4000-8000-000000000001',
+      equityUsd: '5000',
+    });
+    expect(riskOut()).toBe('2.00%');
+    expect(
+      q.getByText(
+        t('perp-trade-settings-draft-risk-actual-equity-v0', {
+          v0: '5,000.00 USD',
+        }),
+      ),
+    ).toBeTruthy();
+    commit(input('dr-value'), '250');
+    expect(riskOut()).toBe('5.00%');
+    expect(draftRiskNow().lossAmount).toBe(250);
+    expect(lossFillNow().riskPct).toBe(1);
+  });
+
+  test('manual: balance × risk % drives the loss amount, which is read-only there', () => {
+    const { fill, input } = setup();
+    act(() => {
+      fireEvent.click(fill('manual'));
+    });
+    expect(input('dr-balance').value).toBe('10000');
+    expect(input('dr-risk').value).toBe('1');
+    expect(input('dr-value').disabled).toBe(true);
+    expect(input('dr-value').value).toBe('100');
+    expect(input('dr-actual-risk')).toBeNull();
+
+    commit(input('dr-balance'), '25000');
+    expect(draftRiskNow().lossAmount).toBe(250);
+    expect(input('dr-value').value).toBe('250');
+    commit(input('dr-risk'), '2.5');
+    expect(draftRiskNow().lossAmount).toBe(625);
+    expect(input('dr-value').value).toBe('625');
+  });
+
+  test('switching back and forth loses neither balance nor risk %', () => {
+    const { fill, input } = setup();
+    act(() => {
+      fireEvent.click(fill('manual'));
+    });
+    commit(input('dr-balance'), '5000');
+    commit(input('dr-risk'), '2');
+    expect(draftRiskNow().lossAmount).toBe(100);
+
+    act(() => {
+      fireEvent.click(fill('actual'));
+    });
+    expect(input('dr-value').disabled).toBe(false);
+    expect(input('dr-value').value).toBe('100');
+    commit(input('dr-value'), '42');
+    expect(draftRiskNow().lossAmount).toBe(42);
+
+    act(() => {
+      fireEvent.click(fill('manual'));
+    });
+    expect(input('dr-balance').value).toBe('5000');
+    expect(input('dr-risk').value).toBe('2');
+    expect(input('dr-value').value).toBe('100');
+    expect(lossFillNow()).toEqual({
+      fill: 'manual',
+      accountBalance: 5000,
+      riskPct: 2,
+    });
+
+    act(() => {
+      fireEvent.click(fill('manual'));
+    });
+    expect(lossFillNow().fill).toBe('manual');
+  });
+
+  test('a pair under a cent is refused with its own reason; nothing stored', () => {
+    const { fill, input, q } = setup();
+    act(() => {
+      fireEvent.click(fill('manual'));
+    });
+    commit(input('dr-risk'), '0.1');
+    expect(draftRiskNow().lossAmount).toBe(10);
+    const balance = input('dr-balance');
+    act(() => typeInto(balance, '9'));
+    expect(balance.getAttribute('aria-invalid')).toBe('true');
+    expect(
+      q.getByText(t('perp-trade-settings-draft-risk-loss-too-small')),
+    ).toBeTruthy();
+    act(() => {
+      fireEvent.focusOut(balance);
+    });
+    expect(balance.value).toBe('10000');
+    expect(draftRiskNow().lossAmount).toBe(10);
+
+    act(() => typeInto(balance, '1.5'));
+    expect(
+      q.getByText(
+        t('perp-trade-settings-draft-risk-account-balance-invalid-v0', {
+          v0: '1,000,000,000,000',
+        }),
+      ),
+    ).toBeTruthy();
   });
 });

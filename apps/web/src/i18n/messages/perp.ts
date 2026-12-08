@@ -185,6 +185,66 @@ export const perp = {
     zh: '请填大于 0、最多 {v0} 位小数的数',
     en: 'Enter a number above 0, up to {v0} decimals',
   },
+  'perp-trade-settings-draft-risk-loss-fill': {
+    zh: '止损金额填法',
+    en: 'Loss amount from',
+  },
+  'perp-trade-settings-draft-risk-loss-fill-hint': {
+    zh: '按实际余额：直接填止损金额，下面按当前下单账户的实际权益显示约占多少风险%（只显示、不保存）。手动：填账户余额与风险%，止损金额 = 余额 × 风险% 自动算出（与图表多头 / 空头仓位工具同一算法）。两种填法最终都只保存止损金额；余额与风险% 互切时保留，切到手动时止损金额按它们重新算出',
+    en: 'Actual balance: type the loss amount; the risk % it is of the current order account’s live equity is shown below (display only, not saved). Manual: type an account balance and a risk %, and the loss amount = balance × risk % (the same math as the chart’s long / short position tool). Either way only the loss amount is what orders use; balance and risk % are kept across switches, and switching to Manual recomputes the loss amount from them',
+  },
+  'perp-trade-settings-draft-risk-loss-fill-actual': {
+    zh: '按实际余额',
+    en: 'Actual balance',
+  },
+  'perp-trade-settings-draft-risk-loss-fill-manual': {
+    zh: '手动',
+    en: 'Manual',
+  },
+  'perp-trade-settings-draft-risk-account-balance': {
+    zh: '账户余额',
+    en: 'Account balance',
+  },
+  'perp-trade-settings-draft-risk-account-balance-hint-v0': {
+    zh: '手动填的账户余额（合约计价币，整数），乘以风险% 得出止损金额。默认 {v0}',
+    en: 'The account balance you size on (contract quote currency, whole units); times the risk % it gives the loss amount. Default {v0}',
+  },
+  'perp-trade-settings-draft-risk-account-balance-invalid-v0': {
+    zh: '请填 1–{v0} 之间的整数',
+    en: 'Enter a whole number from 1 to {v0}',
+  },
+  'perp-trade-settings-draft-risk-risk-pct': {
+    zh: '风险 %',
+    en: 'Risk %',
+  },
+  'perp-trade-settings-draft-risk-risk-pct-hint-v0': {
+    zh: '每笔愿意亏掉账户余额的比例；止损金额 = 余额 × 风险%，不足一分的部分舍去。默认 {v0}',
+    en: 'The share of the account balance you’re willing to lose per trade; loss amount = balance × risk %, cut down to the cent. Default {v0}',
+  },
+  'perp-trade-settings-draft-risk-risk-pct-invalid-v0-v1': {
+    zh: '请填大于 0、不超过 {v0}、最多 {v1} 位小数的数',
+    en: 'Enter a number above 0, at most {v0}, up to {v1} decimal',
+  },
+  'perp-trade-settings-draft-risk-loss-too-small': {
+    zh: '余额 × 风险% 不足 0.01，请调大其中一个',
+    en: 'Balance × risk % is under 0.01; raise one of them',
+  },
+  'perp-trade-settings-draft-risk-amount-computed-note': {
+    zh: '由账户余额 × 风险% 算出；要直接填请切到「按实际余额」',
+    en: 'Computed from account balance × risk %; switch to Actual balance to type it directly',
+  },
+  'perp-trade-settings-draft-risk-actual-risk': {
+    zh: '约占实际权益',
+    en: 'Of actual equity',
+  },
+  'perp-trade-settings-draft-risk-actual-risk-hint': {
+    zh: '止损金额 ÷ 当前下单账户的实际权益，随权益变动；只显示、不保存。未绑定账户、加载中或读取失败时显示 —',
+    en: 'Loss amount ÷ the current order account’s live equity; moves with equity, display only, not saved. Shows — when no account is bound, while loading, or if it can’t be read',
+  },
+  'perp-trade-settings-draft-risk-actual-equity-v0': {
+    zh: '实际权益 {v0}',
+    en: 'Equity {v0}',
+  },
   'perp-trade-settings-draft-risk-stop-pct-hint-v0-v1': {
     zh: '止损落在亏掉保证金这一比例处（收益率 −X%），即价格反向移动「比例 ÷ 杠杆」；最高 {v1}，不越过逐仓强平价。图上挂单线按「止损百分比」方式、下单表单与市价下单浮窗按「亏损额」下单时都用它。默认 {v0}',
     en: 'The stop sits where this share of the margin is lost (ROE −X%) — a price move of percent ÷ leverage. At most {v1}, so it stays inside the isolated liquidation price. Used by chart draft lines in Stop % mode, and by the order form and market order bar when sizing by Loss. Default {v0}',
@@ -2496,6 +2556,50 @@ export const perp = {
     en: '{v0} (lose {v1})',
   },
   'perp-chart-pick-loss-v0': { zh: '亏 {v0}', en: 'lose {v0}' },
+  'perp-chart-position-order': { zh: '下单', en: 'Place order' },
+  'perp-chart-position-order-buy-market': { zh: '市价开多', en: 'Buy Market' },
+  'perp-chart-position-order-sell-market': {
+    zh: '市价开空',
+    en: 'Sell Market',
+  },
+  'perp-chart-position-order-none': {
+    zh: '取不到当前价，暂时不能按这个仓位下单',
+    en: 'Current price unavailable — can’t place this position yet',
+  },
+  'perp-chart-position-order-invalid': {
+    zh: '这个仓位的止损、止盈在入场价同一侧或贴着入场价，无法下单',
+    en: 'This position’s stop and target must sit on either side of the entry',
+  },
+  'perp-chart-position-order-past-stop': {
+    zh: '现价已越过止损价，市价开仓会立即止损',
+    en: 'The price is already past the stop — a market entry would stop out at once',
+  },
+  'perp-chart-position-order-past-target': {
+    zh: '现价已越过止盈价，市价开仓会立即止盈',
+    en: 'The price is already past the target — a market entry would take profit at once',
+  },
+  'perp-chart-position-order-over-slippage-v0-v1': {
+    zh: '现价已偏离入场价 {v0}，超过滑点 {v1}，没有下单',
+    en: 'The price is {v0} past the entry, beyond the {v1} slippage — not placed',
+  },
+  'perp-chart-position-order-confirm-v0': {
+    zh: '确认{v0}',
+    en: 'Confirm {v0}',
+  },
+  'perp-chart-position-order-hint': {
+    zh: '按图上的仓位下单：数量 = 画线的亏损额 ÷ 止损距离，止盈止损按画线的价格随单挂上',
+    en: 'From the position on the chart: size = the drawing’s loss ÷ the stop distance; its stop and target ride with the order',
+  },
+  'perp-chart-position-order-market-hint': {
+    zh: '市价成交，按当前价算数量；止盈止损按标记价换算后挂到画线的价格，成交价偏离时会差一点',
+    en: 'Fills at market, sized at the current price; the stop and target are converted from the mark price and may land slightly off if the fill differs',
+  },
+  'perp-chart-position-order-row-entry': {
+    zh: '画线入场价',
+    en: 'Drawn entry',
+  },
+  'perp-chart-position-order-row-tp': { zh: '止盈', en: 'Take profit' },
+  'perp-chart-position-order-row-sl': { zh: '止损', en: 'Stop loss' },
   'perp-chart-pick-loss-legs-hint': {
     zh: '市价下单浮窗是「亏损额」单位：数量按浮窗选的百分比档，止损按止损百分比、止盈按盈亏比随单挂上',
     en: 'The market order bar is on the Loss unit: the size is the percentage picked there, with a stop at Stop % and a take profit at the reward:risk attached',

@@ -38,6 +38,10 @@ export interface HoverRulerModel {
     };
 }
 export declare function hoverRulerModel(bars: readonly Bar[], hovered: number, p: HoverRulerParams, atrSeries: readonly number[]): HoverRulerModel | null;
+export declare function priceDecimals(bars: readonly Bar[]): number;
 export declare function atrDecimals(bars: readonly Bar[]): number;
-export declare function atrText(mult: number, value: number, decimals: number): string;
+export declare function atrText(mult: number, value: number, decimals: number, end?: {
+    price: number;
+    decimals: number;
+}): string;
 export declare function ensureHoverRulerLayer(): void;

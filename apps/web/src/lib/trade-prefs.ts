@@ -1,17 +1,24 @@
 import {
   ALERT_SOUND_DEFAULT,
+  DRAFT_RISK_ACCOUNT_BALANCE_DEFAULT,
   DRAFT_RISK_COST_PCT_DEFAULT,
   DRAFT_RISK_ENABLED_DEFAULT,
   DRAFT_RISK_LOSS_AMOUNT_DECIMALS,
   DRAFT_RISK_LOSS_AMOUNT_DEFAULT,
+  DRAFT_RISK_LOSS_FILL_DEFAULT,
   DRAFT_RISK_MODE_DEFAULT,
   DRAFT_RISK_REWARD_RISK_DECIMALS,
   DRAFT_RISK_REWARD_RISK_DEFAULT,
+  DRAFT_RISK_RISK_PCT_DECIMALS,
+  DRAFT_RISK_RISK_PCT_DEFAULT,
+  type DraftRiskLossFill,
   type DraftRiskMode,
   type DraftRiskPrefs,
+  draftRiskAccountBalance,
   draftRiskCostPct,
   draftRiskLossAmount,
   draftRiskRewardRisk,
+  draftRiskRiskPct,
   FILL_SOUND_DEFAULT,
   SLIPPAGE_PCT_DECIMALS,
   SLIPPAGE_PCT_DEFAULT,
@@ -113,6 +120,75 @@ export function parseDraftRiskRewardRisk(text: string): number | undefined {
   return parseTyped(text, DRAFT_RISK_REWARD_RISK_DECIMALS, draftRiskRewardRisk);
 }
 
+export type ResolvedLossFill = {
+  fill: DraftRiskLossFill;
+  accountBalance: number;
+  riskPct: number;
+};
+
+export function lossFillOf(doc: TradePrefsDoc): ResolvedLossFill {
+  const d = doc.draftRisk;
+  return {
+    fill: d?.lossFill ?? DRAFT_RISK_LOSS_FILL_DEFAULT,
+    accountBalance: d?.accountBalance ?? DRAFT_RISK_ACCOUNT_BALANCE_DEFAULT,
+    riskPct: d?.riskPct ?? DRAFT_RISK_RISK_PCT_DEFAULT,
+  };
+}
+
+export function lossAmountFromBalance(
+  accountBalance: number,
+  riskPct: number,
+): number | undefined {
+  const tenths = Math.round(riskPct * 10);
+  const cents = Math.floor((accountBalance * tenths) / 10);
+  return cents >= 1 ? cents / 100 : undefined;
+}
+
+export function riskPctOfEquity(
+  lossAmount: number,
+  equity: number | undefined,
+): number | undefined {
+  if (equity === undefined || !Number.isFinite(equity) || equity <= 0)
+    return undefined;
+  return (lossAmount / equity) * 100;
+}
+
+export function parseDraftRiskAccountBalance(text: string): number | undefined {
+  return parseTyped(text, 0, draftRiskAccountBalance);
+}
+
+export function parseDraftRiskRiskPct(text: string): number | undefined {
+  return parseTyped(text, DRAFT_RISK_RISK_PCT_DECIMALS, draftRiskRiskPct);
+}
+
+export function updateManualLoss(patch: {
+  accountBalance?: number;
+  riskPct?: number;
+}): boolean {
+  const cur = lossFillOf(useTradePrefsStore.getState().doc);
+  const accountBalance = patch.accountBalance ?? cur.accountBalance;
+  const riskPct = patch.riskPct ?? cur.riskPct;
+  const lossAmount = lossAmountFromBalance(accountBalance, riskPct);
+  if (lossAmount === undefined) return false;
+  updateDraftRisk({ accountBalance, riskPct, lossAmount });
+  return true;
+}
+
+export function setLossFill(fill: DraftRiskLossFill): void {
+  if (fill === 'actual') {
+    updateDraftRisk({ lossFill: fill });
+    return;
+  }
+  const cur = lossFillOf(useTradePrefsStore.getState().doc);
+  const lossAmount = lossAmountFromBalance(cur.accountBalance, cur.riskPct);
+  updateDraftRisk({
+    lossFill: fill,
+    accountBalance: cur.accountBalance,
+    riskPct: cur.riskPct,
+    ...(lossAmount !== undefined ? { lossAmount } : {}),
+  });
+}
+
 export function updateDraftRisk(patch: DraftRiskPrefs): void {
   updateTradePrefs((doc) => ({
     ...doc,
@@ -177,6 +253,15 @@ export function useDraftRisk(): ResolvedDraftRisk {
 
 export function draftRiskNow(): ResolvedDraftRisk {
   return draftRiskOf(useTradePrefsStore.getState().doc);
+}
+
+export function useLossFill(): ResolvedLossFill {
+  const stored = useTradePrefsStore((s) => s.doc.draftRisk);
+  return useMemo(() => lossFillOf({ draftRisk: stored }), [stored]);
+}
+
+export function lossFillNow(): ResolvedLossFill {
+  return lossFillOf(useTradePrefsStore.getState().doc);
 }
 
 export function updateTradePrefs(

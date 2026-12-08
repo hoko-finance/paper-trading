@@ -68,6 +68,7 @@ export interface ChartPick {
   tpsl?: DraftTpsl;
   risk?: DraftRiskSizing;
   popoverShown?: boolean;
+  source?: 'position';
 }
 
 const AUTO_SUBMIT_WAIT_MS = 3_000;
@@ -129,9 +130,10 @@ export function ChartPickOrder({
     stopLimitCapped(side, px, slippagePct, inst?.tickSize, band);
   const lev = side === 'buy' ? leverage.long : leverage.short;
   const riskPrefs = useDraftRisk();
+  const fromPosition = pick.source === 'position';
   const riskState =
     (riskPrefs.enabled || pick.risk?.lossUnit === true) &&
-    pick.confirmed === true &&
+    (pick.confirmed === true || fromPosition) &&
     inst
       ? draftRiskState({
           side,
@@ -144,7 +146,8 @@ export function ChartPickOrder({
       : undefined;
   const riskQty = riskState?.qty;
   const pickLoss = usePickLossAmount(symbol, shown);
-  const lossLegsOn = usePickLossUnit(shown) && pick.confirmed !== true;
+  const lossLegsOn =
+    usePickLossUnit(shown) && pick.confirmed !== true && !fromPosition;
   const lossLed = lossLegsOn && pickLoss !== undefined;
   const lossOrder = {
     side,
@@ -217,7 +220,8 @@ export function ChartPickOrder({
     ((!usesMin || riskQty !== undefined || lossLed) && !sizing.maxOpenReady);
   const quickOrderConfirm = useNeedsConfirm('quick-order');
   const needsConfirm =
-    pick.confirmed !== true && (quickOrderConfirm || pick.touch === true);
+    pick.confirmed !== true &&
+    (quickOrderConfirm || pick.touch === true || fromPosition);
   const place = usePlacePerpOrder();
   const placePlan = usePlacePerpPlanOrder();
   const createTpsl = useCreatePerpAdhocTemplate();
@@ -370,8 +374,13 @@ export function ChartPickOrder({
     lastPrice > 0 &&
     (side === 'buy' ? px > lastPrice : px < lastPrice);
   const env = tradeEnvLabel(simulated);
-  const q = lossPick ? lossPick.quantity : qtyFor(side);
-  const showMin = usesMin && !lossLed;
+  const q =
+    riskQty !== undefined
+      ? Number(riskQty)
+      : lossPick
+        ? lossPick.quantity
+        : qtyFor(side);
+  const showMin = usesMin && !lossLed && riskQty === undefined;
   const platformLegs =
     lossLegsOn &&
     isStopKind(kind) &&
@@ -387,10 +396,10 @@ export function ChartPickOrder({
     [t('perp-quick-row-type'), label],
     [
       t('order-quantity'),
-      lossLed
+      lossLed || (fromPosition && pick.risk)
         ? t('perp-chart-pick-loss-size-v0-v1', {
             v0: `${q > 0 ? fmtSize(q) : '—'} ${base}`,
-            v1: `${pickLoss} ${quote}`,
+            v1: `${lossLed ? pickLoss : Number(pick.risk?.lossAmount.toFixed(2))} ${quote}`,
           })
         : `${q > 0 ? fmtSize(q) : '—'} ${base}${usesMin ? ` (${t('perp-chart-pick-min-size')})` : ''}`,
     ],
@@ -406,6 +415,25 @@ export function ChartPickOrder({
         ],
     ...(lossLegs
       ? lossPickRows(lossLegs, riskPrefs.rewardRisk, inst?.tickSize)
+      : []),
+    ...(fromPosition && tpsl
+      ? ([
+          ...(tpsl.tp ?? []).map(
+            (x) =>
+              [
+                t('perp-chart-position-order-row-tp'),
+                `${fmtPrice(Number(x.price), inst?.tickSize)} ${quote}`,
+              ] satisfies [string, string],
+          ),
+          ...(tpsl.sl !== undefined
+            ? [
+                [
+                  t('perp-chart-position-order-row-sl'),
+                  `${fmtPrice(Number(tpsl.sl), inst?.tickSize)} ${quote}`,
+                ] satisfies [string, string],
+              ]
+            : []),
+        ] satisfies [string, string][])
       : []),
     ...(kind === 'stop-limit'
       ? [
@@ -455,8 +483,11 @@ export function ChartPickOrder({
           <div className='font-semibold text-sm'>
             {t('perp-chart-pick-confirm-v0', { v0: label })}
           </div>
-          {hint || showMin || lossLegsOn ? (
+          {hint || showMin || lossLegsOn || fromPosition ? (
             <div className='flex flex-col gap-1 text-[11px] text-muted-foreground'>
+              {fromPosition ? (
+                <div>{t('perp-chart-position-order-hint')}</div>
+              ) : null}
               {hint ? (
                 <div className={cn(fillsNow && 'text-warning')}>{hint}</div>
               ) : null}

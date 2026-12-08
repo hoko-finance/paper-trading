@@ -1,4 +1,5 @@
 // Hoko — generated declarations; the source is not public. Elastic License 2.0, see LICENSE at the repository root.
+import { clampFloatPos } from '@/lib/floating/geometry';
 import { type PerpOrderQtyParams } from '@/lib/perp-order-qty';
 export declare const QUICK_TRADE_PERCENTS: readonly [25, 50, 75, 100];
 export declare const QUICK_TRADE_COST_AMOUNTS: readonly [10, 50, 100];
@@ -26,18 +27,4 @@ export declare function quickTradeTouchPrice(book: {
     bids: [string, string][];
     asks: [string, string][];
 } | undefined, side: 'buy' | 'sell'): number | undefined;
-export declare function clampQuickTradePos(pos: {
-    x: number;
-    y: number;
-}, bounds: {
-    left?: number;
-    top?: number;
-    width: number;
-    height: number;
-}, size: {
-    width: number;
-    height: number;
-}): {
-    x: number;
-    y: number;
-};
+export declare const clampQuickTradePos: typeof clampFloatPos;

@@ -26,6 +26,7 @@
     "@tiptap/core": "3.35.1",
     "@tiptap/extension-bold": "3.35.1",
     "@tiptap/extension-document": "3.35.1",
+    "@tiptap/extension-heading": "3.35.1",
     "@tiptap/extension-italic": "3.35.1",
     "@tiptap/extension-list": "3.35.1",
     "@tiptap/extension-paragraph": "3.35.1",

@@ -16,31 +16,44 @@ export const tradeNoteText = z.strictObject({
   marks: z.array(tradeNoteMark).max(2).optional(),
 });
 
-export const tradeNoteParagraph = z.strictObject({
-  type: z.literal('paragraph'),
-  content: z.array(tradeNoteText).max(MAX_TEXT_NODES).optional(),
-});
+export function richTextBlocks(caps: { items: number; textNodes: number }) {
+  const paragraph = z.strictObject({
+    type: z.literal('paragraph'),
+    content: z.array(tradeNoteText).max(caps.textNodes).optional(),
+  });
 
-export const tradeNoteListItem = z.strictObject({
-  type: z.literal('listItem'),
-  content: z.array(tradeNoteParagraph).min(1).max(MAX_ITEMS),
-});
+  const listItem = z.strictObject({
+    type: z.literal('listItem'),
+    content: z.array(paragraph).min(1).max(caps.items),
+  });
 
-export const tradeNoteBulletList = z.strictObject({
-  type: z.literal('bulletList'),
-  content: z.array(tradeNoteListItem).min(1).max(MAX_ITEMS),
-});
+  const bulletList = z.strictObject({
+    type: z.literal('bulletList'),
+    content: z.array(listItem).min(1).max(caps.items),
+  });
 
-export const tradeNoteOrderedList = z.strictObject({
-  type: z.literal('orderedList'),
-  attrs: z
-    .strictObject({
-      start: z.number().int().positive().optional(),
-      type: z.null().optional(),
-    })
-    .optional(),
-  content: z.array(tradeNoteListItem).min(1).max(MAX_ITEMS),
+  const orderedList = z.strictObject({
+    type: z.literal('orderedList'),
+    attrs: z
+      .strictObject({
+        start: z.number().int().positive().optional(),
+        type: z.null().optional(),
+      })
+      .optional(),
+    content: z.array(listItem).min(1).max(caps.items),
+  });
+
+  return { paragraph, listItem, bulletList, orderedList };
+}
+
+const noteBlocks = richTextBlocks({
+  items: MAX_ITEMS,
+  textNodes: MAX_TEXT_NODES,
 });
+export const tradeNoteParagraph = noteBlocks.paragraph;
+export const tradeNoteListItem = noteBlocks.listItem;
+export const tradeNoteBulletList = noteBlocks.bulletList;
+export const tradeNoteOrderedList = noteBlocks.orderedList;
 
 export const tradeNoteBlock = z.discriminatedUnion('type', [
   tradeNoteParagraph,
@@ -56,26 +69,28 @@ export type TradeNoteDoc = z.infer<typeof tradeNoteDocShape>;
 export type TradeNoteBlock = z.infer<typeof tradeNoteBlock>;
 export type TradeNoteParagraph = z.infer<typeof tradeNoteParagraph>;
 
-function paragraphText(p: TradeNoteParagraph): string {
+export function tradeNoteParagraphText(p: {
+  content?: readonly { text: string }[];
+}): string {
   return (p.content ?? []).map((t) => t.text).join('');
 }
 
-export function tradeNotePlainText(doc: TradeNoteDoc): string {
+export function tradeNoteBlockLines(block: TradeNoteBlock): string[] {
+  if (block.type === 'paragraph') return [tradeNoteParagraphText(block)];
   const lines: string[] = [];
-  for (const block of doc.content) {
-    if (block.type === 'paragraph') {
-      lines.push(paragraphText(block));
-      continue;
-    }
-    let n = block.type === 'orderedList' ? (block.attrs?.start ?? 1) : 0;
-    for (const item of block.content) {
-      const prefix = block.type === 'orderedList' ? `${n++}. ` : '• ';
-      item.content.forEach((p, i) => {
-        lines.push(i === 0 ? `${prefix}${paragraphText(p)}` : paragraphText(p));
-      });
-    }
+  let n = block.type === 'orderedList' ? (block.attrs?.start ?? 1) : 0;
+  for (const item of block.content) {
+    const prefix = block.type === 'orderedList' ? `${n++}. ` : '• ';
+    item.content.forEach((p, i) => {
+      const text = tradeNoteParagraphText(p);
+      lines.push(i === 0 ? `${prefix}${text}` : text);
+    });
   }
-  return lines.join('\n');
+  return lines;
+}
+
+export function tradeNotePlainText(doc: TradeNoteDoc): string {
+  return doc.content.flatMap(tradeNoteBlockLines).join('\n');
 }
 
 export function tradeNoteLength(doc: TradeNoteDoc): number {

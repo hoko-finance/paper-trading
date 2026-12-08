@@ -6,25 +6,18 @@ import {
   tradeNoteLength,
 } from '@hoko/schemas';
 import { cn } from '@hoko/ui';
-import {
-  Component,
-  type ErrorInfo,
-  lazy,
-  type ReactNode,
-  Suspense,
-  useEffect,
-  useState,
-} from 'react';
+import { lazy, type ReactNode, Suspense, useEffect, useState } from 'react';
 import { MODAL_BODY, ModalSheet } from '@/components/modal-sheet';
 import { t } from '@/i18n';
-import { isReloadingForStaleChunk } from '@/lib/preload-error-reload';
-import { captureError } from '@/lib/telemetry';
+import { EditorBoundary, EditorFallback } from '../rich-text/editor-loading';
 import { normalizeTradeNoteJson } from './normalize';
 
 const loadEditor = () => import('./trade-note-editor');
 const TradeNoteEditor = lazy(() =>
   loadEditor().then((m) => ({ default: m.TradeNoteEditor })),
 );
+
+const EDITOR_HEIGHT = 'h-[10.6rem]';
 
 export function preloadTradeNoteEditor(): void {
   void loadEditor().catch(() => {});
@@ -115,8 +108,17 @@ export function TradeNoteDialog({
           </div>
         ) : null}
 
-        <EditorBoundary>
-          <Suspense fallback={<EditorFallback />}>
+        <EditorBoundary
+          className={EDITOR_HEIGHT}
+          failed={t('trade-note-editor-load-failed')}
+        >
+          <Suspense
+            fallback={
+              <EditorFallback className={EDITOR_HEIGHT}>
+                {t('trade-note-loading-editor')}
+              </EditorFallback>
+            }
+          >
             <TradeNoteEditor
               initial={seed}
               onChange={setDoc}
@@ -186,38 +188,4 @@ export function TradeNoteDialog({
       </div>
     </ModalSheet>
   );
-}
-
-function EditorFallback() {
-  return (
-    <div className='flex h-[10.6rem] items-center justify-center rounded-md border border-input text-[11px] text-faint'>
-      {t('trade-note-loading-editor')}
-    </div>
-  );
-}
-
-class EditorBoundary extends Component<
-  { children: ReactNode },
-  { failed: boolean }
-> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  componentDidCatch(error: Error, info: ErrorInfo) {
-    if (isReloadingForStaleChunk()) return;
-    captureError(error, {
-      source: 'react',
-      component_stack: info.componentStack,
-    });
-  }
-  render() {
-    if (!this.state.failed) return this.props.children;
-    if (isReloadingForStaleChunk()) return null;
-    return (
-      <div className='flex h-[10.6rem] items-center justify-center rounded-md border border-destructive/50 px-4 text-center text-[11px] text-destructive'>
-        {t('trade-note-editor-load-failed')}
-      </div>
-    );
-  }
 }

@@ -213,12 +213,38 @@ export const draftRiskRewardRisk = z
     `at most ${DRAFT_RISK_REWARD_RISK_DECIMALS} decimal`,
   );
 
-export const draftRiskPrefs = z.object({
+export const DRAFT_RISK_LOSS_FILLS = ['actual', 'manual'] as const;
+export type DraftRiskLossFill = (typeof DRAFT_RISK_LOSS_FILLS)[number];
+export const DRAFT_RISK_LOSS_FILL_DEFAULT: DraftRiskLossFill = 'actual';
+export const DRAFT_RISK_ACCOUNT_BALANCE_DEFAULT = 10_000;
+export const DRAFT_RISK_ACCOUNT_BALANCE_MAX = 1e12;
+export const DRAFT_RISK_RISK_PCT_DEFAULT = 1;
+export const DRAFT_RISK_RISK_PCT_MAX = 100;
+export const DRAFT_RISK_RISK_PCT_DECIMALS = 1;
+
+export const draftRiskAccountBalance = z
+  .number()
+  .int()
+  .positive()
+  .max(DRAFT_RISK_ACCOUNT_BALANCE_MAX);
+export const draftRiskRiskPct = z
+  .number()
+  .positive()
+  .max(DRAFT_RISK_RISK_PCT_MAX)
+  .refine(
+    (v) => hasAtMostDecimals(v, DRAFT_RISK_RISK_PCT_DECIMALS),
+    `at most ${DRAFT_RISK_RISK_PCT_DECIMALS} decimal`,
+  );
+
+export const draftRiskPrefs = z.looseObject({
   enabled: z.boolean().optional(),
   mode: z.enum(DRAFT_RISK_MODES).optional(),
   lossAmount: draftRiskLossAmount.optional(),
   costPct: draftRiskCostPct.optional(),
   rewardRisk: draftRiskRewardRisk.optional(),
+  lossFill: z.enum(DRAFT_RISK_LOSS_FILLS).optional(),
+  accountBalance: draftRiskAccountBalance.optional(),
+  riskPct: draftRiskRiskPct.optional(),
 });
 export type DraftRiskPrefs = z.infer<typeof draftRiskPrefs>;
 

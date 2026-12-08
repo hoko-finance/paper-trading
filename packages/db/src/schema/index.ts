@@ -22,5 +22,6 @@ export * from './rth-daily-bars';
 export * from './template-propagations';
 export * from './tpsl-templates';
 export * from './trade-notes';
+export * from './trade-playbooks';
 export * from './users';
 export * from './watchlist';

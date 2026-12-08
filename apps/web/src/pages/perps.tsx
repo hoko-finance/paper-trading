@@ -31,6 +31,7 @@ import {
   usePerpContracts,
 } from '@/components/perp-symbol-picker';
 import { ScrollTopButton } from '@/components/scroll-top-button';
+import { PlaybookDesktopHost } from '@/components/trade-playbook';
 import { useMarketChannels } from '@/hooks/use-market-ws';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { HOST } from '@/host-edition';
@@ -1049,26 +1050,28 @@ export function PerpsPage() {
             )}
           >
             {sideBySide ? null : (
-              <PerpChartPanel
-                exchange={exchange}
-                simulated={simulated}
-                symbol={symbol}
-                base={parsePerpSymbol(symbol).base}
-                assetClass={instQ.data?.assetClass}
-                tick={tick}
-                expanded={chartExpanded}
-                onToggleExpanded={toggleChartExpanded}
-                onMultiCellChange={setChartMultiCell}
-                demoWatermark={tickerInChart && simulated === true}
-                toolbarLead={
-                  tickerInChart ? (
-                    <div className='flex min-w-0 flex-1 items-center gap-x-6'>
-                      {renderTicker('card')}
-                    </div>
-                  ) : undefined
-                }
-                limitOrders
-              />
+              <PlaybookDesktopHost>
+                <PerpChartPanel
+                  exchange={exchange}
+                  simulated={simulated}
+                  symbol={symbol}
+                  base={parsePerpSymbol(symbol).base}
+                  assetClass={instQ.data?.assetClass}
+                  tick={tick}
+                  expanded={chartExpanded}
+                  onToggleExpanded={toggleChartExpanded}
+                  onMultiCellChange={setChartMultiCell}
+                  demoWatermark={tickerInChart && simulated === true}
+                  toolbarLead={
+                    tickerInChart ? (
+                      <div className='flex min-w-0 flex-1 items-center gap-x-6'>
+                        {renderTicker('card')}
+                      </div>
+                    ) : undefined
+                  }
+                  limitOrders
+                />
+              </PlaybookDesktopHost>
             )}
           </div>
 

@@ -6,13 +6,16 @@ import {
   CONFIRM_PREFS_KEY,
   chartStateKey,
   chartStateValue,
+  DRAFT_RISK_ACCOUNT_BALANCE_DEFAULT,
   DRAFT_RISK_COST_PCT_DEFAULT,
   DRAFT_RISK_LOSS_AMOUNT_DEFAULT,
   DRAFT_RISK_REWARD_RISK_DEFAULT,
+  DRAFT_RISK_RISK_PCT_DEFAULT,
   parseChartStateKeys,
   SLIPPAGE_PCT_MAX,
   setChartStateRequest,
   TRADE_PREFS_KEY,
+  tradePrefsDoc,
 } from './user';
 
 describe('chartStateKey: accepts only drawing and indicator keys', () => {
@@ -249,6 +252,38 @@ describe('trade:v1 draftRisk: chart draft order stop-loss & sizing preset (#1818
     for (const v of [0, -1, 100.001, 0.001, Number.POSITIVE_INFINITY, '100']) {
       expect(put({ lossAmount: v })).toBe(false);
     }
+  });
+
+  test('loss fill (#2075): actual | manual, balance whole 1…1e12, risk % (0, 100] one decimal', () => {
+    expect(
+      put({
+        lossFill: 'manual',
+        accountBalance: DRAFT_RISK_ACCOUNT_BALANCE_DEFAULT,
+        riskPct: DRAFT_RISK_RISK_PCT_DEFAULT,
+        lossAmount: DRAFT_RISK_LOSS_AMOUNT_DEFAULT,
+      }),
+    ).toBe(true);
+    expect(put({ lossFill: 'actual' })).toBe(true);
+    for (const lossFill of ['equity', 'balance', '', 0])
+      expect(put({ lossFill })).toBe(false);
+    for (const v of [1, 10_000, 1e12])
+      expect(put({ accountBalance: v })).toBe(true);
+    for (const v of [0, -1, 1.5, 1e12 + 1, Number.NaN, '10000'])
+      expect(put({ accountBalance: v })).toBe(false);
+    for (const v of [0.1, 0.3, 1, 2.5, 100])
+      expect(put({ riskPct: v })).toBe(true);
+    for (const v of [0, -1, 0.05, 1.25, 100.1, '1'])
+      expect(put({ riskPct: v })).toBe(false);
+  });
+
+  test('fields this build does not know pass through: a newer build’s field survives an older rewrite', () => {
+    const parsed = tradePrefsDoc.parse({
+      draftRisk: { lossAmount: 50, someLaterField: { a: 1 } },
+    });
+    expect(parsed.draftRisk).toEqual({
+      lossAmount: 50,
+      someLaterField: { a: 1 },
+    });
   });
 
   test('rejects unknown modes and wrong shapes', () => {

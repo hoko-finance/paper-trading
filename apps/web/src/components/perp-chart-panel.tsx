@@ -45,6 +45,7 @@ import {
 import { lossLegsBlockText, lossPickPlan } from '@/lib/perp-loss-sizing';
 import { usePerpTrackPrices } from '@/lib/perp-market';
 import {
+  usePerpAccount,
   usePerpFills,
   usePerpInstrument,
   usePerpOpenOrders,
@@ -55,7 +56,7 @@ import { alertEnvOf } from '@/lib/price-alerts/chart';
 import { decimalsOf, fmtPrice } from '@/lib/price-format';
 import { legCancellable } from '@/lib/protection-cancel';
 import { useTradeAccountId } from '@/lib/trade-account';
-import { useDraftRisk, useSlippagePct } from '@/lib/trade-prefs';
+import { useDraftRisk, useLossFill, useSlippagePct } from '@/lib/trade-prefs';
 import { tradFiSessionOf } from '@/lib/trading-sessions';
 import { truncFixed } from '@/lib/truncate';
 import { hasFillHistory } from '@/lib/vela/chart-body-menu-host';
@@ -72,6 +73,7 @@ import {
   lossUnitDraftLegs,
   marginShortText,
   marginText,
+  riskSizedQty,
 } from '@/lib/vela/draft-risk';
 import { withDraftLeg } from '@/lib/vela/draft-tpsl';
 import { isInflightButton } from '@/lib/vela/inflight-tpsl';
@@ -97,7 +99,17 @@ import {
   planOfTpslLineKey,
   planTpslSideOfButton,
 } from '@/lib/vela/plan-lines';
+import { positionDefaultProps } from '@/lib/vela/position-defaults';
 import { positionOfEntryKey, REVERSE_BUTTON } from '@/lib/vela/position-lines';
+import {
+  marketRefusal,
+  onTickPrice,
+  type PositionTool,
+  positionOrderKinds,
+  positionPickOrder,
+  positionTpsl,
+} from '@/lib/vela/position-order';
+import type { PositionOrderEntry } from '@/lib/vela/position-order-menu';
 import { chartZone } from '@/lib/vela/provider';
 import { useQuickTradeForm } from '@/lib/vela/quick-trade-bridge';
 import { QuickTradeOverlay } from '@/lib/vela/quick-trade-overlay';
@@ -143,6 +155,7 @@ import { useChartPlanInfo, useChartPositionInfo } from './perp-chart-line-info';
 import { type ChartPick, ChartPickOrder } from './perp-chart-pick-order';
 import { useChartPlanOrders } from './perp-chart-plan-orders';
 import { useChartPositionActions } from './perp-chart-position-actions';
+import { ChartPositionMarket } from './perp-chart-position-market';
 import {
   PerpChartSettings,
   useChartLayersSync,
@@ -159,6 +172,7 @@ import { useChartTpslSplit } from './perp-chart-tpsl-split';
 import { useChartTrading } from './perp-chart-trading';
 import { TimeframePicker } from './perp-timeframe-picker';
 import { PriceAlertPanelButton } from './price-alert-panel';
+import { PlaybookButton, PlaybookSheetHost } from './trade-playbook';
 
 const PerpVelaChart = lazy(() =>
   Promise.all([
@@ -516,6 +530,17 @@ function PerpBasicChart({
     },
   });
   const draftRiskPrefs = useDraftRisk();
+  const lossFill = useLossFill();
+  const perpAccount = usePerpAccount(exchange).data;
+  const liveEquity =
+    perpAccount && perpAccount.error === undefined && perpAccount.equityUsd
+      ? Number(perpAccount.equityUsd)
+      : undefined;
+  const positionDefaults = positionDefaultProps(
+    lossFill,
+    draftRiskPrefs.lossAmount,
+    liveEquity,
+  );
   const { enabled: draftRiskOn, mode: draftRiskMode } = draftRiskPrefs;
   useEffect(() => {
     if (draftRiskOn && draftRiskMode === 'amount') return;
@@ -678,6 +703,96 @@ function PerpBasicChart({
         ? { risk: { lossAmount: pickLoss, lossUnit: true } }
         : {}),
     };
+  };
+  const [positionMarket, setPositionMarket] =
+    useScopedState<PositionTool>(pickScope);
+  const positionSizeText = (
+    tool: PositionTool,
+    anchor: number | undefined,
+  ): string => {
+    const amount = `${Number(tool.lossAmount.toFixed(2))} ${pickQuote}`;
+    const q =
+      anchor !== undefined && pickLot > 0
+        ? riskSizedQty({
+            side: tool.side,
+            lossAmount: tool.lossAmount,
+            anchor,
+            sl: tool.stop,
+            grid: { lotSize: pickLot, qtyDp: pickLotDp },
+          })
+        : '';
+    return Number(q) > 0
+      ? t('perp-chart-pick-loss-size-v0-v1', {
+          v0: `${fmtSize(q)} ${base}`,
+          v1: amount,
+        })
+      : t('perp-chart-pick-loss-v0', { v0: amount });
+  };
+  const positionOrder: PositionOrderEntry = {
+    items: (tool, ref) =>
+      positionOrderKinds(tool, ref, tick, slippagePct).map((kind) => {
+        if (kind === 'market') {
+          const label = t(
+            tool.side === 'buy'
+              ? 'perp-chart-position-order-buy-market'
+              : 'perp-chart-position-order-sell-market',
+          );
+          return { kind, label: `${label} ${positionSizeText(tool, ref)}` };
+        }
+        const entry = onTickPrice(tool.entry, tick);
+        return {
+          kind,
+          label: pickOrderText(
+            positionPickOrder(tool, kind),
+            entry,
+            tick,
+            positionSizeText(tool, entry),
+            slippagePct,
+            band,
+          ),
+        };
+      }),
+    pick: (tool, kind, touch, ref) => {
+      if (kind === 'market') {
+        const why = marketRefusal(tool, liveLast() ?? ref, slippagePct);
+        if (why) {
+          toast.info(why);
+          return;
+        }
+        setPositionMarket(tool);
+        return;
+      }
+      const order = positionPickOrder(tool, kind);
+      const price = truncPriceToTick(tool.entry, tick);
+      const tpsl = positionTpsl(tool, tick);
+      if (!price || !tpsl) {
+        toast.info(t('perp-chart-position-order-invalid'));
+        return;
+      }
+      const why = pickRefusalLive(
+        order,
+        Number(price),
+        { chart: ref, last: liveLast() },
+        Number(tick) || 0,
+      );
+      if (why) {
+        toast.info(why);
+        return;
+      }
+      const pick: ChartPick = {
+        order,
+        price,
+        popoverShown: pickShown,
+        tpsl,
+        risk: { lossAmount: tool.lossAmount, lossUnit: true },
+        source: 'position',
+      };
+      if (!touch && needsConfirmNow('chart-pick-line')) {
+        if (!chartPick) setDraft(pick);
+        return;
+      }
+      setChartPick({ ...pick, touch });
+    },
   };
   const trading = useChartTrading({
     exchange,
@@ -1322,6 +1437,7 @@ function PerpBasicChart({
             )
           ) : (
             <div className='ml-auto flex shrink-0 items-center gap-3 text-muted-foreground'>
+              <PlaybookButton size={14} />
               {quickTradeHere ? <QuickTradeToggleButton size={14} /> : null}
               {alertBell}
               <PerpChartSettings
@@ -1337,6 +1453,7 @@ function PerpBasicChart({
           )
         ) : (
           <div className='ml-auto flex shrink-0 items-center gap-3 text-[10px] text-faint'>
+            <PlaybookButton size={12} />
             <Tooltip>
               <TooltipTrigger asChild>
                 <button
@@ -1368,11 +1485,14 @@ function PerpBasicChart({
         )}
       </div>
 
+      {sheet ? <PlaybookSheetHost /> : null}
+
       <div className={cn('relative flex-1', !sheet && 'min-h-70')}>
         {exchange !== undefined && simulated !== undefined ? (
           <Suspense fallback={null}>
             <PerpVelaChart
               key={reloadKey}
+              positionDefaults={positionDefaults}
               exchange={exchange}
               simulated={simulated}
               priceType={priceType}
@@ -1434,6 +1554,7 @@ function PerpBasicChart({
                 ? {
                     pickSizeText,
                     ...(band ? { pickPriceBand: band } : {}),
+                    positionOrder,
                     onPickPrice: (
                       order: PickOrder,
                       raw: number,
@@ -1484,6 +1605,14 @@ function PerpBasicChart({
               setChartPick((cur) => (cur === done ? undefined : cur));
               setDraft((cur) => (cur === done ? undefined : cur));
             }}
+          />
+        ) : null}
+        {positionMarket && exchange !== undefined ? (
+          <ChartPositionMarket
+            exchange={exchange}
+            symbol={symbol}
+            tool={positionMarket}
+            onClose={() => setPositionMarket(undefined)}
           />
         ) : null}
         {status === 'error' ? (
@@ -1662,7 +1791,10 @@ export function PerpChartPanel(props: PanelProps) {
               tick={props.tick}
             />
           ) : null}
-          <div className='ml-auto shrink-0'>{modeSwitch}</div>
+          <div className='ml-auto flex shrink-0 items-center gap-3 text-[10px] text-faint'>
+            <PlaybookButton size={12} />
+            {modeSwitch}
+          </div>
         </div>
         {exchange !== undefined && simulated !== undefined ? (
           <Suspense fallback={<TvChartFallback />}>

@@ -14,6 +14,7 @@ import { shell } from './shell';
 import { signupOffer } from './signup-offer';
 import { tpsl } from './tpsl';
 import { tradeNote } from './trade-note';
+import { tradePlaybook } from './trade-playbook';
 
 export const messages = {
   ...shell,
@@ -30,6 +31,7 @@ export const messages = {
   ...signupOffer,
   ...paper,
   ...tradeNote,
+  ...tradePlaybook,
   ...priceAlert,
   ...editionMessages,
 } as const;

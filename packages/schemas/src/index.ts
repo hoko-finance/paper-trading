@@ -42,5 +42,6 @@ export * from './stored-strategy';
 export * from './tpsl-template';
 export * from './tpsl-trigger-defaults';
 export * from './trade-note';
+export * from './trade-playbook';
 export * from './trailing-line';
 export * from './user';

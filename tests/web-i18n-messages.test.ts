@@ -16,6 +16,7 @@ import { shell } from '../apps/web/src/i18n/messages/shell';
 import { signupOffer } from '../apps/web/src/i18n/messages/signup-offer';
 import { tpsl } from '../apps/web/src/i18n/messages/tpsl';
 import { tradeNote } from '../apps/web/src/i18n/messages/trade-note';
+import { tradePlaybook } from '../apps/web/src/i18n/messages/trade-playbook';
 import type { Messages } from '../apps/web/src/i18n/messages/types';
 
 const MODULES: Record<string, Messages> = {
@@ -34,6 +35,7 @@ const MODULES: Record<string, Messages> = {
   'signup-offer': signupOffer,
   tpsl,
   'trade-note': tradeNote,
+  'trade-playbook': tradePlaybook,
   ...Object.fromEntries(
     Object.entries(EDITION_MESSAGE_MODULES).map(([path, mod]) => [
       path.replace(/^.*\//, '').replace(/\.ts$/, ''),

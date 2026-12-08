@@ -9,6 +9,8 @@ import type { ChartShortcuts } from './chart-shortcuts';
 import type { ChartVisibility } from './chart-visibility';
 import { type OrderDragCallbacks } from './order-interaction';
 import { type OrderLineDraw } from './order-layer';
+import { type PositionDefaultProps } from './position-defaults';
+import { type PositionOrderEntry } from './position-order-menu';
 export interface LineActionCallbacks {
     close: (key: string) => void;
     button: (key: string, id: string, ref?: number) => void;
@@ -75,6 +77,8 @@ export interface PerpVelaChartProps {
     onPickPrice?: (order: PickOrder, price: number, touch: boolean, ref: number | undefined) => void;
     pickSizeText?: PickSizeText;
     pickPriceBand?: PriceBand;
+    positionOrder?: PositionOrderEntry;
+    positionDefaults?: PositionDefaultProps | undefined;
     touchLayout?: boolean;
     compactTags?: boolean;
     onMainNarrowChange?: (narrow: boolean) => void;

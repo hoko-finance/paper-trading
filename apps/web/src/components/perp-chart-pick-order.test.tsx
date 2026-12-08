@@ -808,3 +808,61 @@ test('planPlaceErrorText: a crossed trigger says so, not the TP/SL copy', () => 
   expect(planPlaceErrorText(crossed)).toBe(t('perp-chart-stop-price-crossed'));
   expect(planPlaceErrorText(new Error('other'))).toBe('other');
 });
+
+describe('a pick from the position drawing (#2077)', () => {
+  const fromPosition: ChartPick = {
+    ...buyStop,
+    source: 'position',
+    tpsl: { tp: [{ id: 1, price: '68000.0', ratio: '100' }], sl: '65000.0' },
+    risk: { lossAmount: 100, lossUnit: true },
+  };
+  beforeEach(() => {
+    useQuickTradeQtyStore
+      .getState()
+      .set(SYMBOL, { kind: 'input', value: '0.01' });
+  });
+
+  test('one-click off or on, it asks; the dialog spells out the loss-led size and both legs', async () => {
+    updateConfirmPrefs((d) => withConfirm(d, 'quick-order', false));
+    await mount(fromPosition);
+    expect(plans.length).toBe(0);
+    const body = document.body.textContent ?? '';
+    expect(body).toContain(
+      t('perp-chart-pick-loss-size-v0-v1', { v0: '0.1 BTC', v1: '100 USDT' }),
+    );
+    expect(body).toContain(t('perp-chart-position-order-hint'));
+    expect(body).toContain('68,000.0');
+    expect(body).toContain('65,000.0');
+    expect(body).not.toContain(t('perp-chart-pick-min-size-hint'));
+    fireEvent.click(confirmButton(t('perp-chart-pick-buy-stop')));
+    for (let i = 0; i < 6; i++) await flush();
+    expect(adhocs.length).toBe(1);
+    expect(plans.length).toBe(1);
+    expect(plans[0]?.quantity).toBe('0.1');
+    expect(plans[0]?.templateId).toBe('22222222-2222-4222-8222-222222222222');
+  });
+
+  test('the popover’s Loss unit adds none of its own legs', async () => {
+    updateConfirmPrefs((d) => withConfirm(d, 'quick-order', true));
+    await mount(fromPosition, 'mark', {
+      qtyUnit: 'loss',
+      qtyUnits: ['base', 'loss'],
+    });
+    expect(document.body.textContent ?? '').not.toContain(
+      t('perp-chart-pick-loss-hint'),
+    );
+    fireEvent.click(confirmButton(t('perp-chart-pick-buy-stop')));
+    for (let i = 0; i < 6; i++) await flush();
+    expect(adhocs.length).toBe(1);
+    const rules = (adhocs[0]?.rules ?? []) as { side: string }[];
+    expect(rules.map((r) => r.side).sort()).toEqual(['sl', 'tp']);
+    expect(plans[0]?.quantity).toBe('0.1');
+  });
+
+  test('confirmed on the line: loss-sized with the preset off too', async () => {
+    updateTradePrefs((d) => ({ ...d, draftRisk: { enabled: false } }));
+    await mount({ ...fromPosition, confirmed: true });
+    expect(plans.length).toBe(1);
+    expect(plans[0]?.quantity).toBe('0.1');
+  });
+});

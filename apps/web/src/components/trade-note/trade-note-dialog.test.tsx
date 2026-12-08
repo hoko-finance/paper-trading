@@ -106,12 +106,16 @@ describe('TradeNoteDialog', () => {
     const bar = within(
       body.getByRole('toolbar', { name: t('trade-note-formatting') }),
     );
-    for (const name of [
+    const names = [
       t('trade-note-bullet-list'),
       t('trade-note-ordered-list'),
       t('trade-note-bold'),
       t('trade-note-italic'),
-    ])
+    ];
+    for (const name of names)
       expect(bar.getByRole('button', { name }).dataset.slot).toBe('toggle');
+    expect(
+      bar.getAllByRole('button').map((b) => b.getAttribute('aria-label')),
+    ).toEqual(names);
   });
 });

@@ -22,6 +22,7 @@ import { priceAlertsRoutes } from './routes/price-alerts';
 import { templatesRoutes } from './routes/templates';
 import { timeRoutes } from './routes/time';
 import { tradeNotesRoutes } from './routes/trade-notes';
+import { tradePlaybooksRoutes } from './routes/trade-playbooks';
 import {
   createWsHandlers,
   upgradeWebSocket,
@@ -83,6 +84,7 @@ const routes = app
   .route('/preferences', preferencesRoutes)
   .route('/notifications', notificationsRoutes)
   .route('/trade-notes', tradeNotesRoutes)
+  .route('/trade-playbooks', tradePlaybooksRoutes)
   .route('/price-alerts', priceAlertsRoutes)
   .get(
     '/ws',

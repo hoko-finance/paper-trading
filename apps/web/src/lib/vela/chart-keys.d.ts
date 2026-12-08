@@ -19,6 +19,7 @@ export declare const HOKO_KEY: {
     readonly invert: 'hoko.invert-scale';
     readonly symbolSearch: 'hoko.symbol-search';
     readonly addAlert: 'hoko.price-alert-add';
+    readonly playbook: 'hoko.trade-playbook-toggle';
 };
 export declare const HOKO_DEFAULT_KEYS: Readonly<Record<string, readonly string[]>>;
 export declare const LOCKED_KEYS: ReadonlySet<string>;
@@ -66,6 +67,7 @@ export interface TvKeysWorkspace {
 export declare function registerTvKeys(ws: TvKeysWorkspace, opts?: {
     onSymbolSearch?: () => void;
     onAddAlert?: () => void;
+    onTogglePlaybook?: () => void;
 }): () => void;
 export declare const TOOL_HINT_BINDINGS: readonly (readonly [string, string])[];
 export declare function toolHints(bindings: readonly ResolvedBinding[]): Record<string, string>;
