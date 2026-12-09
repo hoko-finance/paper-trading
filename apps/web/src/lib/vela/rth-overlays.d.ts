@@ -21,7 +21,7 @@ export type CountdownPlan = {
     time: number;
 };
 export declare function rthCountdownPlan(end: number | undefined, lastTime: number, barMs: number, now: number): CountdownPlan;
-export type OffSessionPhase = 'pre' | 'post' | 'off';
+export type OffSessionPhase = 'pre' | 'post' | 'overnight' | 'off';
 export declare function offSessionPhase(spec: TradFiSession, now: number): OffSessionPhase | null;
 export interface LatestTick {
     ts: number;

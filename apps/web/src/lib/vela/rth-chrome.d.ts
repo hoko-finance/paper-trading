@@ -51,6 +51,7 @@ export interface RthChromeCell {
 }
 export interface RthChromeOptions {
     specOf(symbol: string): TradFiSession | null;
+    clockOf?(symbol: string): TradFiSession | null;
     latestOf(ticker: string): LatestTick | undefined;
     onLatest(fn: (ticker: string) => void): () => void;
     tick(): string | undefined;

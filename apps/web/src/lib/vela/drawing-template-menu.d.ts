@@ -16,6 +16,7 @@ export interface OpenMenu {
     left: number;
     top: number;
 }
+export declare function barButtonLeft(pop: HTMLElement, btn: HTMLElement): number;
 export declare function DrawingTemplateMenu({ chart, box, templates, keymap, i18n, }: {
     chart: Chart;
     box: HTMLElement;

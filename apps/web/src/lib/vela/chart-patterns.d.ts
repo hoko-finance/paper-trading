@@ -1,7 +1,7 @@
 // Hoko — generated declarations; the source is not public. Elastic License 2.0, see LICENSE at the repository root.
 import { type Bar } from './study-math';
-export type PatternFamily = 'headShoulders' | 'triple' | 'double' | 'rounding' | 'flag' | 'triangle' | 'wedge' | 'rectangle' | 'broadening' | 'channel';
-export type PatternKind = 'head-shoulders-top' | 'head-shoulders-bottom' | 'double-top' | 'double-bottom' | 'triple-top' | 'triple-bottom' | 'rounding-top' | 'rounding-bottom' | 'ascending-triangle' | 'descending-triangle' | 'symmetrical-triangle' | 'rising-wedge' | 'falling-wedge' | 'parabolic-rise' | 'parabolic-fall' | 'rectangle' | 'bull-flag' | 'bear-flag' | 'bull-pennant' | 'bear-pennant' | 'final-flag-top' | 'final-flag-bottom' | 'rising-channel' | 'falling-channel' | 'broadening';
+export type PatternFamily = 'headShoulders' | 'triple' | 'double' | 'rounding' | 'flag' | 'triangle' | 'wedge' | 'rectangle' | 'broadening' | 'channel' | 'oneTwoThree';
+export type PatternKind = 'head-shoulders-top' | 'head-shoulders-bottom' | 'double-top' | 'double-bottom' | 'triple-top' | 'triple-bottom' | 'rounding-top' | 'rounding-bottom' | 'ascending-triangle' | 'descending-triangle' | 'symmetrical-triangle' | 'rising-wedge' | 'falling-wedge' | 'parabolic-rise' | 'parabolic-fall' | 'rectangle' | 'bull-flag' | 'bear-flag' | 'bull-pennant' | 'bear-pennant' | 'final-flag-top' | 'final-flag-bottom' | 'rising-channel' | 'falling-channel' | 'broadening' | '123-top' | '123-bottom';
 export declare const PATTERN_KINDS: PatternKind[];
 export declare const familyOf: (kind: PatternKind) => PatternFamily;
 export type Bias = 'bull' | 'bear' | 'neutral';
@@ -13,7 +13,7 @@ export interface Pt {
 export interface Pivot extends Pt {
     kind: 'high' | 'low';
 }
-export type PointRole = 'ls' | 'head' | 'rs' | 'a' | 'point';
+export type PointRole = 'ls' | 'head' | 'rs' | 'a' | 'p1' | 'p2' | 'p3' | 'point';
 export type LineRole = 'upper' | 'lower' | 'neckline' | 'rim';
 export interface PatternLine {
     role: LineRole;
@@ -59,8 +59,16 @@ export interface ChartPattern {
     trigger?: Trigger;
     superseded?: Pt;
     outcome?: Outcome;
+    invalidLevel?: number;
+    twoB?: TwoB;
     undo?: Trigger;
     undoBars?: number;
+}
+export interface TwoB {
+    prior: Pt;
+    poke: number;
+    back: number;
+    over: number;
 }
 export declare const FOLLOW_BARS = 20;
 export interface Outcome {
@@ -87,12 +95,15 @@ export interface PatternParams {
     kinds: Readonly<Record<PatternKind, boolean>>;
     potential: boolean;
     hideVoid: boolean;
+    trendline123: boolean;
 }
 export declare const DEFAULT_PATTERNS: PatternParams;
 export declare function lineAt(a: Pt, b: Pt, x: number): number;
 export declare function zigzag(bars: readonly Bar[], pivot: number, minSwing: number, atrs: readonly number[], from?: number): Pivot[];
 export declare const FLAG_TREND_ATR = 5;
 export type FlagVolume = 'shrinking' | 'unknown';
+export declare const TWO_B_BARS = 3;
+export declare const TWO_B_MIN_ATR = 0.1;
 export interface PotentialPattern {
     kind: PatternKind;
     family: PatternFamily;

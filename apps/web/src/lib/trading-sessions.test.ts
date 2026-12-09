@@ -27,6 +27,10 @@ describe('which perps get a session', () => {
 
   test('SK hynix, gold, Brent and the Nikkei are not US stocks', () => {
     expect(spec('SKHYNIX', 'equity').id).toBe('krx-equity');
+    expect(spec('SKHY', 'equity').id).toBe('us-equity');
+    expect(tradFiSessionOf({ assetClass: undefined, base: 'SKHY' })?.id).toBe(
+      'us-equity',
+    );
     expect(spec('XAU', 'commodity').id).toBe('cme-globex');
     expect(spec('BZ').id).toBe('ice-brent');
     expect(spec('JP225', 'equity').id).toBe('ose-nikkei');

@@ -1,5 +1,6 @@
 const DEFAULT_SYMBOLS = [
   'NASDAQ:AAPL',
+  'NASDAQ:IBIT',
   'COMEX:GC1!',
   'COMEX:SI1!',
   'NYMEX:PL1!',
@@ -13,6 +14,7 @@ const DEFAULT_SYMBOLS = [
   'CME:NKD1!',
   'TVC:NI225',
   'KRX:000660',
+  'NASDAQ:SKHY',
   'TVC:GOLD',
 ];
 
@@ -39,9 +41,13 @@ function parseFrames(data: string): string[] {
   return out;
 }
 
+const proxy = process.env.HTTPS_PROXY ?? process.env.https_proxy;
 const ws = new WebSocket(
   'wss://data.tradingview.com/socket.io/websocket?type=chart',
-  { headers: { Origin: 'https://www.tradingview.com' } } as never,
+  {
+    headers: { Origin: 'https://www.tradingview.com' },
+    ...(proxy ? { proxy } : {}),
+  } as never,
 );
 const send = (m: string, p: unknown[]) => ws.send(frame({ m, p }));
 const session = 'cs_probe';

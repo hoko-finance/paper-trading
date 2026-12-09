@@ -257,6 +257,60 @@ div[style*="z-index: var(--vela-z-tooltip)"] {
   display: none !important;
 }
 
+.vela-dpop {
+  max-width: calc(100% - 8px);
+}
+.vela-dpop > div:first-child {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.vela-dpop > div:first-child::-webkit-scrollbar {
+  display: none;
+}
+.vela-dpop > div:first-child > :where(*) {
+  flex-shrink: 0;
+}
+@property --hoko-dpop-fade-l {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --hoko-dpop-fade-r {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes hoko-dpop-fade {
+  0% {
+    --hoko-dpop-fade-l: 0px;
+    --hoko-dpop-fade-r: 20px;
+  }
+  8% {
+    --hoko-dpop-fade-l: 20px;
+  }
+  92% {
+    --hoko-dpop-fade-r: 20px;
+  }
+  100% {
+    --hoko-dpop-fade-l: 20px;
+    --hoko-dpop-fade-r: 0px;
+  }
+}
+@supports (animation-timeline: scroll()) {
+  .vela-dpop > div:first-child {
+    animation: hoko-dpop-fade linear both;
+    animation-timeline: scroll(self inline);
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 var(--hoko-dpop-fade-l),
+      #000 calc(100% - var(--hoko-dpop-fade-r)),
+      transparent 100%
+    );
+  }
+}
+
 .hoko-no-touch-select {
   -webkit-user-select: none;
   user-select: none;

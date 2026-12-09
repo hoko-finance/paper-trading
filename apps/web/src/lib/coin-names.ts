@@ -74,6 +74,7 @@ const TRADFI_NAMES: Record<string, string> = {
   MSTR: 'Strategy',
   MU: 'Micron',
   NVDA: 'NVIDIA',
+  SKHY: 'SK Hynix (ADR)',
   SKHYNIX: 'SK Hynix',
   SNDK: 'SanDisk',
   TSLA: 'Tesla',

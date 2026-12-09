@@ -30,8 +30,11 @@ export interface TradFiSession {
   regular: readonly SessionHours[];
   extended: readonly SessionHours[];
   calendar: TradingCalendar;
+  overnight?: { since: string; hours: string };
   futures?: true;
 }
+
+const US_OVERNIGHT = { since: '2026-12-07', hours: '2100-0400' } as const;
 
 const usEquity = (tv: string): TradFiSession => ({
   id: 'us-equity',
@@ -39,6 +42,7 @@ const usEquity = (tv: string): TradFiSession => ({
   zone: 'America/New_York',
   regular: [{ hours: '0930-1600' }],
   extended: [{ hours: '0400-2000' }],
+  overnight: US_OVERNIGHT,
   calendar: NYSE_CALENDAR,
 });
 
@@ -98,6 +102,7 @@ const US_EQUITY_TV: Readonly<Record<string, string>> = {
   MU: 'NASDAQ:MU',
   NVDA: 'NASDAQ:NVDA',
   QQQ: 'NASDAQ:QQQ',
+  SKHY: 'NASDAQ:SKHY',
   SNDK: 'NASDAQ:SNDK',
   SOXL: 'AMEX:SOXL',
   SOXS: 'AMEX:SOXS',
@@ -208,7 +213,7 @@ export function calendarCovers(cal: TradingCalendar, day: number): boolean {
   return key >= cal.from && key <= `${cal.through}-12-31`;
 }
 
-export type SessionKind = 'regular' | 'extended';
+export type SessionKind = 'regular' | 'extended' | 'overnight';
 
 export function segmentsOn(
   spec: TradFiSession,
@@ -216,6 +221,13 @@ export function segmentsOn(
   day: number,
 ): readonly Segment[] | null {
   if (isWeekend(day)) return null;
+  if (kind === 'overnight') {
+    const night = spec.overnight;
+    if (!night || dayKeyOf(day) < night.since) return null;
+    return holidaysOf(spec.calendar).has(dayKeyOf(day))
+      ? null
+      : parseTvHours(night.hours);
+  }
   const cal = spec.calendar;
   const key = dayKeyOf(day);
   if (holidaysOf(cal).has(key)) return null;
@@ -246,6 +258,7 @@ export function allHours(spec: TradFiSession): string[] {
   const eras = [...spec.regular, ...spec.extended];
   return [
     ...eras.map((e) => e.hours),
+    ...(spec.overnight ? [spec.overnight.hours] : []),
     ...eras.flatMap((e) => Object.values(e.weekdays ?? {})),
     ...Object.values(spec.calendar.regular),
     ...Object.values(spec.calendar.extended),
@@ -317,6 +330,14 @@ export function ethWindows(
   return windows(spec, 'extended', from, to);
 }
 
+export function overnightWindows(
+  spec: TradFiSession,
+  from: number,
+  to: number,
+): Window[] {
+  return spec.overnight ? windows(spec, 'overnight', from, to) : [];
+}
+
 export function offHours(
   spec: TradFiSession,
   from: number,
@@ -332,11 +353,12 @@ export function offHours(
   return out;
 }
 
-export type SessionPhase = 'regular' | 'extended' | 'closed';
+export type SessionPhase = 'regular' | 'extended' | 'overnight' | 'closed';
 
 export function sessionPhaseAt(spec: TradFiSession, t: number): SessionPhase {
   if (rthWindows(spec, t, t + 1).length > 0) return 'regular';
   if (ethWindows(spec, t, t + 1).length > 0) return 'extended';
+  if (overnightWindows(spec, t, t + 1).length > 0) return 'overnight';
   return 'closed';
 }
 

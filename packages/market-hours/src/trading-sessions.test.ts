@@ -9,6 +9,7 @@ import {
   hasDistinctRth,
   NYSE_SESSION,
   offHours,
+  overnightWindows,
   parseTvHours,
   rthWindows,
   SESSION_BASES,
@@ -124,6 +125,16 @@ describe('the table', () => {
     for (const base of SESSION_BASES) {
       expect(hasDistinctRth(spec(base))).toBe(true);
     }
+  });
+
+  test('SKHY is the Nasdaq ADR on New York hours, SKHYNIX the Seoul share', () => {
+    expect(spec('SKHY').id).toBe('us-equity');
+    expect(spec('SKHY').tv).toBe('NASDAQ:SKHY');
+    expect(spec('SKHY').zone).toBe('America/New_York');
+    expect(spec('SKHY').overnight).toBeDefined();
+    expect(US_EQUITY_BASES).toContain('SKHY');
+    expect(spec('SKHYNIX').id).toBe('krx-equity');
+    expect(US_EQUITY_BASES as readonly string[]).not.toContain('SKHYNIX');
   });
 
   test('the US ETFs and the stocks added in #1948 are NYSE', () => {
@@ -244,6 +255,46 @@ describe('NYSE', () => {
     expect(p('2026-12-25T15:00:00Z')).toBe('closed');
     expect(p('2026-12-02T14:30:00Z')).toBe('regular');
     expect(p('2026-12-02T21:00:00Z')).toBe('extended');
+  });
+
+  test('23 / 5 (#1953): the night runs 21:00 → 04:00 from Sunday 2026-12-06', () => {
+    const p = (s: string) => sessionPhaseAt(aapl(), utc(s));
+    expect(p('2026-12-02T03:00:00Z')).toBe('closed');
+    expect(p('2026-12-06T01:00:00Z')).toBe('closed');
+    expect(p('2026-12-07T01:59:00Z')).toBe('closed');
+    expect(p('2026-12-07T02:00:00Z')).toBe('overnight');
+    expect(p('2026-12-07T08:59:00Z')).toBe('overnight');
+    expect(p('2026-12-07T09:00:00Z')).toBe('extended');
+    expect(p('2026-12-08T01:30:00Z')).toBe('closed');
+    expect(p('2026-12-08T03:00:00Z')).toBe('overnight');
+    expect(p('2026-12-12T02:00:00Z')).toBe('closed');
+    expect(p('2026-12-13T03:00:00Z')).toBe('closed');
+    expect(
+      show(
+        overnightWindows(
+          aapl(),
+          utc('2026-12-06T00:00Z'),
+          utc('2026-12-09T00:00Z'),
+        ),
+      ),
+    ).toEqual([
+      ['2026-12-07T02:00Z', '2026-12-07T09:00Z'],
+      ['2026-12-08T02:00Z', '2026-12-08T09:00Z'],
+    ]);
+  });
+
+  test('23 / 5: a holiday drops the night before it, a half day keeps its own', () => {
+    const p = (s: string) => sessionPhaseAt(aapl(), utc(s));
+    expect(p('2026-12-25T03:00:00Z')).toBe('closed');
+    expect(p('2026-12-24T03:00:00Z')).toBe('overnight');
+    expect(p('2026-12-28T03:00:00Z')).toBe('overnight');
+  });
+
+  test('only US stocks have a night', () => {
+    expect(spec('XAU').overnight).toBeUndefined();
+    expect(spec('JP225').overnight).toBeUndefined();
+    expect(spec('SKHYNIX').overnight).toBeUndefined();
+    expect(etfSessionSpecOfBase('BTC')?.overnight).toEqual(aapl().overnight);
   });
 
   test('past the calendar: weekdays trade normal hours (holidays unknown)', () => {
