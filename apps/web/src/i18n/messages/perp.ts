@@ -4576,29 +4576,87 @@ export const perp = {
     en: 'Rounding bottom: a slow, rounded base like a bowl; bullish. A reversal (bottom). Detected between two similar highs (the rims, within Tolerance) at least 20 bars and 4× Pivot strength apart: a parabola fit with R² ≥ 0.75 and its vertex mid-span, a depth of at least 2× Min swing ATR, and at least 30% of the bars near the bottom (not a V). A close above the higher rim is the breakout.',
   },
   'perp-pat-tip-123-top': {
-    zh: '123 顶（Sperandeo 123 法则）：上涨到头的 1，回调低点 2，反弹到不了 1 的 3，收盘跌破 2 即趋势转跌，看跌。反转形态：见顶反转。识别：1、2 是相邻的两个转折点，进入 1 之前沿「高点抬高、低点抬高」的阶梯涨了 ≥ 5 倍「最小摆动」ATR（同旗形的量法）；3 取 2 之后到跌破之间的最高价，不必等它成为转折点；跌破 2 之前有最高价碰到或越过 1 的不算，2 之后又走出两个高点仍没跌破的也不算。与头肩、三重、双重顶等形态重叠时让位给它们。突破后 20 根 K 线内收盘站上 3 即失效（3 就是它的止损位）；量度目标为 2 减去 1→2 的高度。第 1 点同时是一次 2B（越过前高后 3 根内收盘收回）时在 1 上标「2B」。',
-    en: "1-2-3 top (Sperandeo's 1-2-3 rule): 1 the high a rise ends on, 2 the pullback low, 3 a rally that falls short of 1; the trend has turned on a close below 2. Bearish. A reversal (top). Detected when 1 and 2 are consecutive swing points and a staircase of higher highs and higher lows ran at least 5× Min swing ATR into 1 (measured as for flags); 3 is the highest price between 2 and the break, not waiting for it to turn into a swing point. A high reaching 1 before the break, or two more swing highs after 2 with no break, rules it out. Where a head and shoulders, triple or double top reads the same swings, that one is shown instead. A close back above 3 within 20 bars of the break undoes it (3 is its stop); target = 2 − the 1→2 height. When 1 was a 2B (a run past the previous high closed back under it within 3 bars), 1 is tagged “2B”.",
+    zh: '123 顶（由多转空）：三件事都发生才算，看跌，见顶反转。① 上涨趋势线被有效跌破：趋势线要经顶部之前「高点抬高、低点抬高」阶梯上至少三个低点验证（每次触线后都创了新高），收盘跌破它 0.5 倍 ATR 以上才算，贴着线横着走不算；② 价格不再创新高：顶部之后先回落、再反弹出一个低于顶的高点；③ 价格跌破前一个小回调低点：即创造顶部的那个低点，图上画成颈线，收盘跌破即成立。①② 先后均可——先破线再出更低的高点是标准顺序，先出更低的高点再破线是变形——③ 必须最后发生，顶部之后任何一根 K 线越过顶也不算。图上按发生先后标 1、2、3。阶梯从第一个低点到顶至少涨了 5 倍「最小摆动」ATR；顶部之后第三个高点出现时仍没跌破颈线则作罢（横盘）。与头肩、三重、双重顶等形态重叠时让位给它们。成立后 20 根 K 线内收盘站上那个更低的高点即失效（它就是止损位）；量度目标为颈线减去「顶 − 颈线」。顶部同时是一次 2B（越过前高后 3 根内收盘收回）时在顶上标「2B」。',
+    en: '1-2-3 top (bull to bear): all three have to happen. Bearish, a reversal (top). (1) The rising trend line is broken: the line runs through at least three lows of the staircase of higher highs and higher lows into the top (every touch followed by a new high), and a close more than 0.5× ATR below it breaks it — drifting sideways along it does not; (2) no new high: after the top a dip, then a rally that stops short of it; (3) a close below the last pullback low before the top, the low the top was made from, drawn as the neckline. (1) and (2) may come in either order — the line first, then the lower high, is the standard order; the lower high first is the variant — but (3) always comes last, and a bar above the top before then rules it out. The points are numbered in the order things happened. The staircase rises at least 5× Min swing ATR from its first low to the top; a third high after the top with no break of the neckline is a range, not a 1-2-3. Where a head and shoulders, triple or double top reads the same swings, that one is shown instead. A close back above the lower high within 20 bars undoes it (it is the stop); target = the neckline − (top − neckline). When the top was a 2B (a run past the previous high closed back under it within 3 bars), it is tagged “2B”.',
   },
   'perp-pat-tip-123-bottom': {
-    zh: '123 底（Sperandeo 123 法则）：下跌到头的 1，反弹高点 2，回落到不了 1 的 3，收盘突破 2 即趋势转涨，看涨。反转形态：见底反转。识别：1、2 是相邻的两个转折点，进入 1 之前沿「低点降低、高点降低」的阶梯跌了 ≥ 5 倍「最小摆动」ATR（同旗形的量法）；3 取 2 之后到突破之间的最低价，不必等它成为转折点；突破 2 之前有最低价碰到或跌破 1 的不算，2 之后又走出两个低点仍没突破的也不算。与头肩、三重、双重底等形态重叠时让位给它们。突破后 20 根 K 线内收盘跌回 3 下方即失效（3 就是它的止损位）；量度目标为 2 加上 1→2 的高度。第 1 点同时是一次 2B（跌破前低后 3 根内收盘收回）时在 1 上标「2B」。',
-    en: "1-2-3 bottom (Sperandeo's 1-2-3 rule): 1 the low a fall ends on, 2 the bounce high, 3 a drop that falls short of 1; the trend has turned on a close above 2. Bullish. A reversal (bottom). Detected when 1 and 2 are consecutive swing points and a staircase of lower lows and lower highs ran at least 5× Min swing ATR into 1 (measured as for flags); 3 is the lowest price between 2 and the break, not waiting for it to turn into a swing point. A low reaching 1 before the break, or two more swing lows after 2 with no break, rules it out. Where a head and shoulders, triple or double bottom reads the same swings, that one is shown instead. A close back below 3 within 20 bars of the break undoes it (3 is its stop); target = 2 + the 1→2 height. When 1 was a 2B (a run past the previous low closed back above it within 3 bars), 1 is tagged “2B”.",
+    zh: '123 底（由空转多）：三件事都发生才算，看涨，见底反转。① 下跌趋势线被有效突破：趋势线要经底部之前「低点降低、高点降低」阶梯上至少三个高点验证（每次触线后都创了新低），收盘突破它 0.5 倍 ATR 以上才算，贴着线横着走不算；② 价格不再创新低：底部之后先反弹、再回落出一个高于底的低点；③ 价格突破前一个小回调高点：即创造底部的那个高点，图上画成颈线，收盘突破即成立。①② 先后均可——先破线再出更高的低点是标准顺序，先出更高的低点再破线是变形——③ 必须最后发生，底部之后任何一根 K 线跌破底也不算。图上按发生先后标 1、2、3。阶梯从第一个高点到底至少跌了 5 倍「最小摆动」ATR；底部之后第三个低点出现时仍没突破颈线则作罢（横盘）。与头肩、三重、双重底等形态重叠时让位给它们。成立后 20 根 K 线内收盘跌破那个更高的低点即失效（它就是止损位）；量度目标为颈线加上「颈线 − 底」。底部同时是一次 2B（跌破前低后 3 根内收盘收回）时在底上标「2B」。',
+    en: '1-2-3 bottom (bear to bull): all three have to happen. Bullish, a reversal (bottom). (1) The falling trend line is broken: the line runs through at least three highs of the staircase of lower lows and lower highs into the bottom (every touch followed by a new low), and a close more than 0.5× ATR above it breaks it — drifting sideways along it does not; (2) no new low: after the bottom a bounce, then a drop that stops short of it; (3) a close above the last pullback high before the bottom, the high the bottom was made from, drawn as the neckline. (1) and (2) may come in either order — the line first, then the higher low, is the standard order; the higher low first is the variant — but (3) always comes last, and a bar below the bottom before then rules it out. The points are numbered in the order things happened. The staircase falls at least 5× Min swing ATR from its first high to the bottom; a third low after the bottom with no break of the neckline is a range, not a 1-2-3. Where a head and shoulders, triple or double bottom reads the same swings, that one is shown instead. A close back below the higher low within 20 bars undoes it (it is the stop); target = the neckline + (neckline − bottom). When the bottom was a 2B (a run past the previous low closed back above it within 3 bars), it is tagged “2B”.',
   },
-  'perp-pat-trendline-123': {
-    zh: '123 要求先破趋势线',
-    en: '1-2-3: require a trend line break',
+  'perp-pat-123-ev-break-top': {
+    zh: '跌破上涨趋势线',
+    en: 'Rising trend line broken',
   },
-  'perp-pat-trendline-123-tip': {
-    zh: '照 Sperandeo 原版：1 之前两个阶梯低点（123 底为高点）连成的趋势线，要在 1 到跌破 2 之间被收盘穿过，才算 123。缺省关：实测（OKX 主流币 2.7 万根 K 线）这一条把数量砍掉约一半，先到目标的比例不变',
-    en: "As in Sperandeo's original: a 1-2-3 only once a close has gone through the trend line into 1 (through the last two staircase lows before it; highs for a bottom), somewhere between 1 and the break of 2. Off by default: measured on 27k OKX bars it halved the count and left the share reaching its target unchanged",
+  'perp-pat-123-ev-break-bottom': {
+    zh: '突破下跌趋势线',
+    en: 'Falling trend line broken',
+  },
+  'perp-pat-123-ev-lh-top': {
+    zh: '不再创新高（更低的高点）',
+    en: 'No new high (a lower high)',
+  },
+  'perp-pat-123-ev-lh-bottom': {
+    zh: '不再创新低（更高的低点）',
+    en: 'No new low (a higher low)',
+  },
+  'perp-pat-123-ev-neck-top': {
+    zh: '跌破前一个回调低点',
+    en: 'Closed below the last pullback low',
+  },
+  'perp-pat-123-ev-neck-bottom': {
+    zh: '突破前一个回调高点',
+    en: 'Closed above the last pullback high',
+  },
+  'perp-pat-123-order-standard': {
+    zh: '标准顺序：先破趋势线，再不创新高，最后破前低',
+    en: 'Standard order: trend line broken, then no new extreme, then the pullback level broken',
+  },
+  'perp-pat-123-order-variant': {
+    zh: '变形顺序：先不创新高，再破趋势线，最后破前低',
+    en: 'Variant order: no new extreme, then trend line broken, then the pullback level broken',
+  },
+  'perp-pat-kind-2b-top': { zh: '2B 顶', en: '2B Top' },
+  'perp-pat-kind-2b-bottom': { zh: '2B 底', en: '2B Bottom' },
+  'perp-pat-tip-2b-top': {
+    zh: '2B 顶（多头 2B，假突破见顶），看跌，见顶反转。大幅上涨后加速创出新高 A，明显回撤到 B，再拉升越过 A 创新高 C，3 根 K 线内收盘跌回 A 之下即成立——前高被短暂突破后立即反转。识别：进入 A 的上涨从最低点算起 ≥ 5 倍「最小摆动」ATR，最后一腿不比整段上涨的平均斜率缓（加速）；B 是其后的转折点；越过 A 之前先收盘跌破 B 的不算；C 越过 A 0.1–1 倍 ATR（刚刚高过前高，越过更多是真突破）。越过时成交量低于进入 A 的 5 根则悬停写「突破时缩量」（动能衰竭，只作提示）。图上标 A / B / C 与前高线。20 根 K 线内收盘站上 C 即失效（C 是止损位）；量度目标为 B。缺省关：在 OKX 10 个主流币 9 万根 K 线上，单独看 2B 先到目标的比例与随机游走相当（25% 对 26%），加上加速、快速拉升、缩量等条件也一样。与 123 顶同时出现时两者都画；与双重顶重叠时画 2B。',
+    en: '2B top (a failed breakout at a high): bearish, a reversal (top). After a big rise that sped up into a new high A, a clear pullback to B, then a rally past A to a new high C, and a close back under A within 3 bars: the old high was broken only for a moment. Detected when the rise from its lowest low to A is at least 5× Min swing ATR and its last leg is at least as steep as the rise on average (it sped up); B is the next swing point; a close below B before price gets past A rules it out; C runs 0.1–1 ATR past A (just past it — further is a real breakout). When volume through the run past A is lower than over the 5 bars into A, the hover says so (momentum fading — a hint, not a condition). A, B, C and the prior high are drawn. A close back above C within 20 bars undoes it (C is its stop); target = B. Off by default: on 90k bars of 10 major OKX perps a 2B on its own reached its target first no more often than a random walk (25% against 26%), with or without the speed-up, quick rally or volume conditions. Shown alongside a 1-2-3 top when both read the same turn; shown over a double top that reads the same peaks.',
+  },
+  'perp-pat-tip-2b-bottom': {
+    zh: '2B 底（空头 2B，假跌破见底），看涨，见底反转。大幅下跌后加速创出新低 A，明显反弹到 B，再下跌跌破 A 创新低 C，3 根 K 线内收盘回到 A 之上即成立——前低被短暂跌破后立即反转。识别：进入 A 的下跌从最高点算起 ≥ 5 倍「最小摆动」ATR，最后一腿不比整段下跌的平均斜率缓（加速）；B 是其后的转折点；跌破 A 之前先收盘突破 B 的不算；C 低于 A 0.1–1 倍 ATR（刚刚低过前低，跌破更多是真跌破）。跌破时成交量低于进入 A 的 5 根则悬停写「突破时缩量」（动能衰竭，只作提示）。图上标 A / B / C 与前低线。20 根 K 线内收盘跌破 C 即失效（C 是止损位）；量度目标为 B。缺省关：在 OKX 10 个主流币 9 万根 K 线上，单独看 2B 先到目标的比例与随机游走相当（25% 对 26%），加上加速、快速下跌、缩量等条件也一样。与 123 底同时出现时两者都画；与双重底重叠时画 2B。',
+    en: '2B bottom (a failed breakdown at a low): bullish, a reversal (bottom). After a big fall that sped up into a new low A, a clear bounce to B, then a drop past A to a new low C, and a close back above A within 3 bars: the old low was broken only for a moment. Detected when the fall from its highest high to A is at least 5× Min swing ATR and its last leg is at least as steep as the fall on average (it sped up); B is the next swing point; a close above B before price gets past A rules it out; C runs 0.1–1 ATR past A (just past it — further is a real breakdown). When volume through the run past A is lower than over the 5 bars into A, the hover says so (momentum fading — a hint, not a condition). A, B, C and the prior low are drawn. A close back below C within 20 bars undoes it (C is its stop); target = B. Off by default: on 90k bars of 10 major OKX perps a 2B on its own reached its target first no more often than a random walk (25% against 26%), with or without the speed-up, quick drop or volume conditions. Shown alongside a 1-2-3 bottom when both read the same turn; shown over a double bottom that reads the same troughs.',
+  },
+  'perp-pat-prior-high': { zh: '前高', en: 'Prior high' },
+  'perp-pat-prior-low': { zh: '前低', en: 'Prior low' },
+  'perp-pat-role-b': { zh: 'B', en: 'B' },
+  'perp-pat-role-c': { zh: 'C', en: 'C' },
+  'perp-pat-2b-back-top': {
+    zh: '越过前高 {price} 后 {n} 根 K 线内收盘跌回其下（假突破）',
+    en: 'Ran past the prior high {price} and closed back under it within {n} bars (a fakeout)',
+  },
+  'perp-pat-2b-back-bottom': {
+    zh: '跌破前低 {price} 后 {n} 根 K 线内收盘回到其上（假跌破）',
+    en: 'Ran past the prior low {price} and closed back above it within {n} bars (a fakeout)',
+  },
+  'perp-pat-2b-pending-top': {
+    zh: '已越过前高 {price}，3 根 K 线内收盘跌回其下即成立',
+    en: 'Past the prior high {price}: a close back under it within 3 bars completes it',
+  },
+  'perp-pat-2b-pending-bottom': {
+    zh: '已跌破前低 {price}，3 根 K 线内收盘回到其上即成立',
+    en: 'Past the prior low {price}: a close back above it within 3 bars completes it',
+  },
+  'perp-pat-2b-fade': {
+    zh: '突破时缩量（动能衰竭）',
+    en: 'Lower volume on the run past it (momentum fading)',
   },
   'perp-pat-2b-tag': { zh: '2B', en: '2B' },
   'perp-pat-2b-top': {
-    zh: '第 1 点是一次 2B：越过前高 {price} 后 {n} 根 K 线内收盘收回其下（假突破）',
-    en: 'Point 1 was a 2B: it ran past the previous high {price} and closed back under it within {n} bars (a fakeout)',
+    zh: '顶部是一次 2B：越过前高 {price} 后 {n} 根 K 线内收盘收回其下（假突破）',
+    en: 'The top was a 2B: it ran past the previous high {price} and closed back under it within {n} bars (a fakeout)',
   },
   'perp-pat-2b-bottom': {
-    zh: '第 1 点是一次 2B：跌破前低 {price} 后 {n} 根 K 线内收盘收回其上（假跌破）',
-    en: 'Point 1 was a 2B: it ran past the previous low {price} and closed back above it within {n} bars (a fakeout)',
+    zh: '底部是一次 2B：跌破前低 {price} 后 {n} 根 K 线内收盘收回其上（假跌破）',
+    en: 'The bottom was a 2B: it ran past the previous low {price} and closed back above it within {n} bars (a fakeout)',
   },
   'perp-pat-ctx-up-reversal': {
     zh: '上涨之后出现：见顶反转',
@@ -4650,8 +4708,8 @@ export const perp = {
   },
   'perp-pat-hide-void': { zh: '隐藏失效形态', en: 'Hide void patterns' },
   'perp-pat-hide-void-tip': {
-    zh: '形态失效后不再画出：突破后 20 根 K 线内收盘回到形态另一端之外（123 为第 3 点）、向形态相反方向突破、边界走完仍未突破、双重顶 / 底在突破颈线前出现更高的高点 / 更低的低点，都算。关掉则照常画出，标签改为「名称 · 失效」并用失效颜色标出',
-    en: 'Stop drawing a pattern once it no longer stands: a close back beyond its far side (a 1-2-3’s point 3) within 20 bars of the breakout, a break against its direction, its lines running out with no break, or (a double top / bottom) a higher high / lower low before its neckline breaks. Off, it stays, its label reading “name · void” in the void color',
+    zh: '形态失效后不再画出：突破后 20 根 K 线内收盘回到形态另一端之外（123 为那个更低的高点 / 更高的低点）、向形态相反方向突破、边界走完仍未突破、双重顶 / 底在突破颈线前出现更高的高点 / 更低的低点，都算。关掉则照常画出，标签改为「名称 · 失效」并用失效颜色标出',
+    en: 'Stop drawing a pattern once it no longer stands: a close back beyond its far side (for a 1-2-3, its lower high / higher low) within 20 bars of the breakout, a break against its direction, its lines running out with no break, or (a double top / bottom) a higher high / lower low before its neckline breaks. Off, it stays, its label reading “name · void” in the void color',
   },
   'perp-pat-potential': { zh: '潜在{name}', en: 'Potential {name}' },
   'perp-pat-potential-note': {
