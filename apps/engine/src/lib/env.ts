@@ -64,6 +64,7 @@ export const envSchema = z
       .positive()
       .default(ENGINE_POOL_MAX),
     REDIS_URL: z.string().default('redis://localhost:6379'),
+    ENGINE_HEALTH_FILE: z.string().default(''),
     KMS_KEY_ID: z.string().default(''),
     CREDENTIALS_MASTER_KEY: z.string().default(''),
     CREDENTIALS_RETIRED_KEYS: z.string().default(''),

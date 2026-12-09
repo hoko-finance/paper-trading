@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: hoko-paper-redis
+  labels:
+    app.kubernetes.io/name: hoko-paper-redis
+spec:
+  serviceName: hoko-paper-redis
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: hoko-paper-redis
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: hoko-paper-redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:8-alpine
+          # noeviction: evicted keys would be lost locks and queues
+          args: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+          ports:
+            - { name: redis, containerPort: 6379 }
+          readinessProbe:
+            exec:
+              command: ['redis-cli', 'ping']
+            periodSeconds: 5
+          volumeMounts:
+            - { name: data, mountPath: /data }
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { memory: 512Mi }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hoko-paper-redis
+spec:
+  selector:
+    app.kubernetes.io/name: hoko-paper-redis
+  ports:
+    - { name: redis, port: 6379, targetPort: redis }

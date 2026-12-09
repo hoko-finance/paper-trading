@@ -1,0 +1,21 @@
+# Hoko Paper Trading on Kubernetes: the parts every install shares. Deploy an
+# overlay, not this directory (deploy/k8s/README.md).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: hoko-paper
+    includeSelectors: false
+
+resources:
+  - app.yaml
+  - engine.yaml
+
+# Both images always share one tag: change newTag in your overlay (or
+# `kustomize edit set image`), never one of them alone
+images:
+  - name: ghcr.io/hoko-finance/paper-trading-server
+    newTag: latest
+  - name: ghcr.io/hoko-finance/paper-trading-gateway
+    newTag: latest

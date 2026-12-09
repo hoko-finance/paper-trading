@@ -5,10 +5,11 @@
 #   ./update.sh --no-pull    rebuild what is checked out
 #
 # First run: creates .env (with generated secrets) and starts everything.
-# Later runs keep the app serving while they work: images are built while the
-# old containers run, then the new frontend is published as a new release,
-# and api / engine are started in the other slot (blue <-> green) before the
-# old slot is stopped. Open WebSocket connections reconnect once.
+# Later runs keep the app serving while they work: the server and gateway
+# images are built while the old containers run, then the new frontend is
+# published into the web volume as a new release, and api / engine are
+# started in the other slot (blue <-> green) before the old slot is stopped.
+# Open WebSocket connections reconnect once.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -57,7 +58,8 @@ if [ "$pull" = 1 ]; then
 fi
 
 log 'building images (the running version keeps serving)'
-dc build migrate web
+# migrate builds the server image api / engine run too
+dc build migrate gateway
 
 running() { [ -n "$(dc --profile green ps -q --status running "$1" 2>/dev/null)" ]; }
 
@@ -76,15 +78,27 @@ port_of() { grep -E '^HOKO_PORT=' .env | cut -d= -f2 || true; }
 
 gateway_id() { dc ps -q gateway 2>/dev/null || true; }
 
-# The gateway reads docker/nginx/ through a directory bind mount, and a mount
-# keeps pointing at the directory the container started with. If that
-# directory was deleted and recreated on disk (an export that replaced the
-# tree, a checkout that removed and re-added it, rm -rf by hand), the
-# container holds the deleted one, empty: nginx keeps serving from memory,
-# but the next reload loads no server at all and port 80 closes. That took
-# the app down on 2026-12-06 until the gateway was recreated by hand.
-gateway_config_present() {
-  dc exec -T gateway test -s /etc/nginx/conf.d/default.conf 2>/dev/null
+# What the running gateway serves with: its nginx configuration and its
+# entrypoint. A new gateway image with the same two only brings a new
+# frontend, which publish-web delivers without touching the container.
+gateway_fingerprint_running() {
+  dc exec -T gateway sh -c \
+    'cat /usr/local/bin/hoko-gateway; find /etc/nginx/conf.d -type f | sort | xargs cat' \
+    2>/dev/null | cksum
+}
+gateway_fingerprint_built() {
+  docker run --rm --entrypoint sh hoko-paper-gateway:latest -c \
+    'cat /usr/local/bin/hoko-gateway; find /etc/nginx/conf.d -type f | sort | xargs cat' |
+    cksum
+}
+
+# Compose's own record of the gateway's definition (environment, ports,
+# volumes) against the definition now; differs after HOKO_AUTH_MODE,
+# HOKO_PRIVY_APP_ID, HOKO_BIND, HOKO_PORT or the compose file changed
+gateway_definition_changed() {
+  running=$(docker inspect --format '{{ index .Config.Labels "com.docker.compose.config-hash" }}' \
+    "$(gateway_id)" 2>/dev/null || true)
+  [ "$running" != "$(dc config --hash gateway | awk '{ print $2 }')" ]
 }
 
 # nginx writes its pid file only once it has started, and `nginx -s reload`
@@ -94,12 +108,6 @@ gateway_config_present() {
 reload_gateway() {
   for _ in $(seq 1 30); do
     if dc exec -T gateway test -s /run/nginx.pid 2>/dev/null; then
-      # Never reload an empty configuration: the running one keeps serving
-      if ! gateway_config_present; then
-        echo "the gateway can't see docker/nginx/ (replaced on disk?); not reloading it." >&2
-        echo 'recreate it: docker compose up -d --no-deps --force-recreate gateway' >&2
-        return 1
-      fi
       dc exec -T gateway nginx -s reload
       return 0
     fi
@@ -123,25 +131,27 @@ fi
 log 'database migrations'
 dc run --rm migrate
 
+# Installs from before the gateway image (2026-12) had a one-shot `web`
+# service; its exited container would linger as an orphan forever
+project=$(dc config | awk '/^name:/ { print $2; exit }')
+docker ps -aq --filter "label=com.docker.compose.project=$project" \
+  --filter 'label=com.docker.compose.service=web' | xargs -r docker rm -f >/dev/null
+
 log 'publishing the new frontend'
-dc run --rm web
-# Compose recreates the gateway only when its own definition changed
-# (HOKO_AUTH_MODE, HOKO_BIND, HOKO_PORT, or a new compose file); we also
-# recreate it when its docker/nginx/ mount went stale (above). The api slots
-# live in the gateway's network namespace, so a recreated gateway cuts the
-# running slot off: nothing answers until the new slot below is up. Every other
-# update keeps the gateway and only reloads it, picking up docker/nginx/.
-gateway_before=$(gateway_id)
-if gateway_config_present; then
-  dc up -d --no-deps gateway
-else
-  log "the gateway's docker/nginx/ mount is stale (the directory was replaced on disk): recreating it"
-  dc up -d --no-deps --force-recreate gateway
-fi
+# Runs the new gateway image against the web volume only (no ports, not the
+# running container): the running gateway serves the new release at once
+dc run --rm --no-deps gateway publish-web
+# The gateway container is replaced only when what it runs with changed: its
+# definition in compose, or the nginx configuration / entrypoint in its
+# image. The api slots live in the gateway's network namespace, so a
+# replaced gateway cuts the running slot off: nothing answers until the new
+# slot below is up. Every other update keeps the gateway and only reloads it.
 gateway_recreated=0
-if [ "$(gateway_id)" != "$gateway_before" ]; then
+if gateway_definition_changed ||
+  [ "$(gateway_fingerprint_running)" != "$(gateway_fingerprint_built)" ]; then
+  log 'the gateway itself changed: recreating it; the app is unreachable until the new api slot is up'
+  dc up -d --no-deps --force-recreate gateway
   gateway_recreated=1
-  log 'the gateway was recreated: the app is unreachable until the new api slot is up'
 fi
 reload_gateway
 

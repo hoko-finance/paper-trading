@@ -4,6 +4,7 @@ export interface TemplateSettings {
     text?: Record<string, unknown>;
     props?: Record<string, unknown>;
 }
+export declare function lookProps(type: string | undefined, props: Record<string, unknown> | undefined): Record<string, unknown> | undefined;
 export interface DrawingTemplate {
     name: string;
     settings: TemplateSettings;
@@ -19,12 +20,23 @@ export declare function orderLike(v: unknown, ref: unknown): unknown;
 export declare function withTemplate(map: DrawingTemplates, type: string, name: string, settings: TemplateSettings): DrawingTemplates;
 export declare function withoutTemplate(map: DrawingTemplates, type: string, name: string): DrawingTemplates;
 export interface TemplateTarget {
+    type?: string;
+    anchors?: readonly {
+        time: number;
+        price: number;
+    }[];
     style: object;
     text?: object;
     props?: Record<string, unknown>;
 }
 export declare function templateSettingsOf(d: TemplateTarget): TemplateSettings;
-export declare function templatePatch<D extends TemplateTarget>(d: D, s: TemplateSettings): Partial<Pick<D, 'style' | 'text' | 'props'>>;
+export type TemplatePatch<D extends TemplateTarget> = Partial<Pick<D, 'style' | 'text' | 'props'>> & {
+    anchors?: {
+        time: number;
+        price: number;
+    }[];
+};
+export declare function templatePatch<D extends TemplateTarget>(d: D, s: TemplateSettings): TemplatePatch<D>;
 export declare function resetPatch<D extends TemplateTarget>(d: D, fresh: TemplateTarget): Partial<Pick<D, 'style' | 'text' | 'props'>>;
 export declare function matchesTemplate(d: TemplateTarget, s: TemplateSettings): boolean;
 export declare function templateColor(s: TemplateSettings): string | undefined;

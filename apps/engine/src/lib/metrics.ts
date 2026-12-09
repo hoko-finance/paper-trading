@@ -16,6 +16,11 @@ interface Series {
 
 const series = new Map<string, Series>();
 let timer: ReturnType<typeof setInterval> | undefined;
+let lastProgressAt = Date.now();
+
+export function taskProgressAt(): number {
+  return lastProgressAt;
+}
 
 function seriesOf(module: string, task: string): Series {
   const key = `${module}|${task}`;
@@ -72,6 +77,7 @@ function finish(
   opts?: { discrete?: boolean; props?: () => Record<string, unknown> },
 ): void {
   const durationMs = Math.round(performance.now() - startedAt);
+  lastProgressAt = Date.now();
   s.count += 1;
   if (outcome === 'ok') s.ok += 1;
   else s.failed += 1;
@@ -144,6 +150,7 @@ export function stopEngineHeartbeat(): void {
 
 export function resetEngineMetrics(): void {
   series.clear();
+  lastProgressAt = Date.now();
   if (timer) clearInterval(timer);
   timer = undefined;
 }

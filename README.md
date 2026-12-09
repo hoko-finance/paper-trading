@@ -31,18 +31,76 @@ English | [中文](README.zh.md)
 
 ## Run it with Docker
 
-Requirements: Docker with Compose v2, Git.
+Requirements: Docker with Compose v2. Images are published for
+`linux/amd64` and `linux/arm64` (Apple silicon, Raspberry Pi 4/5, Graviton).
+
+### Quick start (prebuilt images)
+
+No source code and no build: download two files, fill in two secrets, start.
 
 ```bash
-git clone <this repository> hoko-paper && cd hoko-paper
+mkdir hoko-paper && cd hoko-paper
+curl -fsSLo docker-compose.yml https://github.com/hoko-finance/paper-trading/releases/latest/download/docker-compose.yml
+curl -fsSLo .env https://github.com/hoko-finance/paper-trading/releases/latest/download/.env.example
+```
+
+Fill in the database password and the encryption key in `.env` (once; keep
+them, see below):
+
+```bash
+sed -i.bak \
+  -e "s|^POSTGRES_PASSWORD=$|POSTGRES_PASSWORD=$(openssl rand -hex 16)|" \
+  -e "s|^HOKO_MASTER_KEY=$|HOKO_MASTER_KEY=$(openssl rand -base64 32)|" \
+  .env && rm .env.bak
+```
+
+```bash
+docker compose up -d
+```
+
+Then open <http://localhost:8080> (`HOKO_PORT` in `.env`). The first start
+runs the database migrations before the api comes up.
+
+#### Update, pin a version, roll back
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+`HOKO_VERSION` in `.env` picks the image tag: `latest` (default), a version
+such as `0.5.0` or `0.5`, or `sha-<7 chars>` for one exact build. Set it and
+run the same two commands to pin or roll back. An update restarts the app:
+a few seconds without service.
+
+### Kubernetes
+
+Kustomize manifests for the same images are in
+[`deploy/k8s/`](deploy/k8s/README.md): one overlay for managed PostgreSQL /
+Redis, one with both in the cluster for trying it out.
+
+### Cloud platforms
+
+Guides for the same images, in your own account (login is always `privy`
+there, see [Login and exposure](#login-and-exposure)):
+[Railway](deploy/railway/README.md),
+[AWS ECS / Fargate](deploy/aws-ecs/README.md) (Terraform),
+[Google Cloud Run](deploy/gcp-cloud-run/README.md).
+
+### Build from source (advanced)
+
+For changing the code, or updating without any interruption. Requires Git
+as well.
+
+```bash
+git clone https://github.com/hoko-finance/paper-trading.git hoko-paper && cd hoko-paper
 ./update.sh
 ```
 
 The first run creates `.env` (with a generated database password and
 encryption key), builds the images and starts everything. Then open
-<http://localhost:8080>.
-
-### Update
+<http://localhost:8080>. An install started from the prebuilt images can
+switch to this at any time: put its `.env` in the clone; the data volumes
+are the same.
 
 ```bash
 ./update.sh            # git pull, rebuild, rolling restart
@@ -54,18 +112,17 @@ version runs, the new frontend is published as a new release, and api /
 engine start in the other slot (blue / green) before the old slot stops.
 Open pages reconnect their live connection once.
 
-The exception is an update that changes the gateway's own settings
-(`HOKO_AUTH_MODE`, `HOKO_BIND`, `HOKO_PORT`): the gateway is restarted, and the
-app is unreachable for a few seconds until the new slot is up. The same
-happens when `docker/nginx/` was deleted and recreated on disk since the
-gateway started (the gateway would still see the deleted directory): update
-your checkout in place rather than replacing the whole tree.
+The exception is an update that changes the gateway itself: its settings
+(`HOKO_AUTH_MODE`, `HOKO_PRIVY_APP_ID`, `HOKO_BIND`, `HOKO_PORT`) or its nginx
+configuration in a new version. The gateway is then recreated, and the app is
+unreachable for a few seconds until the new slot is up.
 
 ### Everyday commands
 
 ```bash
 docker compose ps
-docker compose logs -f api-blue engine-blue   # or the -green slot after an update
+docker compose logs -f api engine              # prebuilt images
+docker compose logs -f api-blue engine-blue    # from source (or the -green slot after an update)
 docker compose down                            # stop (data stays in volumes)
 ```
 
@@ -84,7 +141,13 @@ PostgreSQL and Redis data live in the `hoko-paper_pgdata` and
   `.env`, set `HOKO_TRUST_PROXY=1`, serve the app over **HTTPS** (Privy's embedded
   wallet refuses plain http except on `localhost`), and add that HTTPS origin
   to the Privy app's allowed origins and set it as `HOKO_PUBLIC_ORIGIN`. Then run
-  `./update.sh --no-pull`.
+  `docker compose up -d` (prebuilt images) or `./update.sh --no-pull` (from
+  source).
+
+Running it on a server, in Kubernetes or on a cloud container platform for
+other people to reach therefore always means `privy` over HTTPS: `local` only
+accepts requests from the machine it runs on, and it is the only mode where
+nobody logs in.
 
 #### "Paper trading accounts unavailable right now" behind a tunnel or proxy
 

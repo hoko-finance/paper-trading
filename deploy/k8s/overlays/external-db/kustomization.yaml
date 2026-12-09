@@ -1,0 +1,30 @@
+# Recommended: PostgreSQL 18 and Redis 8 from managed services (RDS / Cloud
+# SQL / Azure Database, ElastiCache / Memorystore / Upstash, ...). Redis must
+# run with maxmemory-policy noeviction: evicted keys are lost locks and
+# queues, not a cold cache.
+#
+#   cp config.env.example config.env     # then edit
+#   cp secrets.env.example secrets.env   # then edit; never commit it
+#   kubectl create namespace hoko-paper
+#   kubectl apply -n hoko-paper -k .
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+  # - ingress.yaml    # after editing the host in ingress.example.yaml
+
+configMapGenerator:
+  - name: hoko-paper-config
+    envs: [config.env]
+
+secretGenerator:
+  - name: hoko-paper-secrets
+    envs: [secrets.env]
+
+# Pin a version (same tag for both images): 0.5.0, 0.5 or sha-<7 chars>
+# images:
+#   - name: ghcr.io/hoko-finance/paper-trading-server
+#     newTag: 0.5.0
+#   - name: ghcr.io/hoko-finance/paper-trading-gateway
+#     newTag: 0.5.0

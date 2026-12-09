@@ -130,7 +130,7 @@ export default defineConfig(({ mode, command }) => ({
 
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2,mp3}'],
-        globIgnores: ['charting_library/**'],
+        globIgnores: ['charting_library/**', 'config.js'],
         rollupFormat: 'iife',
       },
 

@@ -13,6 +13,7 @@ import { CopyTradingSync } from './copy-trading/sync';
 import { closePublicClients } from './lib/clients';
 import { db } from './lib/db';
 import { env, paperScrubbedNotificationKeys } from './lib/env';
+import { startHealthFile } from './lib/health-file';
 import { startEngineHeartbeat, stopEngineHeartbeat } from './lib/metrics';
 import { redis, publisher as redisPublisher } from './lib/redis';
 import { installEngineTelemetryContext } from './lib/telemetry-context';
@@ -92,12 +93,16 @@ for (const module of modules) {
   }
 }
 console.log('[engine] started');
+const stopHealthFile = env.ENGINE_HEALTH_FILE
+  ? startHealthFile(env.ENGINE_HEALTH_FILE)
+  : undefined;
 
 let shuttingDown = false;
 async function shutdown(signal: string): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`[engine] ${signal} received, shutting down`);
+  stopHealthFile?.();
   await Promise.allSettled([...modules].reverse().map((m) => m.stop()));
   stopEngineHeartbeat();
   bus.close();

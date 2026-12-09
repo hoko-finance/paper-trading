@@ -1,0 +1,25 @@
+# For trying it out: PostgreSQL and Redis run in the cluster as single-replica
+# StatefulSets with a PersistentVolumeClaim each. No backups, no failover, no
+# upgrades of PostgreSQL across major versions: for anything you want to keep,
+# use overlays/external-db with managed services.
+#
+#   cp config.env.example config.env     # then edit
+#   cp secrets.env.example secrets.env   # then edit; never commit it
+#   kubectl create namespace hoko-paper
+#   kubectl apply -n hoko-paper -k .
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+  - postgres.yaml
+  - redis.yaml
+  # - ../external-db/ingress.yaml    # after creating it from the example
+
+configMapGenerator:
+  - name: hoko-paper-config
+    envs: [config.env]
+
+secretGenerator:
+  - name: hoko-paper-secrets
+    envs: [secrets.env]

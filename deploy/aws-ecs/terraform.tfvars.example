@@ -1,0 +1,10 @@
+region             = "ap-northeast-1"
+vpc_id             = "vpc-0123456789abcdef0"
+public_subnet_ids  = ["subnet-aaaa", "subnet-bbbb"]
+private_subnet_ids = ["subnet-cccc", "subnet-dddd"]
+certificate_arn    = "arn:aws:acm:ap-northeast-1:123456789012:certificate/..."
+public_origin      = "https://paper.example.com"
+privy_app_id       = "..."
+# Secrets: rather than in this file, pass them as
+#   TF_VAR_privy_app_secret=... TF_VAR_privy_verification_key="$(cat key.pem)"
+# image_tag        = "0.5.0"

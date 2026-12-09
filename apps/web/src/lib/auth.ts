@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { t } from '../i18n';
+import { resolvePrivyAppId } from './runtime-config';
 
-export const AUTH_ENABLED = Boolean(import.meta.env.VITE_PRIVY_APP_ID);
+export const AUTH_ENABLED = Boolean(resolvePrivyAppId());
 
 export interface AuthState {
   enabled: boolean;

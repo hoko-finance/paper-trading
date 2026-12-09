@@ -10,6 +10,7 @@ import type { ChartVisibility } from './chart-visibility';
 import { type OrderDragCallbacks } from './order-interaction';
 import { type OrderLineDraw } from './order-layer';
 import { type PositionDefaultProps } from './position-defaults';
+import { type PositionOneClickRisk } from './position-one-click';
 import { type PositionOrderEntry } from './position-order-menu';
 export interface LineActionCallbacks {
     close: (key: string) => void;
@@ -79,6 +80,7 @@ export interface PerpVelaChartProps {
     pickPriceBand?: PriceBand;
     positionOrder?: PositionOrderEntry;
     positionDefaults?: PositionDefaultProps | undefined;
+    positionOneClick?: PositionOneClickRisk | undefined;
     touchLayout?: boolean;
     compactTags?: boolean;
     onMainNarrowChange?: (narrow: boolean) => void;

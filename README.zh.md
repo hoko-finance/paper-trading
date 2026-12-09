@@ -25,17 +25,69 @@ Hoko Paper Trading 是**源码公开（source-available）**，不是开源软�
 
 ## 用 Docker 运行
 
-需要 Docker（含 Compose v2）与 Git。
+需要 Docker（含 Compose v2）。镜像提供 `linux/amd64` 与 `linux/arm64`（Apple 芯片、
+树莓派 4/5、Graviton）两种架构。
+
+### 快速开始（预构建镜像）
+
+不需要源码、不用构建：下载两个文件、填两个秘密、启动。
 
 ```bash
-git clone <本仓库> hoko-paper && cd hoko-paper
+mkdir hoko-paper && cd hoko-paper
+curl -fsSLo docker-compose.yml https://github.com/hoko-finance/paper-trading/releases/latest/download/docker-compose.yml
+curl -fsSLo .env https://github.com/hoko-finance/paper-trading/releases/latest/download/.env.example
+```
+
+在 `.env` 里填上数据库密码与加密主密钥（只做一次；请保管好，见下文）：
+
+```bash
+sed -i.bak \
+  -e "s|^POSTGRES_PASSWORD=$|POSTGRES_PASSWORD=$(openssl rand -hex 16)|" \
+  -e "s|^HOKO_MASTER_KEY=$|HOKO_MASTER_KEY=$(openssl rand -base64 32)|" \
+  .env && rm .env.bak
+```
+
+```bash
+docker compose up -d
+```
+
+然后打开 <http://localhost:8080>（端口是 `.env` 里的 `HOKO_PORT`）。首次启动会先跑数据库迁移，
+再起 api。
+
+#### 更新、固定版本、回滚
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+`.env` 里的 `HOKO_VERSION` 决定镜像标签：`latest`（默认）、`0.5.0` / `0.5` 这样的版本号，
+或 `sha-<7 位>` 指定某一次构建。改完再跑上面两条命令即可固定或回滚。更新会重启应用，
+有几秒访问不到。
+
+### Kubernetes
+
+同一套镜像的 Kustomize 清单在 [`deploy/k8s/`](deploy/k8s/README.zh.md)：一个 overlay
+接托管的 PostgreSQL / Redis，另一个把两者都跑在集群里，适合试用。
+
+### 云平台
+
+同一套镜像部署到你自己账户里的指南（这些地方一律用 `privy` 登录，见[登录与对外访问](#登录与对外访问)）：
+[Railway](deploy/railway/README.zh.md)、
+[AWS ECS / Fargate](deploy/aws-ecs/README.zh.md)（Terraform）、
+[Google Cloud Run](deploy/gcp-cloud-run/README.zh.md)。
+
+### 从源码构建（进阶）
+
+适合要改代码、或希望更新全程不中断的情况。另需 Git。
+
+```bash
+git clone https://github.com/hoko-finance/paper-trading.git hoko-paper && cd hoko-paper
 ./update.sh
 ```
 
 首次运行会生成 `.env`（自动生成数据库密码与加密主密钥）、构建镜像并启动全部服务，
-然后打开 <http://localhost:8080>。
-
-### 更新
+然后打开 <http://localhost:8080>。用预构建镜像起的实例随时可以换成这种方式：把原来的
+`.env` 放进克隆下来的目录即可，数据 volume 是同一套。
 
 ```bash
 ./update.sh            # 拉代码、重新构建、滚动重启
@@ -45,15 +97,15 @@ git clone <本仓库> hoko-paper && cd hoko-paper
 更新期间服务不停：新镜像在旧版本运行时构建，前端以新版本目录发布后原子切换，
 api / engine 先在另一个槽位（blue / green）起来，再停旧槽位。打开着的页面实时连接会重连一次。
 
-例外是改了网关自身设置（`HOKO_AUTH_MODE`、`HOKO_BIND`、`HOKO_PORT`）的那次更新：网关会重启，
-新槽位起来之前有几秒访问不到。网关启动后 `docker/nginx/` 在磁盘上被删掉重建过时也一样（网关
-仍看着那个已删的目录）：更新代码请原地更新，别整棵目录替换。
+例外是网关本身有变化的那次更新：改了它的设置（`HOKO_AUTH_MODE`、`HOKO_PRIVY_APP_ID`、
+`HOKO_BIND`、`HOKO_PORT`），或新版本改了它的 nginx 配置。这时网关会重建，新槽位起来之前有几秒访问不到。
 
 ### 常用命令
 
 ```bash
 docker compose ps
-docker compose logs -f api-blue engine-blue   # 更新后可能是 -green 槽位
+docker compose logs -f api engine              # 预构建镜像
+docker compose logs -f api-blue engine-blue    # 从源码构建（更新后可能是 -green 槽位）
 docker compose down                            # 停止（数据留在 volume 里）
 ```
 
@@ -68,7 +120,10 @@ PostgreSQL 与 Redis 的数据在 `hoko-paper_pgdata` / `hoko-paper_redisdata` �
   访问到（例如经 Cloudflare Tunnel 或反向代理）就必须用它：在 `.env` 填 `HOKO_PRIVY_*`、
   设 `HOKO_TRUST_PROXY=1`，用 **HTTPS** 提供服务（Privy 嵌入式钱包除 `localhost` 外拒绝
   http），把这个 HTTPS 域名加进 Privy 后台的允许域名并填到 `HOKO_PUBLIC_ORIGIN`，然后
-  `./update.sh --no-pull`。
+  `docker compose up -d`（预构建镜像）或 `./update.sh --no-pull`（从源码构建）。
+
+所以只要部署到服务器、Kubernetes 或云上的容器平台给别人访问，就一定是 HTTPS + `privy`：
+`local` 只接受来自本机的请求，而且是唯一一个谁都不用登录的模式。
 
 #### 经 tunnel / 反向代理访问时提示「模拟交易账户暂时准备不了」
 

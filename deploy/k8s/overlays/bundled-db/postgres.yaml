@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: hoko-paper-postgres
+  labels:
+    app.kubernetes.io/name: hoko-paper-postgres
+spec:
+  serviceName: hoko-paper-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: hoko-paper-postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: hoko-paper-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:18-alpine
+          env:
+            - { name: POSTGRES_USER, value: hoko }
+            - { name: POSTGRES_DB, value: hoko }
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: hoko-paper-secrets, key: POSTGRES_PASSWORD }
+          ports:
+            - { name: postgres, containerPort: 5432 }
+          readinessProbe:
+            exec:
+              command: ['pg_isready', '-U', 'hoko', '-d', 'hoko']
+            periodSeconds: 5
+          volumeMounts:
+            # postgres 18 images keep their data under /var/lib/postgresql
+            - { name: data, mountPath: /var/lib/postgresql }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 1Gi }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hoko-paper-postgres
+spec:
+  selector:
+    app.kubernetes.io/name: hoko-paper-postgres
+  ports:
+    - { name: postgres, port: 5432, targetPort: postgres }

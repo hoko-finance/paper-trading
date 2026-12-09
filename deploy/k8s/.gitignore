@@ -1,0 +1,4 @@
+# Filled-in settings of an overlay: never commit them (secrets.env holds the
+# database URL and the encryption key)
+overlays/*/config.env
+overlays/*/secrets.env

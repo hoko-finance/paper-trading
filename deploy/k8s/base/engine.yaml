@@ -1,0 +1,51 @@
+# The engine: matching of resting orders, triggers, take-profit / stop-loss,
+# funding, liquidation, expiry. EXACTLY ONE must run: it has no leader
+# election, so two would both act on the same orders. Hence replicas: 1 and
+# Recreate (the old Pod is gone before the new one starts); never put it
+# under an autoscaler.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hoko-paper-engine
+  labels:
+    app.kubernetes.io/name: hoko-paper-engine
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: hoko-paper-engine
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: hoko-paper-engine
+    spec:
+      # Room to stop cleanly (it removes its liveness file first)
+      terminationGracePeriodSeconds: 30
+      initContainers:
+        - name: migrate
+          image: ghcr.io/hoko-finance/paper-trading-server
+          args: ['migrate']
+          envFrom:
+            - configMapRef: { name: hoko-paper-config }
+            - secretRef: { name: hoko-paper-secrets }
+      containers:
+        - name: engine
+          image: ghcr.io/hoko-finance/paper-trading-server
+          args: ['engine']
+          envFrom:
+            - configMapRef: { name: hoko-paper-config }
+            - secretRef: { name: hoko-paper-secrets }
+          # Unhealthy = event loop blocked, or no engine task completed for
+          # 2 minutes (apps/engine/src/lib/health-file.ts): restart it
+          livenessProbe:
+            exec:
+              command: ['hoko-server', 'engine-health']
+            initialDelaySeconds: 60
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi }

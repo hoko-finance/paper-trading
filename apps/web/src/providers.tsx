@@ -10,6 +10,7 @@ import { syncMarketsFor } from '@/lib/post-mutation-sync';
 import { isReloadingForStaleChunk } from '@/lib/preload-error-reload';
 import { providePrivyTokenSource } from '@/lib/privy-token';
 import { queryClientDefaults } from '@/lib/query-defaults';
+import { resolvePrivyAppId } from '@/lib/runtime-config';
 import { captureError, trackEvent } from '@/lib/telemetry';
 import {
   errorCodeOf,
@@ -60,7 +61,7 @@ const queryClient: QueryClient = new QueryClient({
   }),
   defaultOptions: queryClientDefaults,
 });
-const privyAppId = import.meta.env.VITE_PRIVY_APP_ID as string | undefined;
+const privyAppId = resolvePrivyAppId();
 
 type PrivyBridgeComponent = ComponentType<{ appId: string }>;
 

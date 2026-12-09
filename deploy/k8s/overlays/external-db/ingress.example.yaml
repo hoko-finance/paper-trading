@@ -1,0 +1,29 @@
+# Example Ingress: copy to ingress.yaml, set your host and TLS secret, and
+# enable it in kustomization.yaml. TLS is not optional with privy: Privy's
+# embedded wallet refuses plain http except on localhost.
+#
+# Long timeouts: the app keeps a WebSocket open under /api/ws.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hoko-paper
+  annotations:
+    # ingress-nginx; other controllers have their own equivalents
+    nginx.ingress.kubernetes.io/proxy-read-timeout: '3600'
+    nginx.ingress.kubernetes.io/proxy-send-timeout: '3600'
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [paper.example.com]
+      secretName: hoko-paper-tls
+  rules:
+    - host: paper.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: hoko-paper
+                port:
+                  name: http

@@ -1,6 +1,6 @@
 // Hoko — generated declarations; the source is not public. Elastic License 2.0, see LICENSE at the repository root.
 import type { KeyBindingDescriptor, ResolvedBinding } from '@luxalgo/vela/ui';
-import { type DrawingTemplates } from './drawing-templates';
+import { type DrawingTemplates, type TemplateSettings } from './drawing-templates';
 import { type ShortcutOverrides } from './shortcut-overrides';
 export { isChordSpec, resolveShortcutOverrides, type ShortcutOverrides, sameShortcutOverrides, } from './shortcut-overrides';
 export declare const VELA_KEY: {
@@ -137,6 +137,8 @@ export interface TemplateChart {
         setToolDefaults(map: Record<string, unknown>): unknown;
     };
 }
-export declare function bindTemplateActions(ws: TemplatesWorkspace, i18n?: unknown): () => void;
+export declare function bindTemplateActions(ws: TemplatesWorkspace, i18n?: unknown, opts?: {
+    place?: (chart: TemplateChart, type: string, settings: TemplateSettings) => boolean;
+}): () => void;
 export declare function templateKeysDropped(before: DrawingTemplates, after: DrawingTemplates, overrides: ShortcutOverrides): ShortcutOverrides | null;
 export declare function watchStyleMenuRemovals(root?: Document): () => void;

@@ -1,0 +1,134 @@
+# Hoko Paper Trading from prebuilt images: no source code, no build.
+#
+# Published with every release as `docker-compose.yml`, next to `.env.example`
+# (see README, "Run it with Docker"):
+#
+#   docker compose up -d       start (http://localhost:8080, HOKO_PORT in .env)
+#   docker compose pull && docker compose up -d     update
+#
+# Images: ghcr.io/hoko-finance/paper-trading-{server,gateway}, tag
+# HOKO_VERSION (default latest; pin a version such as 0.5.0, or sha-<7 chars>
+# to roll back). Both images always share one tag.
+#
+# Services: postgres + redis (data in named volumes), `migrate` (one-shot:
+# schema migrations under a lock), `gateway` (nginx with the web app built
+# in, the only published port), `api` (on the gateway's network: it listens
+# on loopback, as HOKO_AUTH_MODE=local requires) and `engine` (exactly one).
+#
+# The project name matches docker-compose.yml in the source repository, so
+# switching to building from source later keeps the same data volumes.
+name: hoko-paper
+
+x-images:
+  server: &server-image ${HOKO_REGISTRY:-ghcr.io/hoko-finance}/paper-trading-server:${HOKO_VERSION:-latest}
+  gateway: &gateway-image ${HOKO_REGISTRY:-ghcr.io/hoko-finance}/paper-trading-gateway:${HOKO_VERSION:-latest}
+
+# .env holds HOKO_-prefixed keys only; this is where they become the
+# variables api / engine read
+x-server-env: &server-env
+  DATABASE_URL: postgres://hoko:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (README, "Run it with Docker")}@postgres:5432/hoko
+  REDIS_URL: redis://redis:6379
+  CREDENTIALS_MASTER_KEY: ${HOKO_MASTER_KEY:?set HOKO_MASTER_KEY in .env (README, "Run it with Docker")}
+  AUTH_MODE: ${HOKO_AUTH_MODE:-local}
+  PRIVY_APP_ID: ${HOKO_PRIVY_APP_ID:-}
+  PRIVY_APP_SECRET: ${HOKO_PRIVY_APP_SECRET:-}
+  PRIVY_VERIFICATION_KEY: ${HOKO_PRIVY_VERIFICATION_KEY:-}
+  TRUST_PROXY: ${HOKO_TRUST_PROXY:-}
+  # Origins the api accepts (CORS and the WebSocket origin check)
+  CORS_ORIGINS: http://localhost:${HOKO_PORT:-8080},http://127.0.0.1:${HOKO_PORT:-8080},${HOKO_PUBLIC_ORIGIN:-}
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hoko
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (README, "Run it with Docker")}
+      POSTGRES_DB: hoko
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U hoko -d hoko']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    image: *server-image
+    command: ['migrate']
+    environment:
+      <<: *server-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  gateway:
+    image: *gateway-image
+    restart: unless-stopped
+    environment:
+      HOKO_AUTH_MODE: ${HOKO_AUTH_MODE:-local}
+      HOKO_PRIVY_APP_ID: ${HOKO_PRIVY_APP_ID:-}
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - '${HOKO_BIND:-127.0.0.1}:${HOKO_PORT:-8080}:80'
+
+  api:
+    image: *server-image
+    command: ['api']
+    restart: unless-stopped
+    network_mode: service:gateway
+    environment:
+      <<: *server-env
+      HOST: 127.0.0.1
+      PORT: '3001'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      gateway:
+        condition: service_started
+    healthcheck:
+      test:
+        - CMD
+        - bun
+        - -e
+        - "fetch('http://127.0.0.1:3001/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
+  engine:
+    image: *server-image
+    command: ['engine']
+    restart: unless-stopped
+    # Liveness (apps/engine/src/lib/health-file.ts): unhealthy when the
+    # event loop is blocked or no engine task completed for 2 minutes
+    healthcheck:
+      test: ['CMD', 'hoko-server', 'engine-health']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    environment:
+      <<: *server-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
+  redisdata:

@@ -16,6 +16,12 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <!--
+      Runtime configuration written by the self-hosted gateway at container
+      start (src/lib/runtime-config.ts). Plain <script src> for the same
+      reason as boot.js below: lib/auth.ts reads it at module evaluation.
+    -->
+    <script src="/config.js"></script>
+    <!--
       Must be a plain <script src> (no type="module" / defer / async), placed
       before the entry module: it must finish synchronously before any module
       runs (Zod's JIT switch, iOS viewport). Don't turn it back into an inline

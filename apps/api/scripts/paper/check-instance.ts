@@ -98,7 +98,7 @@ function describeTarget(url: string): string {
   return `${decodeURIComponent(u.username)}@${u.hostname}:${u.port || '5432'}${u.pathname}`;
 }
 
-function loadRootDotenv(): void {
+export function loadRootDotenv(): void {
   let text: string;
   try {
     text = readFileSync(

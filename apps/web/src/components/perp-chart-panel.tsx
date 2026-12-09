@@ -101,6 +101,7 @@ import {
 } from '@/lib/vela/plan-lines';
 import { positionDefaultProps } from '@/lib/vela/position-defaults';
 import { positionOfEntryKey, REVERSE_BUTTON } from '@/lib/vela/position-lines';
+import type { PositionOneClickRisk } from '@/lib/vela/position-one-click';
 import {
   marketRefusal,
   onTickPrice,
@@ -642,6 +643,14 @@ function PerpBasicChart({
     quickForm?.exchange === exchange && quickForm?.symbol === symbol
       ? quickForm
       : undefined;
+  const positionOneClick: PositionOneClickRisk = {
+    stopPct: draftRiskPrefs.costPct,
+    rewardRisk: draftRiskPrefs.rewardRisk,
+    leverage:
+      formHere?.leverageSynced === true
+        ? formHere.leverage
+        : { long: 0, short: 0 },
+  };
   const pickLot = Number(pickInst?.lotSize) > 0 ? Number(pickInst?.lotSize) : 0;
   const pickLotDp = decimalsOf(pickInst?.lotSize);
   const pickQuote = parsePerpSymbol(symbol).quote;
@@ -1493,6 +1502,7 @@ function PerpBasicChart({
             <PerpVelaChart
               key={reloadKey}
               positionDefaults={positionDefaults}
+              positionOneClick={positionOneClick}
               exchange={exchange}
               simulated={simulated}
               priceType={priceType}

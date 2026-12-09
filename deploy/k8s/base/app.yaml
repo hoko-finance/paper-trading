@@ -1,0 +1,102 @@
+# The web app and the api in one Pod: the api listens on 127.0.0.1 only
+# (HOKO_AUTH_MODE=local refuses anything else), and the gateway (nginx with
+# the web app built in) reaches it there, as in the Docker Compose setup.
+#
+# One replica: the api keeps some per-process state (locks, caches) that
+# assumes a single instance. A rollout briefly runs the old and the new Pod
+# side by side, the same overlap the Compose blue / green update has.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hoko-paper-app
+  labels:
+    app.kubernetes.io/name: hoko-paper-app
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: hoko-paper-app
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: hoko-paper-app
+    spec:
+      initContainers:
+        # Schema migrations under a Postgres advisory lock: any number of
+        # Pods (this one, the engine's, a rollout's) may run it at once; the
+        # later ones find nothing to do. No separate Job to order.
+        - name: migrate
+          image: ghcr.io/hoko-finance/paper-trading-server
+          args: ['migrate']
+          envFrom:
+            - configMapRef: { name: hoko-paper-config }
+            - secretRef: { name: hoko-paper-secrets }
+      containers:
+        - name: gateway
+          image: ghcr.io/hoko-finance/paper-trading-gateway
+          ports:
+            - name: http
+              containerPort: 80
+          envFrom:
+            - configMapRef: { name: hoko-paper-config }
+          volumeMounts:
+            # upstream.conf, forwarding.conf, config.js (written at start)
+            - name: gateway-state
+              mountPath: /etc/nginx/hoko-state
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 128Mi }
+        - name: api
+          image: ghcr.io/hoko-finance/paper-trading-server
+          args: ['api']
+          envFrom:
+            - configMapRef: { name: hoko-paper-config }
+            - secretRef: { name: hoko-paper-secrets }
+          env:
+            - { name: HOST, value: 127.0.0.1 }
+            - { name: PORT, value: '3001' }
+          # exec, not httpGet: the api is on loopback, which the kubelet
+          # cannot reach
+          readinessProbe:
+            exec:
+              command: &api-health
+                - bun
+                - -e
+                - "fetch('http://127.0.0.1:3001/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command: *api-health
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi }
+      volumes:
+        - name: gateway-state
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hoko-paper
+  labels:
+    app.kubernetes.io/name: hoko-paper-app
+spec:
+  selector:
+    app.kubernetes.io/name: hoko-paper-app
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

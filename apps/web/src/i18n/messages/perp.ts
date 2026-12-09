@@ -2594,6 +2594,23 @@ export const perp = {
     zh: '市价成交，按当前价算数量；止盈止损按标记价换算后挂到画线的价格，成交价偏离时会差一点',
     en: 'Fills at market, sized at the current price; the stop and target are converted from the mark price and may land slightly off if the fill differs',
   },
+  'perp-chart-position-rr': { zh: '盈亏比（R:R）', en: 'Reward:risk (R:R)' },
+  'perp-chart-position-one-click-long-v0': {
+    zh: '点击图表放置多头仓位（R:R {v0}），Esc 取消',
+    en: 'Click the chart to place a long position (R:R {v0}) — Esc cancels',
+  },
+  'perp-chart-position-one-click-short-v0': {
+    zh: '点击图表放置空头仓位（R:R {v0}），Esc 取消',
+    en: 'Click the chart to place a short position (R:R {v0}) — Esc cancels',
+  },
+  'perp-chart-position-one-click-no-leverage': {
+    zh: '还没读到这个合约的杠杆，算不出止损距离：改为两次点击放置',
+    en: 'This contract’s leverage isn’t known yet, so the stop distance can’t be worked out — place it with two clicks instead',
+  },
+  'perp-chart-position-one-click-invalid': {
+    zh: '按交易设置的止损百分比算不出这个仓位的止损 / 止盈：改为两次点击放置',
+    en: 'The trade settings’ stop percent can’t make this position’s stop / target — place it with two clicks instead',
+  },
   'perp-chart-position-order-row-entry': {
     zh: '画线入场价',
     en: 'Drawn entry',
