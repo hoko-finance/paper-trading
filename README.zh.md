@@ -35,7 +35,7 @@ Hoko Paper Trading 是**源码公开（source-available）**，不是开源软�
 ```bash
 mkdir hoko-paper && cd hoko-paper
 curl -fsSLo docker-compose.yml https://github.com/hoko-finance/paper-trading/releases/latest/download/docker-compose.yml
-curl -fsSLo .env https://github.com/hoko-finance/paper-trading/releases/latest/download/.env.example
+curl -fsSLo .env https://github.com/hoko-finance/paper-trading/releases/latest/download/env.example
 ```
 
 在 `.env` 里填上数据库密码与加密主密钥（只做一次；请保管好，见下文）：

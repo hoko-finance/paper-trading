@@ -41,7 +41,7 @@ No source code and no build: download two files, fill in two secrets, start.
 ```bash
 mkdir hoko-paper && cd hoko-paper
 curl -fsSLo docker-compose.yml https://github.com/hoko-finance/paper-trading/releases/latest/download/docker-compose.yml
-curl -fsSLo .env https://github.com/hoko-finance/paper-trading/releases/latest/download/.env.example
+curl -fsSLo .env https://github.com/hoko-finance/paper-trading/releases/latest/download/env.example
 ```
 
 Fill in the database password and the encryption key in `.env` (once; keep

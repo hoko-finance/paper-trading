@@ -1,6 +1,6 @@
 # Hoko Paper Trading from prebuilt images: no source code, no build.
 #
-# Published with every release as `docker-compose.yml`, next to `.env.example`
+# Published with every release as `docker-compose.yml`, next to `env.example`
 # (see README, "Run it with Docker"):
 #
 #   docker compose up -d       start (http://localhost:8080, HOKO_PORT in .env)

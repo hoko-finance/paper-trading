@@ -8,10 +8,14 @@ export interface PickHandler {
     sizeText: () => PickSizeText | undefined;
     band?: () => PriceBand | undefined;
     pick: (order: PickOrder, price: number) => void;
-    drawHline: (price: number) => void;
     locked?: () => boolean;
 }
 export declare function setPickHandler(chart: Vela, fn: PickHandler | null): void;
+export interface HlineHandler {
+    tick: () => string | undefined;
+    draw: (price: number, time: number | null) => void;
+}
+export declare function setHlineHandler(chart: Vela, fn: HlineHandler | null): void;
 export declare function offeredStill(pointer: object | null | undefined, id: string, now: number): boolean;
 export declare function markOffered(pointer: object | null | undefined, id: string, now: number): void;
 export declare function ensureChartTradeActions(): void;

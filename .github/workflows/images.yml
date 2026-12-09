@@ -14,7 +14,7 @@
 # the default in compose.release.yml has something to pull from day one.
 #
 # A tag also creates the GitHub Release with the files for running the
-# prebuilt images (docker-compose.yml, .env.example).
+# prebuilt images (docker-compose.yml, env.example).
 #
 # Only GITHUB_TOKEN is used. After the very first run, make both packages
 # public once (package settings -> Change visibility) and link them to this
@@ -191,9 +191,15 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           mkdir -p "$RUNNER_TEMP/assets"
-          # Asset names are what README's download commands use
+          # Asset names are what README's download commands use. No leading
+          # dot: GitHub renames such an asset (.env.example became
+          # default.env.example on v0.5.0, and the README link 404ed)
           cp compose.release.yml "$RUNNER_TEMP/assets/docker-compose.yml"
-          cp .env.example "$RUNNER_TEMP/assets/.env.example"
-          gh release create "$TAG" --verify-tag --generate-notes \
-            "$RUNNER_TEMP/assets/docker-compose.yml" \
-            "$RUNNER_TEMP/assets/.env.example"
+          cp .env.example "$RUNNER_TEMP/assets/env.example"
+          assets=("$RUNNER_TEMP/assets/docker-compose.yml" "$RUNNER_TEMP/assets/env.example")
+          # Re-runnable: a release that already exists gets its assets replaced
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" --clobber "${assets[@]}"
+          else
+            gh release create "$TAG" --verify-tag --generate-notes "${assets[@]}"
+          fi
