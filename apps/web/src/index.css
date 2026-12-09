@@ -257,6 +257,18 @@ div[style*="z-index: var(--vela-z-tooltip)"] {
   display: none !important;
 }
 
+.hoko-no-touch-select {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.hoko-no-touch-select
+  :is(input, textarea, [contenteditable]:not([contenteditable="false"])) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
 .hoko-dsp-grip {
   position: absolute;
   z-index: 1;

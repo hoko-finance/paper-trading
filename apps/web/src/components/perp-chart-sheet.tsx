@@ -153,7 +153,7 @@ export function PerpChartSheet({
       bare
       onClose={onClose}
       className={cn(
-        'max-h-none rounded-none border-0 md:max-h-none md:rounded-none',
+        'hoko-no-touch-select max-h-none rounded-none border-0 md:max-h-none md:rounded-none',
         fake
           ? 'fixed top-0 left-0 origin-top-left pr-[env(safe-area-inset-top,0px)] pl-[env(safe-area-inset-bottom,0px)] [transform:rotate(-90deg)_translateX(-100%)]'
           : 'absolute inset-0 h-auto w-auto pr-[env(safe-area-inset-right,0px)] pl-[env(safe-area-inset-left,0px)]',

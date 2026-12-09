@@ -1409,7 +1409,7 @@ function PerpBasicChart({
   return (
     <div
       className={cn(
-        'flex h-full flex-col overflow-hidden bg-card',
+        'hoko-no-touch-select flex h-full flex-col overflow-hidden bg-card',
         !sheet && 'rounded-lg border border-input',
       )}
     >
