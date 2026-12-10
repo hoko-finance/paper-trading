@@ -58,7 +58,11 @@ import {
   isPerpSyncable as isSyncable,
   lastPerpSyncError as lastSyncError,
 } from './activity-meta';
-import { claimExchangeOrders } from './claim-orders';
+import {
+  type ClaimOpts,
+  claimExchangeOrders,
+  claimFromHistory,
+} from './claim-orders';
 import { db } from './db';
 import { syncExchangePositionHistory } from './exchange-position-history';
 import { syncFundingPayments } from './funding-payments';
@@ -545,7 +549,7 @@ async function doSync(
         )
       : undefined;
 
-    await claimExchangeOrders(account, client, 'perp', {
+    const claimOpts: ClaimOpts = {
       ...(planOrders.ok
         ? {
             livePlanOrderIds: new Set(
@@ -556,13 +560,20 @@ async function doSync(
           }
         : {}),
       ...(spentPlanOrderIds ? { spentPlanOrderIds } : {}),
-    }).catch((e) => {
+    };
+    const claimed = await claimExchangeOrders(
+      account,
+      client,
+      'perp',
+      claimOpts,
+    ).catch((e) => {
       console.warn(
         `[perp-sync] claim exchange-side orders failed account=${account.id}: ${errMsg(e)}`,
       );
+      return undefined;
     });
     clock.lap('claim');
-    await syncFills(account, client);
+    await syncFills(account, client, claimOpts, claimed?.history);
     clock.lap('fills');
 
     await syncFundingPayments(account, client);
@@ -1136,6 +1147,8 @@ async function reconcileOrders(
 async function syncFills(
   account: AccountRow,
   client: PrivateTradingClient,
+  claimOpts: ClaimOpts = {},
+  history: readonly Order[] = [],
 ): Promise<void> {
   const now = Date.now();
   const plan = planFillsWindow({
@@ -1160,7 +1173,26 @@ async function syncFills(
   }
 
   if (list.length > 0) {
-    const rows = await matchFillsToOrders(account, list);
+    let rows = await matchFillsToOrders(account, list);
+    const seen = await claimOrdersSeenFirstInFills(
+      account,
+      client,
+      rows,
+      claimOpts,
+      history,
+    ).catch((e) => {
+      console.warn(
+        `[perp-sync] claim from fills failed account=${account.id}: ${errMsg(e)}`,
+      );
+      return { claimed: 0, modes: new Map<string, 'cross' | 'isolated'>() };
+    });
+    if (seen.claimed > 0) rows = await matchFillsToOrders(account, list);
+    for (const r of rows) {
+      const mode = r.exchangeOrderId
+        ? seen.modes.get(r.exchangeOrderId)
+        : undefined;
+      if (r.source === 'external' && !r.marginMode && mode) r.marginMode = mode;
+    }
     if (rows.length > 0) {
       await resolveExternalFillMarginModes(account, client, rows);
       await db.insert(fills).values(rows).onConflictDoNothing();
@@ -1173,6 +1205,100 @@ async function syncFills(
     .update(exchangeAccounts)
     .set({ perpsFillsCursorAt: new Date(now) })
     .where(eq(exchangeAccounts.id, account.id));
+}
+
+const UNKNOWN_FILL_ORDER_LOOKUPS = 5;
+
+export async function claimOrdersSeenFirstInFills(
+  account: AccountRow,
+  client: PrivateTradingClient,
+  rows: readonly (typeof fills.$inferInsert)[],
+  claimOpts: ClaimOpts = {},
+  history: readonly Order[] = [],
+): Promise<{ claimed: number; modes: Map<string, 'cross' | 'isolated'> }> {
+  const modes = new Map<string, 'cross' | 'isolated'>();
+  const external = rows.filter(
+    (r) => r.source === 'external' && r.exchangeOrderId,
+  );
+  if (!external.length) return { claimed: 0, modes };
+  const stored = new Set(
+    (
+      await db
+        .select({ id: fills.exchangeFillId })
+        .from(fills)
+        .where(
+          and(
+            eq(fills.exchangeAccountId, account.id),
+            inArray(
+              fills.exchangeFillId,
+              external.map((r) => r.exchangeFillId),
+            ),
+          ),
+        )
+    ).map((r) => r.id),
+  );
+  const seen = new Map(history.map((o) => [o.orderId, o]));
+  const symbolOf = new Map<string, string>();
+  for (const r of external) {
+    if (stored.has(r.exchangeFillId)) continue;
+    const id = r.exchangeOrderId as string;
+    const mode = seen.get(id)?.marginMode;
+    if (mode === 'cross' || mode === 'isolated') {
+      modes.set(id, mode);
+      continue;
+    }
+    if (!symbolOf.has(id)) symbolOf.set(id, r.symbol);
+  }
+  if (!symbolOf.size) return { claimed: 0, modes };
+
+  const found: Order[] = [];
+  let lookups = 0;
+  for (const [orderId, symbol] of symbolOf) {
+    if (lookups >= UNKNOWN_FILL_ORDER_LOOKUPS) {
+      console.warn(
+        `[perp-sync] claim-from-fills lookups capped account=${account.id} left=${symbolOf.size - lookups}`,
+      );
+      break;
+    }
+    lookups += 1;
+    try {
+      const order = await withTimeout(
+        client.getOrder(
+          { exchange: account.exchange, marketType: 'perp', symbol },
+          { orderId },
+        ),
+        READ_TIMEOUT_MS,
+      );
+      found.push(order);
+      if (order.marginMode === 'cross' || order.marginMode === 'isolated') {
+        modes.set(orderId, order.marginMode);
+      }
+    } catch (e) {
+      console.warn(
+        `[perp-sync] claim-from-fills lookup failed account=${account.id} order=${orderId}: ${errMsg(e)}`,
+      );
+    }
+  }
+  if (!found.length) return { claimed: 0, modes };
+  const outcome = await claimFromHistory(account, 'perp', found, {
+    ...claimOpts,
+    ...(!claimOpts.perpPositionMode &&
+    account.perpPositionMode &&
+    account.perpPositionModeSince
+      ? {
+          perpPositionMode: {
+            mode: account.perpPositionMode,
+            since: account.perpPositionModeSince,
+          },
+        }
+      : {}),
+  });
+  if (outcome.claimed > 0) {
+    console.warn(
+      `[audit] perp-sync account=${account.id} claimed ${outcome.claimed} order(s) from fills that arrived before order history`,
+    );
+  }
+  return { claimed: outcome.claimed, modes };
 }
 
 const EXTERNAL_FILL_MODE_LOOKUPS = 10;

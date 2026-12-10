@@ -236,10 +236,18 @@ const fixedLeg = (
 async function submit(
   idempotencyKey: string,
   args: {
-    keep: { ref: string; id: string; side: 'tp' | 'sl'; trigger: string }[];
+    keep: {
+      ref: string;
+      id: string;
+      side: 'tp' | 'sl';
+      trigger: string;
+      changed?: boolean;
+      qty?: string;
+    }[];
     place: { ref: string; side: 'tp' | 'sl'; trigger: string }[];
     remove: string[];
     qty: string;
+    posQty?: number;
   },
 ): Promise<{ groupId: string; ids: Map<string, string> }> {
   const groupId = domain.positionProtectionGroupId({
@@ -252,7 +260,7 @@ async function submit(
   const pos = {
     side: 'long' as const,
     avgPrice: AVG,
-    qty: 0.15,
+    qty: args.posQty ?? 0.15,
     marginMode: 'cross' as const,
     tickSize: 0.01,
   };
@@ -270,9 +278,9 @@ async function submit(
     };
     regroups.push({
       op: 'regroup' as const,
-      leg: fixedLeg(k.ref, k.side, k.trigger, args.qty, origin),
+      leg: fixedLeg(k.ref, k.side, k.trigger, k.qty ?? args.qty, origin),
       origin,
-      changed: false,
+      changed: k.changed ?? false,
     });
   }
   const places = args.place.map((p) =>
@@ -649,4 +657,174 @@ describe('regroup after TP1 filled carries breakeven (#1474)', () => {
     expect(beState(await rowById(slNew.id)).breakevenApplied).toBeUndefined();
     await cancelLive();
   });
+});
+
+describe('breakeven follows the live TP legs, not the TP1 price at set time', () => {
+  const POS = 0.3;
+  async function base(key: string) {
+    return writeGroup(key, [
+      { ref: 'sl', side: 'sl', trigger: '1900', qty: '0.3' },
+      { ref: 'tp1', side: 'tp', trigger: '2300', qty: '0.1' },
+      { ref: 'tp2', side: 'tp', trigger: '2400', qty: '0.1' },
+    ]);
+  }
+  const triggerOf = (r: { spec: unknown; state: unknown }) =>
+    legEffectiveTriggerPrice(r.spec as ConditionalSpec, beState(r));
+
+  t(
+    '编辑器把首档止盈从 2300 改到 2250：同一行原地改价，保本只在这一行成交后触发，旧价 2300 不留痕',
+    async () => {
+      const g = await base('k-be-amend');
+      const tp1 = g.ids.get('tp1') as string;
+      const tp2 = g.ids.get('tp2') as string;
+      const sl = g.ids.get('sl') as string;
+      const next = await submit('k-be-amend2', {
+        keep: [
+          { ref: 'sl', id: sl, side: 'sl', trigger: '1900', qty: '0.3' },
+          { ref: 'tp1', id: tp1, side: 'tp', trigger: '2250', changed: true },
+          { ref: 'tp2', id: tp2, side: 'tp', trigger: '2400' },
+        ],
+        place: [],
+        remove: [],
+        qty: '0.1',
+        posQty: POS,
+      });
+      expect(next.ids.get('tp1')).toBe(tp1);
+      const tp1Row = await rowById(tp1);
+      expect(tp1Row.groupId).toBe(next.groupId);
+      expect(triggerOf(tp1Row)).toBe('2250');
+      expect(JSON.stringify(tp1Row.spec)).not.toContain('2300');
+      const slRow = await rowById(sl);
+      expect(slRow.groupId).toBe(next.groupId);
+      expect(JSON.stringify(slRow.spec)).not.toContain('2300');
+      expect(JSON.stringify(slRow.state ?? {})).not.toContain('2300');
+      expect(beState(slRow).breakevenTpFilled).toBeUndefined();
+
+      expect(await sweepGroup(next.groupId)).toEqual([]);
+      expect(effectiveLine(await rowById(sl))).toBe(1900);
+
+      await childFill(tp1, '0.1');
+      expect(await sweepGroup(next.groupId)).toEqual([tp1]);
+      const after = await rowById(sl);
+      expect(beState(after).breakevenApplied).toBe(true);
+      expect(effectiveLine(after)).toBeCloseTo(BREAKEVEN, 1);
+      await cancelLive();
+    },
+  );
+
+  t(
+    '编辑器删掉首档止盈：保本留着，改由剩下的止盈（原第二档）成交触发',
+    async () => {
+      const g = await base('k-be-drop');
+      const tp1 = g.ids.get('tp1') as string;
+      const tp2 = g.ids.get('tp2') as string;
+      const sl = g.ids.get('sl') as string;
+      expect(
+        plan.validateRequest({
+          req: {
+            exchange: 'okx',
+            accountId: ACC,
+            symbol: SYMBOL,
+            legs: [
+              fixedLeg('sl', 'sl', '1900', '0.3', { type: 'new' }),
+              fixedLeg('tp2', 'tp', '2400', '0.1', { type: 'new' }),
+            ],
+            remove: [],
+            breakeven: true,
+            idempotencyKey: 'k-be-drop-v',
+          },
+          positionQty: POS,
+          exchange: 'okx',
+          target: 'platform',
+          tpFilled: false,
+          positionSide: 'long',
+        }),
+      ).toBeUndefined();
+      const next = await submit('k-be-drop2', {
+        keep: [
+          { ref: 'sl', id: sl, side: 'sl', trigger: '1900', qty: '0.3' },
+          { ref: 'tp2', id: tp2, side: 'tp', trigger: '2400' },
+        ],
+        place: [],
+        remove: [tp1],
+        qty: '0.1',
+        posQty: POS,
+      });
+      expect((await rowById(tp1)).status).toBe('canceled');
+      const slRow = await rowById(sl);
+      expect(slRow.groupId).toBe(next.groupId);
+      expect(
+        (slRow.spec as { breakevenAfterTp?: boolean }).breakevenAfterTp,
+      ).toBe(true);
+      expect(await sweepGroup(next.groupId)).toEqual([]);
+
+      await childFill(tp2, '0.1');
+      expect(await sweepGroup(next.groupId)).toEqual([tp2]);
+      expect(effectiveLine(await rowById(sl))).toBeCloseTo(BREAKEVEN, 1);
+      await cancelLive();
+    },
+  );
+
+  t(
+    '订单页单腿撤掉首档止盈（不经编辑器）：组不变，保本同样改由第二档成交触发',
+    async () => {
+      const g = await base('k-be-leg-cancel');
+      const tp1 = g.ids.get('tp1') as string;
+      const tp2 = g.ids.get('tp2') as string;
+      const sl = g.ids.get('sl') as string;
+      const { cancelConditionalOrder } = await import(
+        '../apps/api/src/lib/conditional-orders'
+      );
+      expect(
+        await cancelConditionalOrder(USER, tp1, { refusePositionSet: true }),
+      ).toEqual({ ok: true });
+      expect((await rowById(tp1)).status).toBe('canceled');
+      expect(await sweepGroup(g.groupId)).toEqual([]);
+
+      await childFill(tp2, '0.1');
+      expect(await sweepGroup(g.groupId)).toEqual([tp2]);
+      expect(effectiveLine(await rowById(sl))).toBeCloseTo(BREAKEVEN, 1);
+      await cancelLive();
+    },
+  );
+
+  t(
+    '唯一一档止盈被撤：编辑器拒绝带保本提交（breakeven_without_tp）；单腿撤的话止损永远停在用户价，不会被抬',
+    async () => {
+      expect(
+        plan.validateRequest({
+          req: {
+            exchange: 'okx',
+            accountId: ACC,
+            symbol: SYMBOL,
+            legs: [fixedLeg('sl', 'sl', '1900', '0.3', { type: 'new' })],
+            remove: [],
+            breakeven: true,
+            idempotencyKey: 'k-be-only-v',
+          },
+          positionQty: POS,
+          exchange: 'okx',
+          target: 'platform',
+          tpFilled: false,
+          positionSide: 'long',
+        }),
+      ).toBe('breakeven_without_tp');
+
+      const g = await writeGroup('k-be-only', [
+        { ref: 'sl', side: 'sl', trigger: '1900', qty: '0.3' },
+        { ref: 'tp1', side: 'tp', trigger: '2300', qty: '0.1' },
+      ]);
+      const { cancelConditionalOrder } = await import(
+        '../apps/api/src/lib/conditional-orders'
+      );
+      await cancelConditionalOrder(USER, g.ids.get('tp1') as string, {
+        refusePositionSet: true,
+      });
+      expect(await sweepGroup(g.groupId)).toEqual([]);
+      const slRow = await rowById(g.ids.get('sl') as string);
+      expect(beState(slRow).breakevenApplied).toBeUndefined();
+      expect(effectiveLine(slRow)).toBe(1900);
+      await cancelLive();
+    },
+  );
 });

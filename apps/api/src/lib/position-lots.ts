@@ -23,6 +23,7 @@ import {
   isNotNull,
   isNull,
   ne,
+  notInArray,
   or,
   sql,
 } from 'drizzle-orm';
@@ -39,6 +40,7 @@ const {
   perpPositions,
   positionLotCloses,
   positionLots,
+  tradeNotes,
 } = schema;
 
 export interface ProjectionFill {
@@ -1726,6 +1728,11 @@ export async function projectAccountLots(
       let closesRecorded = 0;
       let caughtUp = false;
       const latestFillTs = new Map<string, number>();
+      await relabelClaimedOpenLots(account).catch((e) => {
+        console.warn(
+          `[position-lots] relabel failed account=${account.id}: ${e instanceof Error ? e.message : String(e)}`,
+        );
+      });
       for (let i = 0; i < MAX_BATCHES; i += 1) {
         const r = await consumeBatch(account);
         consumed += r.consumed;
@@ -1748,6 +1755,17 @@ export async function projectAccountLots(
           reconciled: 0,
         };
       }
+      await db
+        .transaction((tx) =>
+          reclaimMislabeledOpenLots(account, tx, {
+            since: new Date(Date.now() - REATTRIBUTE_WINDOW_MS),
+          }),
+        )
+        .catch((e) => {
+          console.warn(
+            `[position-lots] mislabeled lot repair failed account=${account.id}: ${e instanceof Error ? e.message : String(e)}`,
+          );
+        });
       await reattributeRepairedCloses(account, {
         since: new Date(Date.now() - REATTRIBUTE_WINDOW_MS),
       }).catch((e) => {
@@ -2692,6 +2710,387 @@ export async function reclaimRebindGenesis(
     pairs.push(pair);
   }
   return pairs;
+}
+
+export async function relabelClaimedOpenLots(
+  account: Pick<AccountRow, 'id'>,
+  conn: DbTx | typeof db = db,
+): Promise<number> {
+  const rows = await conn
+    .update(positionLots)
+    .set({
+      marginMode: sql`${fills.marginMode}`,
+      source: 'hoko',
+      orderId: sql`${fills.orderId}`,
+      templateId: sql`coalesce(${positionLots.templateId}, (select o.template_id from ${orders} o where o.id = ${fills.orderId}))`,
+    })
+    .from(fills)
+    .where(
+      and(
+        eq(positionLots.exchangeAccountId, account.id),
+        eq(positionLots.source, 'external'),
+        eq(fills.id, positionLots.openFillId),
+        eq(fills.source, 'hoko'),
+        isNotNull(fills.marginMode),
+        sql`${positionLots.remainingQty} = ${positionLots.openQty}`,
+        sql`not exists (select 1 from ${positionLotCloses} c where c.lot_id = ${positionLots.id})`,
+      ),
+    )
+    .returning({
+      id: positionLots.id,
+      symbol: positionLots.symbol,
+      side: positionLots.side,
+      marginMode: positionLots.marginMode,
+    });
+  if (rows.length) {
+    const what = [
+      ...new Set(rows.map((r) => `${r.symbol}/${r.side}/${r.marginMode}`)),
+    ];
+    console.warn(
+      `[audit] position-lots account=${account.id} [relabel] ${rows.length} lot(s) took the mode / origin of their claimed opening fill: ${what.join(',')}`,
+    );
+  }
+  return rows.length;
+}
+
+export interface GenesisCloseToReplay {
+  fill: ProjectionFill;
+  qty: number;
+  fee: number;
+  feeCurrency: string | null;
+  closedAt: number;
+  closeOrderId: string | null;
+}
+
+export function replayGenesisClosesOntoLots(args: {
+  lots: ProjectionLot[];
+  closes: GenesisCloseToReplay[];
+  usdQuoted: boolean;
+  coinCurrency?: string | undefined;
+  hedged: boolean;
+}): { lots: ProjectionLot[]; closes: ProjectionClose[]; unplaced: number } {
+  const lots = args.lots.map((l) => ({ ...l })).sort(fifoOrder);
+  const out: ProjectionClose[] = [];
+  let unplaced = 0;
+  const ordered = [...args.closes].sort(
+    (a, b) =>
+      a.closedAt - b.closedAt ||
+      (a.fill.id < b.fill.id ? -1 : a.fill.id > b.fill.id ? 1 : 0),
+  );
+  for (const c of ordered) {
+    let remaining = c.qty;
+    const tol = qtyTolerance(c.qty);
+    for (const lot of lots) {
+      if (remaining <= tol) break;
+      if (!(lot.remainingQty > 0)) continue;
+      const take = Math.min(lot.remainingQty, remaining);
+      lot.remainingQty -= take;
+      if (lot.remainingQty <= qtyTolerance(lot.openQty)) lot.remainingQty = 0;
+      remaining -= take;
+      const entryFeeShare = prorate(lot.entryFee, take, lot.openQty);
+      const closeFeeShare = prorate(c.fee, take, c.qty);
+      const ambiguous =
+        c.fill.marginMode !== lot.marginMode ||
+        (args.hedged && c.fill.reduceOnly === null);
+      const pnl = realizedPnl({
+        usdQuoted: args.usdQuoted,
+        lotSide: lot.side,
+        entryPrice: lot.entryPrice,
+        closePrice: c.fill.price,
+        qty: take,
+        entryFeeShare,
+        entryFeeCurrency: lot.feeCurrency,
+        closeFeeShare,
+        closeFeeCurrency: c.feeCurrency,
+        ...coinArg(args.coinCurrency, c.fill),
+      });
+      out.push({
+        lotId: lot.id,
+        closeFillId: c.fill.id,
+        closeOrderId: c.closeOrderId ?? c.fill.orderId,
+        qty: take,
+        closePrice: c.fill.price,
+        fee: entryFeeShare + closeFeeShare,
+        feeCurrency: c.feeCurrency ?? lot.feeCurrency,
+        closedAt: c.closedAt,
+        side: lot.side,
+        simulated: lot.simulated ?? c.fill.simulated,
+        ...pnl,
+        ...(ambiguous
+          ? {
+              realizedPnlUsd: null,
+              feeUsd: null,
+              pnlBasis: 'unknown' as const,
+              coin: undefined,
+            }
+          : {}),
+      });
+    }
+    if (remaining > tol) unplaced += remaining;
+  }
+  return { lots, closes: out, unplaced };
+}
+
+export interface MislabeledLotRepair {
+  marketType: MarketType;
+  symbol: string;
+  side: 'long' | 'short';
+  fromMode: MarginMode;
+  toMode: MarginMode;
+  lotIds: string[];
+  qty: number;
+  reconciledAt: Date;
+  genesisLotId: string | null;
+  movedCloses: number;
+  newCloses: number;
+  attributedCloses: number;
+  skipped?:
+    | 'no_genesis'
+    | 'genesis_force_closed'
+    | 'closes_dont_fit'
+    | 'lots_partly_filled';
+}
+
+export async function reclaimMislabeledOpenLots(
+  account: Pick<AccountRow, 'id' | 'userId' | 'exchange' | 'perpPositionMode'>,
+  conn: DbTx,
+  opts: { since?: Date } = {},
+): Promise<MislabeledLotRepair[]> {
+  const lots = await conn
+    .select({
+      lot: positionLots,
+      fillMode: fills.marginMode,
+      fillOrderId: fills.orderId,
+      templateId: orders.templateId,
+    })
+    .from(positionLots)
+    .innerJoin(fills, eq(fills.id, positionLots.openFillId))
+    .leftJoin(orders, eq(orders.id, fills.orderId))
+    .where(
+      and(
+        eq(positionLots.exchangeAccountId, account.id),
+        eq(positionLots.source, 'external'),
+        eq(fills.source, 'hoko'),
+        isNotNull(fills.marginMode),
+        ne(fills.marginMode, positionLots.marginMode),
+        ...(opts.since ? [gte(positionLots.openedAt, opts.since)] : []),
+      ),
+    )
+    .orderBy(asc(positionLots.openedAt), asc(positionLots.id));
+  if (!lots.length) return [];
+
+  const closes = await conn
+    .select({
+      id: positionLotCloses.id,
+      lotId: positionLotCloses.lotId,
+      closeKind: positionLotCloses.closeKind,
+      qty: positionLotCloses.qty,
+      closedAt: positionLotCloses.closedAt,
+    })
+    .from(positionLotCloses)
+    .where(
+      inArray(
+        positionLotCloses.lotId,
+        lots.map((l) => l.lot.id),
+      ),
+    );
+  const closesOf = new Map<string, typeof closes>();
+  for (const c of closes) {
+    closesOf.set(c.lotId, [...(closesOf.get(c.lotId) ?? []), c]);
+  }
+
+  type Row = (typeof lots)[number];
+  const groups = new Map<
+    string,
+    { rows: Row[]; partly: boolean; at: Date; closeIds: string[] }
+  >();
+  for (const r of lots) {
+    const cs = closesOf.get(r.lot.id) ?? [];
+    if (!cs.length) continue;
+    const partly =
+      cs.some((c) => c.closeKind !== 'reconcile') ||
+      num(r.lot.remainingQty) > qtyTolerance(num(r.lot.openQty));
+    const at = cs.reduce(
+      (m, c) => (c.closedAt > m ? c.closedAt : m),
+      cs[0]?.closedAt ?? r.lot.openedAt,
+    );
+    const k = `${r.lot.marketType}|${r.lot.symbol}|${r.lot.side}|${r.lot.marginMode}|${r.fillMode}|${partly ? 'p' : at.getTime()}`;
+    const g = groups.get(k) ?? { rows: [], partly, at, closeIds: [] };
+    g.rows.push(r);
+    g.closeIds.push(...cs.map((c) => c.id));
+    groups.set(k, g);
+  }
+
+  const out: MislabeledLotRepair[] = [];
+  const used = new Set<string>();
+  for (const g of groups.values()) {
+    const first = g.rows[0];
+    if (!first) continue;
+    const toMode = first.fillMode as MarginMode;
+    const qty = g.rows.reduce((n, r) => n + num(r.lot.openQty), 0);
+    const report: MislabeledLotRepair = {
+      marketType: first.lot.marketType,
+      symbol: first.lot.symbol,
+      side: first.lot.side,
+      fromMode: first.lot.marginMode,
+      toMode,
+      lotIds: g.rows.map((r) => r.lot.id),
+      qty,
+      reconciledAt: g.at,
+      genesisLotId: null,
+      movedCloses: 0,
+      newCloses: 0,
+      attributedCloses: 0,
+    };
+    if (g.partly) {
+      out.push({ ...report, skipped: 'lots_partly_filled' });
+      continue;
+    }
+    const at = g.at.getTime();
+    const [genesis] = await conn
+      .select()
+      .from(positionLots)
+      .where(
+        and(
+          eq(positionLots.exchangeAccountId, account.id),
+          eq(positionLots.source, 'genesis'),
+          eq(positionLots.marketType, first.lot.marketType),
+          eq(positionLots.symbol, first.lot.symbol),
+          eq(positionLots.side, first.lot.side),
+          eq(positionLots.marginMode, toMode),
+          gte(positionLots.openedAt, new Date(at - REBIND_PAIR_WINDOW_MS)),
+          sql`${positionLots.openedAt} <= ${new Date(at + REBIND_PAIR_WINDOW_MS).toISOString()}::timestamptz`,
+          sql`abs(${positionLots.openQty}::numeric - ${dec(qty, QTY_DP)}::numeric) <= ${dec(qtyTolerance(qty), QTY_DP)}::numeric`,
+          ...(used.size ? [notInArray(positionLots.id, [...used])] : []),
+        ),
+      )
+      .orderBy(
+        sql`abs(extract(epoch from ${positionLots.openedAt}) * 1000 - ${at})`,
+      )
+      .limit(1);
+    if (!genesis) {
+      out.push({ ...report, skipped: 'no_genesis' });
+      continue;
+    }
+    used.add(genesis.id);
+    report.genesisLotId = genesis.id;
+
+    const gCloses = await conn
+      .select({
+        id: positionLotCloses.id,
+        closeKind: positionLotCloses.closeKind,
+        qty: positionLotCloses.qty,
+        fee: positionLotCloses.fee,
+        feeCurrency: positionLotCloses.feeCurrency,
+        closedAt: positionLotCloses.closedAt,
+        closeOrderId: positionLotCloses.closeOrderId,
+        fill: { ...projectionFillColumns, indexPrice: fills.indexPrice },
+      })
+      .from(positionLotCloses)
+      .leftJoin(fills, eq(fills.id, positionLotCloses.closeFillId))
+      .where(eq(positionLotCloses.lotId, genesis.id));
+    if (gCloses.some((c) => c.closeKind !== 'fill' || !c.fill)) {
+      out.push({ ...report, skipped: 'genesis_force_closed' });
+      continue;
+    }
+
+    const usdQuoted = isUsdQuoted(
+      refOf(account.exchange, first.lot.marketType, first.lot.symbol),
+    );
+    const realLots: ProjectionLot[] = g.rows.map((r) => ({
+      ...toProjectionLot(r.lot),
+      marginMode: toMode,
+      remainingQty: num(r.lot.openQty),
+      source: 'hoko',
+    }));
+    const replay = replayGenesisClosesOntoLots({
+      lots: realLots,
+      closes: gCloses.map((c) => {
+        const f = c.fill as NonNullable<typeof c.fill>;
+        return {
+          fill: {
+            ...toProjectionFill(f),
+            indexPrice: f.indexPrice === null ? null : num(f.indexPrice),
+          },
+          qty: num(c.qty),
+          fee: num(c.fee),
+          feeCurrency: c.feeCurrency,
+          closedAt: c.closedAt.getTime(),
+          closeOrderId: c.closeOrderId,
+        };
+      }),
+      usdQuoted,
+      coinCurrency: coinPremiumCurrency(
+        first.lot.marketType,
+        first.lot.symbol,
+        usdQuoted,
+      ),
+      hedged: account.perpPositionMode === 'hedge',
+    });
+    if (replay.unplaced > qtyTolerance(qty)) {
+      out.push({ ...report, skipped: 'closes_dont_fit' });
+      continue;
+    }
+
+    await conn
+      .delete(positionLotCloses)
+      .where(inArray(positionLotCloses.id, g.closeIds));
+    for (const r of g.rows) {
+      await conn
+        .update(positionLots)
+        .set({
+          marginMode: toMode,
+          source: 'hoko',
+          orderId: r.fillOrderId,
+          templateId: r.lot.templateId ?? r.templateId,
+          remainingQty: r.lot.openQty,
+          closedAt: null,
+        })
+        .where(eq(positionLots.id, r.lot.id));
+    }
+    const firstLot = [...realLots].sort(fifoOrder)[0];
+    if (firstLot) {
+      await conn
+        .update(tradeNotes)
+        .set({ anchorLotId: firstLot.id })
+        .where(
+          and(
+            eq(tradeNotes.anchorLotId, genesis.id),
+            sql`not exists (select 1 from ${tradeNotes} n where n.anchor_lot_id = ${firstLot.id})`,
+          ),
+        );
+    }
+    await conn
+      .delete(positionLotCloses)
+      .where(eq(positionLotCloses.lotId, genesis.id));
+    await conn.delete(positionLots).where(eq(positionLots.id, genesis.id));
+    await applyProjection(
+      conn,
+      {
+        userId: account.userId,
+        accountId: account.id,
+        exchange: account.exchange,
+        marketType: first.lot.marketType,
+        symbol: first.lot.symbol,
+        simulated: first.lot.simulated,
+      },
+      {
+        lots: replay.lots,
+        closes: replay.closes,
+        warnings: [
+          `[relabel] ${g.rows.length} lot(s) ${first.lot.side}/${first.lot.marginMode}→${toMode} qty=${qty} un-force-closed (round ${g.at.toISOString()}); genesis ${genesis.id} replaced, ${gCloses.length} close row(s) moved`,
+        ],
+      },
+    );
+    out.push({
+      ...report,
+      movedCloses: gCloses.length,
+      newCloses: replay.closes.length,
+      attributedCloses: replay.closes.filter((c) => c.pnlBasis === 'attributed')
+        .length,
+    });
+  }
+  return out;
 }
 
 export async function reattributeSettlementCloses(

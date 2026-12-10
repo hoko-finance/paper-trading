@@ -1,7 +1,6 @@
 import { alertSessionSpec } from '@hoko/price-alerts';
 import {
   CHANNEL_CONDITIONS,
-  PRICE_ALERT_DEFAULT_CHANNELS,
   PRICE_ALERT_MAX_END_COUNT,
   PRICE_ALERT_NAME_MAX_CHARS,
   PRICE_ALERT_NOTE_MAX_CHARS,
@@ -17,6 +16,11 @@ import {
 import { type MessageKey, t } from '@/i18n';
 import { fmtPrice } from '@/lib/price-format';
 import { DEFAULT_ALERT_COOLDOWN, normalizePrice } from './chart';
+
+export const NEW_ALERT_CHANNELS: PriceAlertChannels = {
+  push: false,
+  telegram: false,
+};
 
 export type FrequencyChoice = 'once' | 'perBar' | 'minute' | 'every';
 export type WindowChoice = PriceAlertActiveWindow['kind'];
@@ -178,9 +182,7 @@ export function initialAlertForm(
         : Math.ceil((now + DEFAULT_END_IN_MS) / 60_000) * 60_000,
     endCount: e?.kind === 'count' ? String(e.count) : '3',
     note: alert?.note ?? '',
-    channels: alert
-      ? priceAlertChannelsOf(alert)
-      : PRICE_ALERT_DEFAULT_CHANNELS,
+    channels: alert ? priceAlertChannelsOf(alert) : { ...NEW_ALERT_CHANNELS },
   };
 }
 

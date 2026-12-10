@@ -19,7 +19,7 @@ export const misc = {
   },
   'misc-options-buy-call': { zh: '期权 · 买 Call', en: 'Options · buy a call' },
   'misc-options-buy-put': { zh: '期权 · 买 Put', en: 'Options · buy a put' },
-  'misc-perps-long-short': { zh: '合约 开多/开空', en: 'Perps · long / short' },
+  'misc-perps-long-short': { zh: '合约 多/空', en: 'Perps · long / short' },
   'misc-without-stop-loss': { zh: '无止损仓位', en: 'Without stop-loss' },
   'misc-no-sl': { zh: '无止损', en: 'No SL' },
   'misc-nearest-liquidation': { zh: '最近强平距离', en: 'Nearest liquidation' },

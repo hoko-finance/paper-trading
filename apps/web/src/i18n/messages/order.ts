@@ -155,6 +155,7 @@ export const order = {
   'order-advanced-limit': { zh: '高级限价', en: 'Advanced limit' },
   'order-trigger-order': { zh: '计划委托', en: 'Trigger order' },
   'order-about-field': { zh: '字段说明', en: 'About this field' },
+  'order-caveat': { zh: '注意事项', en: 'Caveat' },
 
   'order-best-ask': { zh: '卖一', en: 'Best ask' },
   'order-best-bid': { zh: '买一', en: 'Best bid' },

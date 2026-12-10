@@ -1,5 +1,5 @@
 import { cn, Tooltip, TooltipContent, TooltipTrigger } from '@hoko/ui';
-import { CircleHelp, Info } from 'lucide-react';
+import { CircleAlert, CircleHelp, Info } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { t } from '@/i18n';
 
@@ -11,18 +11,28 @@ export function InfoTip({
   className,
 }: {
   text: ReactNode;
-  icon?: 'info' | 'help';
+  icon?: 'info' | 'help' | 'warning';
   adjacent?: boolean;
   nested?: boolean;
   className?: string;
 }) {
   const triggerClass = cn(
-    'text-faint hover:text-foreground',
+    icon === 'warning'
+      ? 'text-warning hover:text-warning/80'
+      : 'text-faint hover:text-foreground',
     adjacent ? 'tap-h flex shrink-0 items-center px-1' : 'tap-area',
     nested && 'inline-flex cursor-help align-middle',
     className,
   );
-  const glyph = icon === 'help' ? <CircleHelp size={11} /> : <Info size={11} />;
+  const glyph =
+    icon === 'help' ? (
+      <CircleHelp size={11} />
+    ) : icon === 'warning' ? (
+      <CircleAlert size={13} />
+    ) : (
+      <Info size={11} />
+    );
+  const label = t(icon === 'warning' ? 'order-caveat' : 'order-about-field');
   const stop = (e: { stopPropagation: () => void }) => {
     e.stopPropagation();
   };
@@ -35,7 +45,7 @@ export function InfoTip({
           <span
             role='button'
             tabIndex={-1}
-            aria-label={t('order-about-field')}
+            aria-label={label}
             onPointerDown={stop}
             onClick={stop}
             className={triggerClass}
@@ -43,11 +53,7 @@ export function InfoTip({
             {glyph}
           </span>
         ) : (
-          <button
-            type='button'
-            aria-label={t('order-about-field')}
-            className={triggerClass}
-          >
+          <button type='button' aria-label={label} className={triggerClass}>
             {glyph}
           </button>
         )}

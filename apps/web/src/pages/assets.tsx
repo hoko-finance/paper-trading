@@ -152,12 +152,12 @@ function SummaryCards() {
         label={t('positions-realized-pnl')}
         value={<SignedUsdStat v={stats?.realizedPnlUsd} />}
         tone={pnlTone(stats?.realizedPnlUsd)}
-        note={[
-          t('positions-all-time-incl-fees-funding'),
-          ...(stats && stats.fundingUnknown > 0
+        note={t('positions-all-time-incl-fees-funding')}
+        warn={
+          stats && stats.fundingUnknown > 0
             ? [t('positions-some-positions-funding-unknown')]
-            : []),
-        ]}
+            : undefined
+        }
       />
     </div>
   );
@@ -182,6 +182,7 @@ function Card({
   label,
   value,
   note,
+  warn,
   tone = 'muted',
   className,
   tip,
@@ -190,6 +191,7 @@ function Card({
   value: ReactNode;
   note?: ReactNode | string[];
   tip?: string;
+  warn?: string[] | undefined;
   tone?: 'up' | 'down' | 'muted';
   className?: string;
 }) {
@@ -201,14 +203,32 @@ function Card({
         {label}
         {tip && <InfoTip text={tip} />}
       </div>
-      <div
-        className={cn(
-          'mt-1 font-mono font-semibold text-[17px]',
-          tone === 'up' && 'text-up',
-          tone === 'down' && 'text-down',
-        )}
-      >
-        {value}
+      <div className='mt-1 flex items-center gap-1.5'>
+        <div
+          className={cn(
+            'font-mono font-semibold text-[17px]',
+            tone === 'up' && 'text-up',
+            tone === 'down' && 'text-down',
+          )}
+        >
+          {value}
+        </div>
+        {warn?.length ? (
+          <InfoTip
+            icon='warning'
+            text={
+              warn.length === 1 ? (
+                warn[0]
+              ) : (
+                <div className='space-y-1'>
+                  {warn.map((w) => (
+                    <p key={w}>{w}</p>
+                  ))}
+                </div>
+              )
+            }
+          />
+        ) : null}
       </div>
       {Array.isArray(note) ? (
         note.map((n) => (
@@ -1009,7 +1029,7 @@ function ReviewSection({
   });
   const stats = data?.pages[0]?.stats;
   const rows = data?.pages.flatMap((p) => p.rows) ?? [];
-  const note = [
+  const warn = [
     unattributedNote(stats),
     stats && stats.fundingUnknown > 0
       ? t('positions-funding-unknown-perp-positions-pnl-excludes', {
@@ -1073,7 +1093,7 @@ function ReviewSection({
           <Card
             label={t('positions-attributed-positions')}
             value={stats ? String(stats.attributed) : '—'}
-            note={note.length ? note : undefined}
+            warn={warn.length ? warn : undefined}
           />
         </div>
       </div>

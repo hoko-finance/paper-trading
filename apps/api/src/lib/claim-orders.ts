@@ -192,14 +192,20 @@ interface ClaimOutcome {
 
 const EMPTY: ClaimOutcome = { claimed: 0, repaired: 0, scanned: 0 };
 
+export interface ExchangeClaimOutcome extends ClaimOutcome {
+  history: readonly Order[];
+}
+
+const NO_HISTORY: ExchangeClaimOutcome = { ...EMPTY, history: [] };
+
 export async function claimExchangeOrders(
   account: AccountRow,
   client: PrivateTradingClient,
   marketType: 'perp' | 'option',
   opts: ClaimOpts = {},
-): Promise<ClaimOutcome> {
+): Promise<ExchangeClaimOutcome> {
   const caps = getAdapter(account.exchange).capabilities;
-  if (!caps.history?.orderHistory || !client.getOrderHistory) return EMPTY;
+  if (!caps.history?.orderHistory || !client.getOrderHistory) return NO_HISTORY;
 
   const now = Date.now();
   const passes = planOrderHistoryPasses({
@@ -207,7 +213,7 @@ export async function claimExchangeOrders(
     now,
     cursorAt: cursorValue(account, marketType),
   });
-  if (passes.length === 0) return EMPTY;
+  if (passes.length === 0) return NO_HISTORY;
 
   const merged = new Map<string, Order>();
   let okPasses = 0;
@@ -229,7 +235,7 @@ export async function claimExchangeOrders(
       );
     }
   }
-  if (okPasses === 0) return EMPTY;
+  if (okPasses === 0) return NO_HISTORY;
   const list = [...merged.values()];
 
   const perpPositionMode =
@@ -248,7 +254,7 @@ export async function claimExchangeOrders(
       `[claim-orders] cursor held account=${account.id} market=${marketType}: ${okPasses}/${passes.length} passes ok`,
     );
   }
-  return outcome;
+  return { ...outcome, history: list };
 }
 
 export async function claimFromHistory(

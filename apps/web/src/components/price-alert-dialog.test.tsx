@@ -229,20 +229,23 @@ describe('PriceAlertDialog', () => {
   });
 
   test.skipIf(PAPER_ONLY_BUILD)(
-    'channels (#2025): unticking Telegram saves it on the alert',
+    'channels (#2025): a new alert is in-app only; ticking Telegram saves it',
     () => {
       const { ui } = open({
         mode: 'create',
         scope: SCOPE,
         target: { kind: 'price', price: '82966.5' },
       });
-      const tg = ui.getByRole('checkbox', { name: 'Telegram' });
-      expect(tg.getAttribute('data-state')).toBe('checked');
-      fireEvent.click(tg);
       const inApp = ui.getByRole('checkbox', { name: t('price-alert-in-app') });
+      expect(inApp.getAttribute('data-state')).toBe('checked');
       expect(inApp.hasAttribute('disabled')).toBe(true);
+      const push = ui.getByRole('checkbox', { name: t('price-alert-push') });
+      expect(push.getAttribute('data-state')).toBe('unchecked');
+      const tg = ui.getByRole('checkbox', { name: 'Telegram' });
+      expect(tg.getAttribute('data-state')).toBe('unchecked');
+      fireEvent.click(tg);
       submit(ui, 'price-alert-create');
-      expect(alerts()[0]?.channels).toEqual({ push: true, telegram: false });
+      expect(alerts()[0]?.channels).toEqual({ push: false, telegram: true });
     },
   );
 

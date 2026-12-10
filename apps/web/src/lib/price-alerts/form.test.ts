@@ -84,7 +84,7 @@ describe('what a form saves', () => {
       note: undefined,
       activeWindow: undefined,
       end: undefined,
-      channels: { push: true, telegram: true },
+      channels: { push: false, telegram: false },
     });
   });
 
