@@ -138,7 +138,12 @@ export function RichTextEditor<D>({
         'aria-label': cfg.label,
         'aria-multiline': 'true',
         role: 'textbox',
-        class: cn(cfg.contentClassName, 'outline-none', PLACEHOLDER_CLASSES),
+        class: cn(
+          'hoko-copyable',
+          cfg.contentClassName,
+          'outline-none',
+          PLACEHOLDER_CLASSES,
+        ),
       },
     },
     onUpdate: ({ editor: e }) => {

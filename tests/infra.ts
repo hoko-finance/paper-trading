@@ -11,10 +11,20 @@ export async function infraUp(params: {
   group: string;
 }): Promise<boolean> {
   const { tag, probe, what, group } = params;
-  const oneLine = (e: unknown): string => {
+  const firstLine = (e: unknown): string => {
     const raw = e instanceof Error ? e.message : String(e);
-    const first = raw.split('\n')[0]?.trim() ?? '';
-    return first.length > 120 ? `${first.slice(0, 117)}…` : first;
+    return raw.split('\n')[0]?.trim() ?? '';
+  };
+  const causeOf = (e: unknown): string => {
+    if (!(e instanceof Error) || !e.cause) return '';
+    const text = firstLine(e.cause);
+    const code = (e.cause as { code?: unknown }).code;
+    return text || (typeof code === 'string' ? code : '');
+  };
+  const oneLine = (e: unknown): string => {
+    const cause = causeOf(e);
+    const text = cause ? `${firstLine(e)}: ${cause}` : firstLine(e);
+    return text.length > 160 ? `${text.slice(0, 157)}…` : text;
   };
   let why: string;
   if (!probe) {

@@ -311,6 +311,22 @@ div[style*="z-index: var(--vela-z-tooltip)"] {
   }
 }
 
+@layer base {
+  @media (hover: none) and (pointer: coarse) {
+    body {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    :is(input, textarea, [contenteditable]:not([contenteditable="false"])),
+    .hoko-copyable {
+      -webkit-user-select: text;
+      user-select: text;
+      -webkit-touch-callout: default;
+    }
+  }
+}
+
 .hoko-no-touch-select {
   -webkit-user-select: none;
   user-select: none;

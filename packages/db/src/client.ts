@@ -24,6 +24,12 @@ export const API_POSITIONS_LANE_MAX = 3;
 
 export const POOL_IDLE_TIMEOUT_SEC = 30;
 
+let defaultIdleTimeoutSec = POOL_IDLE_TIMEOUT_SEC;
+
+export function setDefaultPoolIdleTimeoutSec(sec: number): void {
+  defaultIdleTimeoutSec = sec;
+}
+
 export const POOL_MAX_DEFAULT = 3;
 
 export interface DbPoolOptions {
@@ -41,7 +47,7 @@ export function createDb(databaseUrl: string, pool: DbPoolOptions = {}) {
   }
   const client = postgres(databaseUrl, {
     max: pool.max ?? POOL_MAX_DEFAULT,
-    idle_timeout: pool.idleTimeoutSec ?? POOL_IDLE_TIMEOUT_SEC,
+    idle_timeout: pool.idleTimeoutSec ?? defaultIdleTimeoutSec,
     ...(viaTxPooler ? { prepare: false } : {}),
   });
   return drizzle(client, { schema });

@@ -2,10 +2,10 @@ import type { PortfolioPositionRow } from '@hoko/schemas';
 import { useState } from 'react';
 import { ClosePerpPositionDialog } from '@/components/close-perp-position-dialog';
 import { ClosePositionDialog } from '@/components/close-position-dialog';
-import { ConfirmDetail } from '@/components/confirm-detail';
 import { DisabledHint } from '@/components/hint';
 import { ModalSheet } from '@/components/modal-sheet';
 import { useOptionOpenOrders } from '@/components/option-activity-panel';
+import { OptionCloseAllDetail } from '@/components/option-close-all-detail';
 import { useOptionWholeContracts } from '@/hooks/use-option-market';
 import { t } from '@/i18n';
 import { exchangeName } from '@/lib/exchanges';
@@ -14,7 +14,6 @@ import {
   useCloseOptionPosition,
 } from '@/lib/option-orders';
 import {
-  optionCloseDetailRows,
   optionMarketCloseVars,
   pendingCloseBaseQty,
   pendingCloseOrders,
@@ -137,9 +136,7 @@ function OptionActions({ row }: { row: PortfolioPositionRow }) {
             <div className='text-[11px] text-muted-foreground'>
               {t('option-closes-closable-size-against-book-right')}
             </div>
-            {closeAll && (
-              <ConfirmDetail rows={optionCloseDetailRows(p, closeAll)} />
-            )}
+            {closeAll && <OptionCloseAllDetail position={p} close={closeAll} />}
             <div className='flex gap-2.5'>
               <button
                 type='button'

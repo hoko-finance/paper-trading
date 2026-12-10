@@ -19,3 +19,8 @@
 # deleted; this stays as a safeguard: `.gitignore` still reserves mnt_tmp/,
 # so the next time something is unpacked there, tests won't turn red again.
 pathIgnorePatterns = ["**/mnt_tmp/**"]
+
+# Real-database test pools return idle connections after 1s (production: 30s),
+# or ~110 never-closed per-file pools exhaust postgres's 100 connections
+# (release CI #2159). Why and what it may contain: the file's header.
+preload = ["./tests/preload-db-pool.ts"]

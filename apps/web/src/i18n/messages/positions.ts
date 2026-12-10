@@ -33,6 +33,10 @@ export const positions = {
   },
   'positions-closable-now': { zh: '本次可平', en: 'Closable now' },
   'positions-estimated-pnl': { zh: '预计收益', en: 'Estimated P&L' },
+  'positions-estimated-pnl-usd': {
+    zh: '预计收益（USD）',
+    en: 'Estimated P&L (USD)',
+  },
   'positions-unrealized-pnl-whole-position': {
     zh: '浮动收益（整仓）',
     en: 'Unrealized P&L (whole position)',

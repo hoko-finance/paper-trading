@@ -11,6 +11,7 @@ import {
   parseOptionSymbol,
 } from '@/lib/option-format';
 import type { CloseOptionPositionRequest } from '@/lib/option-orders';
+import { fmtSignedUsd, fmtUsd } from '@/lib/perp-format';
 
 export function pendingCloseBaseQty(
   p: AccountPosition,
@@ -99,9 +100,20 @@ export function optionMarketCloseVars(
   };
 }
 
+export function approxPnlUsdText(
+  pnl: number,
+  unit: string,
+  spot: number | undefined,
+): string | undefined {
+  if (unit === 'USD' || !Number.isFinite(pnl)) return undefined;
+  if (spot === undefined || !(spot > 0)) return undefined;
+  return `≈ ${fmtSignedUsd(pnl * spot)}`;
+}
+
 export function optionCloseDetailRows(
   p: Position,
   close: { qtyText: string; vars: CloseOptionPositionRequest },
+  spot?: number,
 ): [string, string][] {
   const s = parseOptionSymbol(p.ref.symbol);
   const bullish = isBullishOnUnderlying(p.side, s.isPut);
@@ -135,5 +147,10 @@ export function optionCloseDetailRows(
     ]);
   }
   rows.push([t('positions-estimated-pnl'), fmtSignedPnl(est, s.unit)]);
+  const estUsd = approxPnlUsdText(est, s.unit, spot);
+  if (estUsd && spot !== undefined) {
+    rows.push([t('positions-estimated-pnl-usd'), estUsd]);
+    rows.push([t('perp-index-price'), fmtUsd(spot)]);
+  }
   return rows;
 }

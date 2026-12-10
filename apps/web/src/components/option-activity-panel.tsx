@@ -51,6 +51,7 @@ import {
 } from '@/components/fill-attribution-toggle';
 import { Hint } from '@/components/hint';
 import { ModalSheet } from '@/components/modal-sheet';
+import { OptionCloseAllDetail } from '@/components/option-close-all-detail';
 import {
   isAmendablePlanLeg,
   OptionPlanAmendDialog,
@@ -117,7 +118,6 @@ import {
   useCloseOptionPosition,
 } from '@/lib/option-orders';
 import {
-  optionCloseDetailRows,
   optionMarketCloseVars,
   optionPositionQtyText,
   pendingCloseBaseQty,
@@ -1419,8 +1419,9 @@ function PositionsTable({
               {t('option-closes-closable-size-against-book-right')}
             </div>
             {closeAll && (
-              <ConfirmDetail
-                rows={optionCloseDetailRows(closeAll.position, closeAll)}
+              <OptionCloseAllDetail
+                position={closeAll.position}
+                close={closeAll}
               />
             )}
             <div className='flex gap-2.5'>

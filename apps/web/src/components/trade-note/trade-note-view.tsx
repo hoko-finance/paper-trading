@@ -84,6 +84,7 @@ export function TradeNoteBody({
   return (
     <div
       className={cn(
+        'hoko-copyable',
         TRADE_NOTE_PROSE,
         compact ? 'text-xs leading-snug' : 'text-sm leading-relaxed',
         className,

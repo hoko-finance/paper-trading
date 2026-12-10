@@ -3,9 +3,11 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { FillablePrice } from '@/components/fillable-price';
 import { ModalSheet } from '@/components/modal-sheet';
+import { InfoTip } from '@/components/stat-row';
 import {
   useOptionBook,
   useOptionInstrument,
+  useOptionQuote,
   useOptionWholeContracts,
 } from '@/hooks/use-option-market';
 import { t } from '@/i18n';
@@ -26,13 +28,18 @@ import {
   useCancelOptionOrder,
   type useCloseOptionPosition,
 } from '@/lib/option-orders';
-import { type AccountOrder, unfilledBase } from '@/lib/option-position-close';
+import {
+  type AccountOrder,
+  approxPnlUsdText,
+  unfilledBase,
+} from '@/lib/option-position-close';
 import {
   fallbackPriceStep,
   optionPriceStep,
   optionPriceStepBelow,
 } from '@/lib/option-tick';
 import { decimalsOf } from '@/lib/price-format';
+import { truncTo } from '@/lib/truncate';
 
 const PERCENTS = [0, 25, 50, 75, 100];
 
@@ -165,6 +172,15 @@ export function ClosePositionDialog({
     (snappedPrice - Number(p.entryPrice)) *
     Number(closeBaseQty) *
     (p.side === 'long' ? 1 : -1);
+  const quoteQ = useOptionQuote(
+    p.ref.exchange,
+    p.ref.symbol,
+    s.unit !== 'USD' ? inst?.option : undefined,
+  );
+  const spot = Number(quoteQ.data?.underlyingPrice);
+  const estUsd = priceValid
+    ? approxPnlUsdText(estPnl, s.unit, spot > 0 ? spot : undefined)
+    : undefined;
 
   const marginMode =
     p.marginMode === 'cross' || p.marginMode === 'isolated'
@@ -392,6 +408,22 @@ export function ClosePositionDialog({
               {priceValid ? fmtSignedPnl(estPnl, s.unit) : '—'}
             </span>
           </div>
+          {estUsd && (
+            <div className='flex items-center justify-end gap-1 text-[11px]'>
+              <span
+                className={`font-mono ${estPnl >= 0 ? 'text-up' : 'text-down'}`}
+              >
+                {estUsd}
+              </span>
+              <InfoTip
+                text={t('order-converted-index-price-v0', {
+                  v0: truncTo(spot, 2).toLocaleString('en-US', {
+                    maximumFractionDigits: 2,
+                  }),
+                })}
+              />
+            </div>
+          )}
         </div>
 
         {noneClosable && (
