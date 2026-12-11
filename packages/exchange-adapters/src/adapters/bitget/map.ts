@@ -13,10 +13,12 @@ export function perpSymbolToBitgetCategory(symbol: string): string {
   return `${quote}-FUTURES`;
 }
 
+const USDC_PERP_SUFFIX = 'PERP';
+
 export function perpSymbolToBitget(symbol: string): string {
   const [base, quote] = symbol.split('-');
   if (!base || !quote) throw new Error(`invalid perp symbol: ${symbol}`);
-  return `${base}${quote}`;
+  return quote === 'USDC' ? `${base}${USDC_PERP_SUFFIX}` : `${base}${quote}`;
 }
 
 export function normalizeBitgetCategory(
@@ -27,7 +29,13 @@ export function normalizeBitgetCategory(
 
 export function bitgetSymbolToPerp(symbol: string, category: string): string {
   const quote = normalizeBitgetCategory(category).split('-')[0] ?? 'USDT';
-  const base = symbol.endsWith(quote) ? symbol.slice(0, -quote.length) : symbol;
+  const suffix =
+    quote === 'USDC' && symbol.endsWith(USDC_PERP_SUFFIX)
+      ? USDC_PERP_SUFFIX
+      : quote;
+  const base = symbol.endsWith(suffix)
+    ? symbol.slice(0, -suffix.length)
+    : symbol;
   if (!base) throw new Error(`invalid bitget symbol: ${symbol} (${category})`);
   return `${base}-${quote}-PERP`;
 }

@@ -7,6 +7,9 @@ import { devFallbacksEnabled, env } from './lib/env';
 import { isShuttingDown } from './lib/lifecycle';
 import { traceMiddleware } from './middleware/trace';
 import { installPaperRouteGuards, mountEditionRoutes } from './paper/mount';
+import { agentRoutes } from './routes/agent';
+import { agentDataSourcesRoutes } from './routes/agent-data-sources';
+import { apiKeysRoutes } from './routes/api-keys';
 import { copyTradingRoutes } from './routes/copy-trading';
 import { exchangeAccountsRoutes } from './routes/exchange-accounts';
 import { marketsRoutes } from './routes/markets';
@@ -39,7 +42,9 @@ app.onError((err, c) => {
       method: c.req.method,
       path: c.req.routePath || c.req.path,
       status,
-      userId: (c.var as { privyDid?: string }).privyDid,
+      userId:
+        (c.var as { privyDid?: string }).privyDid ??
+        (c.var as { telemetryUserId?: string }).telemetryUserId,
       trace_id: (c.var as { traceId?: string }).traceId,
     });
   }
@@ -52,14 +57,16 @@ app.onError((err, c) => {
 });
 app.use('*', traceMiddleware);
 app.use('*', logger());
-app.use(
-  '*',
-  cors({
-    origin: env.CORS_ORIGINS.split(',')
-      .map((s) => s.trim())
-      .filter(Boolean),
-    exposeHeaders: ['X-Request-Id'],
-  }),
+const corsAllowlist = cors({
+  origin: env.CORS_ORIGINS.split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
+  exposeHeaders: ['X-Request-Id'],
+});
+app.use('*', (c, next) =>
+  c.req.path === '/agent/v1' || c.req.path.startsWith('/agent/v1/')
+    ? next()
+    : corsAllowlist(c, next),
 );
 
 if (env.HOKO_PAPER) installPaperRouteGuards(app);
@@ -72,6 +79,7 @@ const routes = app
   )
   .route('/time', timeRoutes)
   .route('/platform', platformStatusRoutes)
+  .route('/agent/v1', agentDataSourcesRoutes)
   .route('/exchange-accounts', exchangeAccountsRoutes)
   .route('/markets', marketsRoutes)
   .route('/options', optionsRoutes)
@@ -86,12 +94,15 @@ const routes = app
   .route('/trade-notes', tradeNotesRoutes)
   .route('/trade-playbooks', tradePlaybooksRoutes)
   .route('/price-alerts', priceAlertsRoutes)
+  .route('/api-keys', apiKeysRoutes)
   .get(
     '/ws',
     wsHandshakeRateLimit,
     wsUpgradeGuard,
     upgradeWebSocket(createWsHandlers),
   );
+
+app.route('/agent/v1', agentRoutes);
 
 mountEditionRoutes(app, env.HOKO_PAPER);
 

@@ -28,6 +28,29 @@ describe('bitget symbol mapping', () => {
     expect(perpSymbolToBitgetCategory('BTC-USDT-PERP')).toBe('USDT-FUTURES');
   });
 
+  test('USDC perps are BASE+PERP on Bitget, not BASE+USDC (#2194)', () => {
+    expect(perpSymbolToBitget('BTC-USDC-PERP')).toBe('BTCPERP');
+    expect(perpSymbolToBitgetCategory('BTC-USDC-PERP')).toBe('USDC-FUTURES');
+    expect(perpSymbolToBitget('1000PEPE-USDC-PERP')).toBe('1000PEPEPERP');
+  });
+
+  test('round trip for both linear families', () => {
+    for (const s of [
+      'BTC-USDT-PERP',
+      '1000SATS-USDT-PERP',
+      'BTC-USDC-PERP',
+      'ETH-USDC-PERP',
+      '1000PEPE-USDC-PERP',
+    ]) {
+      expect(
+        bitgetSymbolToPerp(
+          perpSymbolToBitget(s),
+          perpSymbolToBitgetCategory(s),
+        ),
+      ).toBe(s);
+    }
+  });
+
   test('WS instType is lowercase; not the same literal set as the uppercase REST category', () => {
     expect(perpSymbolToBitgetInstType('BTC-USDT-PERP')).toBe('usdt-futures');
     expect(perpSymbolToBitgetInstType('ETH-USDC-PERP')).toBe('usdc-futures');
@@ -38,6 +61,8 @@ describe('bitget symbol mapping', () => {
     expect(bitgetSymbolToPerp('1000SATSUSDT', 'USDT-FUTURES')).toBe(
       '1000SATS-USDT-PERP',
     );
+    expect(bitgetSymbolToPerp('BTCPERP', 'USDC-FUTURES')).toBe('BTC-USDC-PERP');
+    expect(bitgetSymbolToPerp('ETHPERP', 'usdc-futures')).toBe('ETH-USDC-PERP');
     expect(bitgetSymbolToPerp('ETHUSDC', 'USDC-FUTURES')).toBe('ETH-USDC-PERP');
   });
 });

@@ -54,6 +54,7 @@ export interface ActivityListOpts extends TimeRange {
   cursor?: string;
   marketType?: MarketType;
   symbol?: string;
+  exchange?: ExchangeId;
 }
 
 function marketScope(opts: Pick<ActivityListOpts, 'marketType'>): {
@@ -207,6 +208,7 @@ async function listOrdersPage(
             ]
           : []),
         ...(opts.symbol ? [eq(orders.symbol, opts.symbol)] : []),
+        ...(opts.exchange ? [eq(orders.exchange, opts.exchange)] : []),
         ...timeRange(orders.createdAt, opts),
         ...(cursor ? [keysetAfter(orders.createdAt, orders.id, cursor)] : []),
       ),
@@ -306,6 +308,7 @@ export async function listActivityOrderHistory(
       ...(cursor ? { cursor } : {}),
       ...(opts.marketType ? { marketType: opts.marketType } : {}),
       ...(opts.symbol ? { symbol: opts.symbol } : {}),
+      ...(opts.exchange ? { exchange: opts.exchange } : {}),
       fromTs: opts.fromTs,
       toTs: opts.toTs,
     }),
@@ -399,6 +402,7 @@ export async function listActivityFills(
         marketFilter(fills.marketType, markets),
         ...(attribution === 'hoko' ? [eq(fills.source, 'hoko')] : []),
         ...(opts.symbol ? [eq(fills.symbol, opts.symbol)] : []),
+        ...(opts.exchange ? [eq(fills.exchange, opts.exchange)] : []),
         ...timeRange(fills.ts, opts),
         ...(cursor ? [keysetAfter(fills.ts, fills.id, cursor)] : []),
       ),

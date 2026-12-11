@@ -870,7 +870,18 @@ export const perp = {
     zh: '收藏的画线工具',
     en: 'Favorite drawing tools',
   },
-  'perp-chart-drag-to-move': { zh: '拖动以移动', en: 'Drag to move' },
+  'perp-chart-favorites-grip': {
+    zh: '拖动以移动，点击收起',
+    en: 'Drag to move, click to collapse',
+  },
+  'perp-chart-favorites-collapse': {
+    zh: '收起收藏工具栏',
+    en: 'Collapse favorite tools',
+  },
+  'perp-chart-favorites-expand': {
+    zh: '展开收藏工具栏',
+    en: 'Expand favorite tools',
+  },
   'perp-chart-show-favorites-bar': {
     zh: '显示收藏工具栏',
     en: 'Show favorites toolbar',

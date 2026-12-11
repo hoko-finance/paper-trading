@@ -1,8 +1,17 @@
 import { schema } from '@hoko/db';
 import type { PrivateTradingClient } from '@hoko/exchange-adapters';
 import { ExchangeUnavailableError } from '@hoko/exchange-adapters';
-import { eq } from 'drizzle-orm';
+import type { ExchangeId } from '@hoko/schemas';
+import { and, desc, eq } from 'drizzle-orm';
 import { db } from './db';
+import {
+  decodeCursor,
+  encodeCursor,
+  keysetAfter,
+  pageSize,
+  type TimeRange,
+  timeRange,
+} from './keyset';
 import { withTimeout } from './option-order';
 
 const { fundingPayments } = schema;
@@ -177,4 +186,61 @@ async function storeFundingRows(
     await db.insert(fundingPayments).values(rows).onConflictDoNothing();
   }
   return { skipped };
+}
+
+export interface FundingPaymentView {
+  id: string;
+  accountId: string;
+  exchange: ExchangeId;
+  symbol: string;
+  amount: string;
+  currency: string;
+  simulated: boolean;
+  settledTs: number;
+}
+
+export async function listFundingPayments(
+  userId: string,
+  opts: {
+    limit?: number;
+    cursor?: string;
+    exchange?: ExchangeId;
+    symbol?: string;
+  } & TimeRange = {},
+): Promise<{ payments: FundingPaymentView[]; nextCursor?: string }> {
+  const limit = pageSize(opts.limit);
+  const cursor = decodeCursor(opts.cursor);
+  const rows = await db
+    .select()
+    .from(fundingPayments)
+    .where(
+      and(
+        eq(fundingPayments.userId, userId),
+        ...(opts.exchange ? [eq(fundingPayments.exchange, opts.exchange)] : []),
+        ...(opts.symbol ? [eq(fundingPayments.symbol, opts.symbol)] : []),
+        ...timeRange(fundingPayments.settledAt, opts),
+        ...(cursor
+          ? [keysetAfter(fundingPayments.settledAt, fundingPayments.id, cursor)]
+          : []),
+      ),
+    )
+    .orderBy(desc(fundingPayments.settledAt), desc(fundingPayments.id))
+    .limit(limit + 1);
+  const page = rows.slice(0, limit);
+  const last = page.at(-1);
+  return {
+    payments: page.map((r) => ({
+      id: r.id,
+      accountId: r.exchangeAccountId,
+      exchange: r.exchange,
+      symbol: r.symbol,
+      amount: r.amount,
+      currency: r.currency,
+      simulated: r.simulated,
+      settledTs: r.settledAt.getTime(),
+    })),
+    ...(rows.length > limit && last
+      ? { nextCursor: encodeCursor(last.settledAt, last.id) }
+      : {}),
+  };
 }

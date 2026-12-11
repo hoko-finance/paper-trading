@@ -1,26 +1,9 @@
-import { exchangeId } from '@hoko/schemas';
+import { optionSettlementsResult } from '@hoko/schemas';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { listLocalOptionSettlements } from '../lib/option-settlements';
 import { ensureUser } from '../lib/users';
 import { type AuthEnv, requireAuth } from '../middleware/auth';
 import { rateLimit } from '../middleware/rate-limit';
-
-const optionSettlementRow = z.object({
-  exchange: exchangeId,
-  symbol: z.string(),
-  side: z.enum(['long', 'short']).optional(),
-  quantity: z.string().optional(),
-  settlementPrice: z.string().optional(),
-  pnl: z.string(),
-  pnlCurrency: z.string(),
-  simulated: z.boolean(),
-  settledTs: z.number(),
-});
-
-const optionSettlementsResult = z.object({
-  settlements: z.array(optionSettlementRow),
-  nextCursor: z.string().optional(),
-});
 
 const listRoute = createRoute({
   method: 'get',
@@ -50,8 +33,12 @@ const router = new OpenAPIHono<AuthEnv>();
 export const optionSettlementsRoutes = router.openapi(listRoute, async (c) => {
   const { limit, cursor } = c.req.valid('query');
   const user = await ensureUser(c.get('privyDid'));
+  const r = await listLocalOptionSettlements(user.id, { limit, cursor });
   return c.json(
-    await listLocalOptionSettlements(user.id, { limit, cursor }),
+    {
+      ...r,
+      settlements: r.settlements.map(({ accountId: _, ...s }) => s),
+    },
     200,
   );
 });

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { apiKey } from '../apps/web/src/i18n/messages/api-key';
 import { auth } from '../apps/web/src/i18n/messages/auth';
 import { confirm } from '../apps/web/src/i18n/messages/confirm';
 import { EDITION_MESSAGE_MODULES } from '../apps/web/src/i18n/messages/edition';
@@ -20,6 +21,7 @@ import { tradePlaybook } from '../apps/web/src/i18n/messages/trade-playbook';
 import type { Messages } from '../apps/web/src/i18n/messages/types';
 
 const MODULES: Record<string, Messages> = {
+  'api-key': apiKey,
   auth,
   confirm,
   exchange,

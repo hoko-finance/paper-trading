@@ -56,6 +56,8 @@ interface UiState {
   perpDrawingFavoritesBarPos: { x: number; y: number } | null;
   perpDrawingFavoritesBarPosTouch: { x: number; y: number } | null;
   perpDrawingFavoritesBarShown: boolean;
+  perpDrawingFavoritesBarCollapsed: boolean;
+  perpDrawingFavoritesBarCollapsedTouch: boolean;
   perpRemoveLockedDrawings: boolean;
   perpSessionShades: SessionShades;
   setPerpSessionShade: (key: SessionShadeKey, color: string) => void;
@@ -90,6 +92,8 @@ interface UiState {
     pos: UiState['perpDrawingFavoritesBarPosTouch'],
   ) => void;
   setPerpDrawingFavoritesBarShown: (shown: boolean) => void;
+  setPerpDrawingFavoritesBarCollapsed: (collapsed: boolean) => void;
+  setPerpDrawingFavoritesBarCollapsedTouch: (collapsed: boolean) => void;
   setTopBarHidden: (hidden: boolean) => void;
   setPerpRemoveLockedDrawings: (on: boolean) => void;
   setPerpIndicatorsAboveCandles: (on: boolean) => void;
@@ -181,6 +185,8 @@ export const useUiStore = create<UiState>()(
       perpDrawingFavoritesBarPos: null,
       perpDrawingFavoritesBarPosTouch: null,
       perpDrawingFavoritesBarShown: true,
+      perpDrawingFavoritesBarCollapsed: false,
+      perpDrawingFavoritesBarCollapsedTouch: false,
       topBarHidden: false,
       perpRemoveLockedDrawings: false,
       perpSessionShades: {},
@@ -258,6 +264,11 @@ export const useUiStore = create<UiState>()(
         set({ perpDrawingFavoritesBarPosTouch }),
       setPerpDrawingFavoritesBarShown: (perpDrawingFavoritesBarShown) =>
         set({ perpDrawingFavoritesBarShown }),
+      setPerpDrawingFavoritesBarCollapsed: (perpDrawingFavoritesBarCollapsed) =>
+        set({ perpDrawingFavoritesBarCollapsed }),
+      setPerpDrawingFavoritesBarCollapsedTouch: (
+        perpDrawingFavoritesBarCollapsedTouch,
+      ) => set({ perpDrawingFavoritesBarCollapsedTouch }),
       setTopBarHidden: (topBarHidden) => set({ topBarHidden }),
       setPerpRemoveLockedDrawings: (perpRemoveLockedDrawings) =>
         set({ perpRemoveLockedDrawings }),

@@ -1,6 +1,13 @@
 import type { TradeNoteDoc } from '@hoko/schemas';
 import { sql } from 'drizzle-orm';
-import { check, jsonb, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  check,
+  index,
+  jsonb,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { hoko } from './hoko';
 import { orders } from './orders';
 import { perpPlanOrderRequests } from './perp-plan-orders';
@@ -36,6 +43,11 @@ export const tradeNotes = hoko.table(
     check(
       'trade_notes_one_anchor_chk',
       sql`num_nonnulls(${t.orderId}, ${t.planRequestId}, ${t.anchorLotId}) = 1`,
+    ),
+    index('trade_notes_user_created_idx').on(
+      t.userId,
+      t.createdAt.desc(),
+      t.id.desc(),
     ),
   ],
 );

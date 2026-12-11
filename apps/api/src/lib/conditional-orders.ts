@@ -1351,6 +1351,7 @@ export async function listTerminatedConditionalsPage(
     cursor?: { ts: Date | null; id: string } | undefined;
     marketType?: MarketType | undefined;
     symbol?: string | undefined;
+    exchange?: ExchangeId | undefined;
   } & TimeRange,
 ): Promise<{ items: ConditionalOrderView[]; hasMore: boolean }> {
   const msKey = sql`date_trunc('milliseconds', ${conditionalOrders.createdAt})`;
@@ -1363,6 +1364,7 @@ export async function listTerminatedConditionalsPage(
         ? [eq(conditionalOrders.marketType, opts.marketType)]
         : []),
       ...(opts.symbol ? [eq(conditionalOrders.symbol, opts.symbol)] : []),
+      ...(opts.exchange ? [eq(conditionalOrders.exchange, opts.exchange)] : []),
       ...timeRange(conditionalOrders.createdAt, opts),
       ...(opts.cursor && cursorTs
         ? [

@@ -4,6 +4,7 @@ import { createMiddleware } from 'hono/factory';
 import { matchedRoutes } from 'hono/route';
 import { clientIp } from '../lib/client-ip';
 import { redis } from '../lib/redis';
+import type { ApiKeyEnv } from './api-key';
 import { type AuthEnv, devAuthDid } from './auth';
 
 const SLIDING_WINDOW_LUA = `
@@ -83,7 +84,11 @@ export function rateLimitRoute(c: Context): string {
   return c.req.path;
 }
 
-type RateLimitScope = 'authenticated' | 'public_ip' | 'internal_jobs';
+type RateLimitScope =
+  | 'authenticated'
+  | 'public_ip'
+  | 'internal_jobs'
+  | 'api_key';
 
 function slidingWindow<E extends Env>(
   opts: {
@@ -150,10 +155,30 @@ export function publicRateLimit(opts: { windowMs: number; max: number }) {
   return slidingWindow({ ...opts, methods: ['GET'] }, clientIp, 'public_ip');
 }
 
+export function agentIpRateLimit(opts: { windowMs: number; max: number }) {
+  return slidingWindow(
+    { ...opts, methods: ['GET', 'HEAD'], bucket: 'agent-ip' },
+    clientIp,
+    'public_ip',
+  );
+}
+
 export function jobsRateLimit(opts: { windowMs: number; max: number }) {
   return slidingWindow(
     { ...opts, methods: ['POST'] },
     () => 'jobs',
     'internal_jobs',
+  );
+}
+
+export function apiKeyRateLimit(opts: {
+  windowMs: number;
+  max: number;
+  methods: string[];
+}) {
+  return slidingWindow<ApiKeyEnv>(
+    { ...opts, bucket: 'agent' },
+    (c) => `apikey:${c.get('apiKeyId')}`,
+    'api_key',
   );
 }

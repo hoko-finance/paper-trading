@@ -706,6 +706,21 @@ describe('redaction table gaps (#681)', () => {
     );
   });
 
+  test('Hoko API Keys (hk_…, #2182) are masked by their prefix, even when the random part looks like a snake_case code', () => {
+    const random = 'Q2xhdWRlLWNvZGUtcmVhZHMtdHJhZGVzLWZvci1yZXZp';
+    expect(scrubTokens(`Authorization: Bearer hk_${random.slice(0, 43)}`)).toBe(
+      'Authorization: Bearer ***',
+    );
+    const lower = `hk_${'abcdefghij_klmnopqrst_uvwxyz0123_456789abcd'}`;
+    expect(lower).toHaveLength(46);
+    expect(scrubTokens(`key ${lower} rejected`)).toBe('key *** rejected');
+    expect(scrubTokens(`hk_${random.slice(0, 25)}`)).toBe('***');
+    expect(scrubTokens('prefix=hk_AbCdEfGhI')).toBe('prefix=hk_AbCdEfGhI');
+    expect(scrubMeta({ note: `hk_${lower.slice(3)}` })).toEqual({
+      note: '***',
+    });
+  });
+
   test('client_id as a whole key name counts as a credential; clientOrderId / client_ref unaffected', () => {
     expect(
       scrubMeta({

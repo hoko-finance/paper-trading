@@ -14,8 +14,12 @@ export interface LeftToolbar {
     right: number;
 }
 export declare function clampBarPos(pos: Point, box: Size, bar: Size, toolbar?: LeftToolbar): Point;
+export declare const BAR_MIN_LENGTH_PX = 96;
+export declare function barMaxLength(start: number | null, from: number, to: number): number;
+export declare function shrinkableBar(bar: Size, vertical: boolean): Size;
 export declare function storedBarPos(stored: unknown): Point | null;
 export declare function favoritesBarShown(stored: unknown): boolean;
+export declare function favoritesBarCollapsed(stored: unknown): boolean;
 export declare function mergeFavoriteOrder(prev: readonly string[], next: readonly string[]): string[];
 export declare function moveFavorite<T>(list: readonly T[], from: number, to: number): T[];
 export declare function reorderTarget(centers: readonly number[], from: number, pointer: number): number;

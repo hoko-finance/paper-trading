@@ -1,6 +1,7 @@
 import { schema } from '@hoko/db';
 import { portfolioRisk } from '@hoko/position-risk';
 import type {
+  ExchangeId,
   PortfolioPositionRow,
   PortfolioRiskView,
   PositionLedgerView,
@@ -111,14 +112,22 @@ function toTotalsView(t: ReturnType<typeof portfolioRisk>): PortfolioRiskView {
 
 export interface PositionsSummaryOpts {
   equityUsd?: number;
+  exchange?: ExchangeId;
 }
 
 export async function getPositionsSummary(
   userId: string,
   opts: PositionsSummaryOpts,
 ): Promise<PositionsSummaryResult> {
-  const local = await listLocalPositions(userId);
+  const all = await listLocalPositions(userId);
   syncAllIfStale(userId);
+  const local = opts.exchange
+    ? {
+        ...all,
+        rows: all.rows.filter((r) => r.exchange === opts.exchange),
+        accounts: all.accounts.filter((a) => a.exchange === opts.exchange),
+      }
+    : all;
 
   if (local.error) {
     return {

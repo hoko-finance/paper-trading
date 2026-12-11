@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PAPER_ONLY_BUILD } from '@hoko/schemas';
+import { apiKey } from '../apps/web/src/i18n/messages/api-key';
 import { auth } from '../apps/web/src/i18n/messages/auth';
 import { EDITION_MESSAGE_MODULES } from '../apps/web/src/i18n/messages/edition';
 import { exchange } from '../apps/web/src/i18n/messages/exchange';
@@ -21,6 +22,7 @@ import { tradeNote } from '../apps/web/src/i18n/messages/trade-note';
 import type { Messages } from '../apps/web/src/i18n/messages/types';
 
 const MODULES: Record<string, Messages> = {
+  'i18n/messages/api-key.ts': apiKey,
   'i18n/messages/auth.ts': auth,
   'i18n/messages/exchange.ts': exchange,
   'i18n/messages/misc.ts': misc,

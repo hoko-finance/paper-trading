@@ -1,4 +1,5 @@
 import type {
+  ExchangeId,
   MarketType,
   PositionCloseRow,
   PositionHistoryResult,
@@ -32,12 +33,14 @@ import { notesForPositions } from './trade-notes';
 interface PositionFilter {
   marketType?: MarketType;
   symbol?: string;
+  exchange?: ExchangeId;
 }
 
 function lotFilterSql(userId: string, f: PositionFilter): SQL {
   return sql`l.user_id = ${userId}::uuid
        ${f.marketType ? sql`and l.market_type = ${f.marketType}::hoko.market_type` : sql``}
-       ${f.symbol ? sql`and l.symbol = ${f.symbol}` : sql``}`;
+       ${f.symbol ? sql`and l.symbol = ${f.symbol}` : sql``}
+       ${f.exchange ? sql`and l.exchange = ${f.exchange}::hoko.exchange_id` : sql``}`;
 }
 
 interface PositionAgg {
@@ -520,6 +523,7 @@ export interface PositionHistoryOpts extends TimeRange {
   cursor?: string;
   marketType?: MarketType;
   symbol?: string;
+  exchange?: ExchangeId;
 }
 
 const byCloseDesc = (a: PositionAgg, b: PositionAgg) =>
@@ -534,6 +538,7 @@ export async function listPositionHistory(
   const filter: PositionFilter = {
     ...(opts.marketType ? { marketType: opts.marketType } : {}),
     ...(opts.symbol ? { symbol: opts.symbol } : {}),
+    ...(opts.exchange ? { exchange: opts.exchange } : {}),
   };
   const positions = (await db.execute(
     positionsSql(userId, filter),

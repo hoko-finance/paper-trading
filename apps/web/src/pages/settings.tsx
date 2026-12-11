@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ApiKeysSection } from '@/components/api-keys-section';
 import { ChartColorsRow } from '@/components/chart-colors-row';
 import { breadcrumbState } from '@/components/page-breadcrumb';
 import { TimeZoneList } from '@/components/time-zone-list';
@@ -115,6 +116,7 @@ export function SettingsPage() {
         <LanguageRow />
         <LegalRow />
       </div>
+      <ApiKeysSection />
       {enabled ? (
         <div className='mt-4 md:flex md:justify-end'>
           <button

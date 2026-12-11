@@ -1,13 +1,22 @@
 import { schema } from '@hoko/db';
 import {
+  type ExchangeId,
   type MarketType,
   type TradeNoteDoc,
   type TradeNoteView,
   tradeNoteIsEmpty,
   tradeNotePlainText,
 } from '@hoko/schemas';
-import { and, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { db } from './db';
+import {
+  decodeCursor,
+  encodeCursor,
+  keysetAfter,
+  pageSize,
+  type TimeRange,
+  timeRange,
+} from './keyset';
 import { lotGroupsSql } from './position-groups';
 
 const { orders, perpPlanOrderRequests, positionLots, tradeNotes } = schema;
@@ -517,4 +526,106 @@ export async function openPositionNotesSafe(
     );
     return new Map();
   }
+}
+
+export interface TradeNoteListRow {
+  id: string;
+  anchor: 'order' | 'plan' | 'position';
+  orderId?: string;
+  planRequestId?: string;
+  anchorLotId?: string;
+  accountId: string;
+  exchange: ExchangeId;
+  marketType: MarketType;
+  symbol: string;
+  side?: 'long' | 'short';
+  orderSide?: 'buy' | 'sell';
+  text: string;
+  doc: TradeNoteDoc;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export async function listTradeNotes(
+  userId: string,
+  opts: {
+    limit?: number;
+    cursor?: string;
+    exchange?: ExchangeId;
+    marketType?: MarketType;
+    symbol?: string;
+  } & TimeRange = {},
+): Promise<{ notes: TradeNoteListRow[]; nextCursor?: string }> {
+  const limit = pageSize(opts.limit);
+  const cursor = decodeCursor(opts.cursor);
+  const o = orders;
+  const p = perpPlanOrderRequests;
+  const l = positionLots;
+  const accountId = sql<string>`coalesce(${o.exchangeAccountId}, ${p.exchangeAccountId}, ${l.exchangeAccountId})`;
+  const exchange = sql<ExchangeId>`coalesce(${o.exchange}, ${p.exchange}, ${l.exchange})`;
+  const market = sql<MarketType>`coalesce(${o.marketType}, ${l.marketType}, case when ${p.id} is not null then 'perp'::hoko.market_type end)`;
+  const symbol = sql<string>`coalesce(${o.symbol}, ${p.symbol}, ${l.symbol})`;
+  const rows = await db
+    .select({
+      id: tradeNotes.id,
+      body: tradeNotes.body,
+      plain: tradeNotes.plain,
+      createdAt: tradeNotes.createdAt,
+      updatedAt: tradeNotes.updatedAt,
+      orderId: tradeNotes.orderId,
+      planRequestId: tradeNotes.planRequestId,
+      anchorLotId: tradeNotes.anchorLotId,
+      accountId,
+      exchange,
+      marketType: market,
+      symbol,
+      orderSide: o.side,
+      lotSide: l.side,
+    })
+    .from(tradeNotes)
+    .leftJoin(o, eq(o.id, tradeNotes.orderId))
+    .leftJoin(p, eq(p.id, tradeNotes.planRequestId))
+    .leftJoin(l, eq(l.id, tradeNotes.anchorLotId))
+    .where(
+      and(
+        eq(tradeNotes.userId, userId),
+        ...(opts.exchange
+          ? [sql`${exchange} = ${opts.exchange}::hoko.exchange_id`]
+          : []),
+        ...(opts.marketType
+          ? [sql`${market} = ${opts.marketType}::hoko.market_type`]
+          : []),
+        ...(opts.symbol ? [sql`${symbol} = ${opts.symbol}`] : []),
+        ...timeRange(tradeNotes.createdAt, opts),
+        ...(cursor
+          ? [keysetAfter(tradeNotes.createdAt, tradeNotes.id, cursor)]
+          : []),
+      ),
+    )
+    .orderBy(desc(tradeNotes.createdAt), desc(tradeNotes.id))
+    .limit(limit + 1);
+  const page = rows.slice(0, limit);
+  const last = page.at(-1);
+  return {
+    notes: page.map((r) => ({
+      id: r.id,
+      anchor: r.orderId ? 'order' : r.planRequestId ? 'plan' : 'position',
+      ...(r.orderId ? { orderId: r.orderId } : {}),
+      ...(r.planRequestId ? { planRequestId: r.planRequestId } : {}),
+      ...(r.anchorLotId ? { anchorLotId: r.anchorLotId } : {}),
+      accountId: r.accountId,
+      exchange: r.exchange,
+      marketType: r.marketType,
+      symbol: r.symbol,
+      ...(r.lotSide ? { side: r.lotSide } : {}),
+      ...(r.orderSide ? { orderSide: r.orderSide } : {}),
+      text: r.plain,
+      doc: r.body,
+      createdAt: r.createdAt.getTime(),
+      updatedAt: r.updatedAt.getTime(),
+    })),
+    ...(rows.length > limit && last
+      ? { nextCursor: encodeCursor(last.createdAt, last.id) }
+      : {}),
+  };
 }

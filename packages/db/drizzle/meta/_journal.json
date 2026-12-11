@@ -127,6 +127,20 @@
       "when": 1796699709468,
       "tag": "0017_eager_speed_demon",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796904341259,
+      "tag": "0018_api_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796905612035,
+      "tag": "0019_trade_notes_user_created_idx",
+      "breakpoints": true
     }
   ]
 }

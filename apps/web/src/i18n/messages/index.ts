@@ -1,3 +1,4 @@
+import { apiKey } from './api-key';
 import { auth } from './auth';
 import { confirm } from './confirm';
 import { editionMessages } from './edition';
@@ -33,5 +34,6 @@ export const messages = {
   ...tradeNote,
   ...tradePlaybook,
   ...priceAlert,
+  ...apiKey,
   ...editionMessages,
 } as const;

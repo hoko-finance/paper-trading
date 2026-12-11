@@ -3,7 +3,13 @@ import type { PrivateTradingClient } from '@hoko/exchange-adapters';
 import type { ExchangeId } from '@hoko/schemas';
 import { and, desc, eq, lt, or, type SQL } from 'drizzle-orm';
 import { db } from './db';
-import { decodeCursor, encodeCursor, pageSize } from './keyset';
+import {
+  decodeCursor,
+  encodeCursor,
+  pageSize,
+  type TimeRange,
+  timeRange,
+} from './keyset';
 import { withTimeout } from './option-order';
 
 const { optionSettlements } = schema;
@@ -83,6 +89,7 @@ export async function syncOptionSettlements(
 
 export interface OptionSettlementView {
   exchange: ExchangeId;
+  accountId: string;
   symbol: string;
   side?: 'long' | 'short';
   quantity?: string;
@@ -110,7 +117,11 @@ function settledKeysetAfter(cursor: { ts: Date; id: string }): SQL {
 
 export async function listLocalOptionSettlements(
   userId: string,
-  opts: { limit?: number; cursor?: string } = {},
+  opts: {
+    limit?: number;
+    cursor?: string;
+    exchange?: ExchangeId;
+  } & TimeRange = {},
 ): Promise<OptionSettlementListResult> {
   const limit = pageSize(opts.limit);
   const cursor = decodeCursor(opts.cursor);
@@ -120,6 +131,10 @@ export async function listLocalOptionSettlements(
     .where(
       and(
         eq(optionSettlements.userId, userId),
+        ...(opts.exchange
+          ? [eq(optionSettlements.exchange, opts.exchange)]
+          : []),
+        ...timeRange(optionSettlements.settledAt, opts),
         ...(cursor?.ts
           ? [settledKeysetAfter({ ts: cursor.ts, id: cursor.id })]
           : []),
@@ -133,6 +148,7 @@ export async function listLocalOptionSettlements(
   return {
     settlements: page.map((r) => ({
       exchange: r.exchange as ExchangeId,
+      accountId: r.exchangeAccountId,
       symbol: r.symbol,
       ...(r.side ? { side: r.side } : {}),
       ...(r.quantity ? { quantity: r.quantity } : {}),

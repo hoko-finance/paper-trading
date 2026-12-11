@@ -59,6 +59,12 @@ export function refToDeribitInstrumentName(ref: {
   throw new Error(`deribit instrument mapping: ${ref.marketType} unsupported`);
 }
 
+export function deribitPerpNameToSymbol(name: string): string {
+  const m = /^([A-Z]+)(?:_(USDC|USDT))?-PERPETUAL$/.exec(name);
+  if (!m?.[1]) throw new Error(`invalid deribit perpetual name: ${name}`);
+  return `${m[1]}-${m[2] ?? 'USD'}-PERP`;
+}
+
 export function deribitIndexName(currency: string): string {
   const ccy = currency.toLowerCase();
   return ccy === 'btc' || ccy === 'eth' ? `${ccy}_usd` : `${ccy}_usdc`;
