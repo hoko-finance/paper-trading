@@ -37,6 +37,11 @@ x-server-env: &server-env
   TELEMETRY_DISABLED: '1'
   # Origins the api accepts (CORS and the WebSocket origin check)
   CORS_ORIGINS: http://localhost:${HOKO_PORT:-8080},http://127.0.0.1:${HOKO_PORT:-8080},${HOKO_PUBLIC_ORIGIN:-}
+  # The remote MCP endpoint and its OAuth sign-in announce one public
+  # address; the server entrypoint takes the first of HOKO_PUBLIC_ORIGIN
+  # (it may list several for CORS) or, when empty, this local address
+  HOKO_PUBLIC_ORIGIN: ${HOKO_PUBLIC_ORIGIN:-}
+  HOKO_LOCAL_ORIGIN: http://localhost:${HOKO_PORT:-8080}
 
 x-api: &api
   <<: *server

@@ -368,3 +368,39 @@ describe('env: HOKO_EDITION (#893)', () => {
     ).toBe(false);
   });
 });
+
+describe('env: PUBLIC_MCP_ORIGIN needs PUBLIC_WEB_ORIGIN (#2187)', () => {
+  const { PUBLIC_WEB_ORIGIN: _w, PUBLIC_MCP_ORIGIN: _m, ...base } = process.env;
+
+  test('MCP host set, web origin unset → refuses to start, issue on PUBLIC_WEB_ORIGIN', () => {
+    const r = envSchema.safeParse({
+      ...base,
+      PUBLIC_MCP_ORIGIN: 'https://mcp.hoko.finance',
+    });
+    expect(r.success).toBe(false);
+    if (r.success) return;
+    expect(r.error.issues.some((i) => i.path[0] === 'PUBLIC_WEB_ORIGIN')).toBe(
+      true,
+    );
+  });
+
+  test('both set → ok, trailing slashes trimmed', () => {
+    const r = envSchema.safeParse({
+      ...base,
+      PUBLIC_MCP_ORIGIN: 'https://mcp.hoko.finance/',
+      PUBLIC_WEB_ORIGIN: 'https://app.hoko.finance/',
+    });
+    expect(r.success).toBe(true);
+    if (!r.success) return;
+    expect(r.data.PUBLIC_MCP_ORIGIN).toBe('https://mcp.hoko.finance');
+    expect(r.data.PUBLIC_WEB_ORIGIN).toBe('https://app.hoko.finance');
+  });
+
+  test('neither set → ok (same-host layout on the dev web)', () => {
+    const r = envSchema.safeParse(base);
+    expect(r.success).toBe(true);
+    if (!r.success) return;
+    expect(r.data.PUBLIC_WEB_ORIGIN).toBe('');
+    expect(r.data.PUBLIC_MCP_ORIGIN).toBe('');
+  });
+});

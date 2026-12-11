@@ -7,6 +7,7 @@ import { exchange } from '../apps/web/src/i18n/messages/exchange';
 import { messages } from '../apps/web/src/i18n/messages/index';
 import { misc } from '../apps/web/src/i18n/messages/misc';
 import { notify } from '../apps/web/src/i18n/messages/notify';
+import { oauth } from '../apps/web/src/i18n/messages/oauth';
 import { option } from '../apps/web/src/i18n/messages/option';
 import { order } from '../apps/web/src/i18n/messages/order';
 import { paper } from '../apps/web/src/i18n/messages/paper';
@@ -27,6 +28,7 @@ const MODULES: Record<string, Messages> = {
   exchange,
   misc,
   notify,
+  oauth,
   option,
   order,
   paper,

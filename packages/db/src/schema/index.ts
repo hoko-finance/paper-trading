@@ -8,6 +8,7 @@ export * from './exchange-position-history';
 export * from './funding-payments';
 export * from './hoko';
 export * from './notifications';
+export * from './oauth';
 export * from './option-match';
 export * from './option-positions';
 export * from './option-settlements';

@@ -25,6 +25,7 @@ import {
   NavLink,
   Route,
   Routes,
+  useMatch,
   useNavigate,
 } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
@@ -130,6 +131,11 @@ const NotificationSettingsPage = lazy(() =>
 );
 const SettingsPage = lazy(() =>
   import('@/pages/settings').then((m) => ({ default: m.SettingsPage })),
+);
+const OAuthConsentPage = lazy(() =>
+  import('@/pages/oauth-consent').then((m) => ({
+    default: m.OAuthConsentPage,
+  })),
 );
 
 function RouteFallback() {
@@ -723,6 +729,16 @@ function HostBootGate({ children }: { children: React.ReactNode }) {
   return Gate ? <Gate>{children}</Gate> : children;
 }
 
+function StandaloneRoutes({ children }: { children: React.ReactNode }) {
+  const consent = useMatch('/oauth/consent');
+  if (!consent) return <HostBootGate>{children}</HostBootGate>;
+  return (
+    <Suspense fallback={<RouteFallback />}>
+      <OAuthConsentPage />
+    </Suspense>
+  );
+}
+
 function Layout({ children }: { children: React.ReactNode }) {
   useMarketWs();
   useSyncNotificationPreferences();
@@ -787,7 +803,7 @@ export function App() {
       <BrowserRouter>
         <PwaUpdatePrompt />
         <AuthGate>
-          <HostBootGate>
+          <StandaloneRoutes>
             <Layout>
               <Suspense fallback={<RouteFallback />}>
                 <Routes>
@@ -888,7 +904,7 @@ export function App() {
                 </Routes>
               </Suspense>
             </Layout>
-          </HostBootGate>
+          </StandaloneRoutes>
         </AuthGate>
       </BrowserRouter>
     </ErrorBoundary>

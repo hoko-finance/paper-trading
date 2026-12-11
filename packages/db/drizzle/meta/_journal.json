@@ -141,6 +141,13 @@
       "when": 1796905612035,
       "tag": "0019_trade_notes_user_created_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796912656058,
+      "tag": "0020_oauth_authorization_server",
+      "breakpoints": true
     }
   ]
 }

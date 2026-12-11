@@ -190,6 +190,10 @@ export default defineConfig(({ mode, command }) => ({
         rewrite: (p) => p.replace(/^\/api/, ''),
         ws: true,
       },
+      '^/\\.well-known/(oauth-|openid-configuration$)': {
+        target: `http://localhost:${process.env.API_PORT ?? 3001}`,
+        changeOrigin: true,
+      },
     },
   },
 }));

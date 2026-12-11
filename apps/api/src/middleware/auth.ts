@@ -1,5 +1,9 @@
 import { createPublicKey } from 'node:crypto';
-import { API_KEY_PREFIX } from '@hoko/schemas';
+import {
+  API_KEY_PREFIX,
+  OAUTH_ACCESS_TOKEN_PREFIX,
+  OAUTH_REFRESH_TOKEN_PREFIX,
+} from '@hoko/schemas';
 import { trackEvent } from '@hoko/telemetry';
 import { PrivyClient } from '@privy-io/server-auth';
 import { createMiddleware } from 'hono/factory';
@@ -77,7 +81,10 @@ export function reportAuthFailure(
   trackEvent('auth_failed', { reason, source, ...(path ? { path } : {}) });
 }
 
-const API_KEY_BEARER_RE = new RegExp(`^bearer\\s+${API_KEY_PREFIX}`, 'i');
+const API_KEY_BEARER_RE = new RegExp(
+  `^bearer\\s+(${API_KEY_PREFIX}|${OAUTH_ACCESS_TOKEN_PREFIX}|${OAUTH_REFRESH_TOKEN_PREFIX})`,
+  'i',
+);
 
 export const requireAuth = createMiddleware<AuthEnv>(async (c, next) => {
   if (API_KEY_BEARER_RE.test(c.req.header('Authorization') ?? '')) {

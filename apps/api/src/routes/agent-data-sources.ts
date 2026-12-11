@@ -1,15 +1,14 @@
 import {
-  PublicInstrumentError,
-  publicDataCatalogs,
-  publicDataExchanges,
-  publicDataProvider,
-} from '@hoko/exchange-adapters';
-import {
   exchangePublicDataCatalog,
   publicDataCatalogList,
   resolvedPublicInstrument,
 } from '@hoko/schemas';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import {
+  agentDataSourceCatalog,
+  agentDataSourceCatalogs,
+  agentResolveInstrument,
+} from '../lib/agent-reads';
 import { publicRateLimit } from '../middleware/rate-limit';
 
 const agentDataRateLimit = publicRateLimit({ windowMs: 60_000, max: 120 });
@@ -86,14 +85,6 @@ const resolveRoute = createRoute({
   },
 });
 
-function unknownExchange(exchange: string) {
-  return {
-    error: 'unknown_exchange' as const,
-    message: `no public-data catalog for exchange ${JSON.stringify(exchange)}`,
-    supported: publicDataExchanges(),
-  };
-}
-
 const CATALOG_CACHE = 'public, max-age=300';
 const RESOLVE_CACHE = 'public, max-age=60';
 
@@ -101,27 +92,22 @@ export function createAgentDataSourcesRoutes(now: () => number = Date.now) {
   return new OpenAPIHono()
     .openapi(listRoute, (c) => {
       c.header('Cache-Control', CATALOG_CACHE);
-      return c.json({ exchanges: publicDataCatalogs() }, 200);
+      return c.json(agentDataSourceCatalogs(), 200);
     })
     .openapi(oneRoute, (c) => {
-      const { exchange } = c.req.valid('param');
-      const provider = publicDataProvider(exchange);
-      if (!provider) return c.json(unknownExchange(exchange), 404);
+      const r = agentDataSourceCatalog(c.req.valid('param').exchange);
+      if (!r.ok) return c.json(r.error, 404);
       c.header('Cache-Control', CATALOG_CACHE);
-      return c.json(provider.catalog, 200);
+      return c.json(r.catalog, 200);
     })
     .openapi(resolveRoute, (c) => {
       const { exchange, symbol } = c.req.valid('query');
-      const provider = publicDataProvider(exchange);
-      if (!provider) return c.json(unknownExchange(exchange), 404);
-      try {
-        const resolved = provider.resolve(symbol, now());
+      const r = agentResolveInstrument(exchange, symbol, now());
+      if (r.ok) {
         c.header('Cache-Control', RESOLVE_CACHE);
-        return c.json(resolved, 200);
-      } catch (err) {
-        if (!(err instanceof PublicInstrumentError)) throw err;
-        return c.json({ error: err.code, message: err.message }, 422);
+        return c.json(r.resolved, 200);
       }
+      return r.status === 404 ? c.json(r.error, 404) : c.json(r.error, 422);
     });
 }
 

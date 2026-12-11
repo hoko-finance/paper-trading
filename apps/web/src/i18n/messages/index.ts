@@ -5,6 +5,7 @@ import { editionMessages } from './edition';
 import { exchange } from './exchange';
 import { misc } from './misc';
 import { notify } from './notify';
+import { oauth } from './oauth';
 import { option } from './option';
 import { order } from './order';
 import { paper } from './paper';
@@ -35,5 +36,6 @@ export const messages = {
   ...tradePlaybook,
   ...priceAlert,
   ...apiKey,
+  ...oauth,
   ...editionMessages,
 } as const;

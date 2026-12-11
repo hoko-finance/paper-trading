@@ -19,6 +19,7 @@ export * from './idempotency';
 export * from './legal';
 export * from './market';
 export * from './notification';
+export * from './oauth';
 export * from './option-match';
 export * from './option-panel';
 export * from './option-protection-set';

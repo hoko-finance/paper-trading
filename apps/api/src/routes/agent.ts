@@ -20,28 +20,21 @@ import {
   apiKeyAuthError,
   apiKeyScopeError,
   tradePlaybookList,
-  tradePlaybookPlainText,
 } from '@hoko/schemas';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import {
-  listActivityFills,
-  listActivityOpenOrders,
-  listActivityOrderHistory,
-} from '../lib/activity';
-import {
-  accountNameIn,
-  accountsOfLots,
-  loadAgentAccounts,
-  recordContext,
-} from '../lib/agent-records';
-import { getApiKeyView } from '../lib/api-keys';
-import { env } from '../lib/env';
-import { listFundingPayments } from '../lib/funding-payments';
-import { listLocalOptionSettlements } from '../lib/option-settlements';
-import { listPositionHistory } from '../lib/position-history';
-import { getPositionsSummary, latestEquityUsd } from '../lib/position-summary';
-import { listTradeNotes } from '../lib/trade-notes';
-import { getTradePlaybook, listTradePlaybooks } from '../lib/trade-playbooks';
+  agentFills,
+  agentFundingPayments,
+  agentMeForApiKey,
+  agentOpenOrders,
+  agentOptionSettlements,
+  agentOrderHistory,
+  agentPositionHistory,
+  agentPositions,
+  agentTradeNotes,
+  agentTradePlaybookById,
+  agentTradePlaybooks,
+} from '../lib/agent-reads';
 import {
   validationDefaultHook,
   validationErrorResponse,
@@ -49,7 +42,7 @@ import {
 import { type ApiKeyEnv, requireApiKey } from '../middleware/api-key';
 import { agentIpRateLimit } from '../middleware/rate-limit';
 
-const ipLimit = agentIpRateLimit({ windowMs: 60_000, max: 180 });
+const ipLimit = agentIpRateLimit();
 const readKey = requireApiKey('read');
 const notesKey = requireApiKey('read:notes');
 
@@ -357,231 +350,53 @@ export const agentRoutes = new OpenAPIHono<ApiKeyEnv>({
   defaultHook: validationDefaultHook(),
 })
   .openapi(meRoute, async (c) => {
-    const userId = c.get('userId');
-    const [key, accounts] = await Promise.all([
-      getApiKeyView(userId, c.get('apiKeyId')),
-      loadAgentAccounts(userId),
-    ]);
-    if (!key) return c.json({ error: 'invalid_api_key' as const }, 401);
-    return c.json(
-      {
-        key: {
-          id: key.id,
-          name: key.name,
-          prefix: key.prefix,
-          scopes: key.scopes,
-          createdAt: key.createdAt,
-          expiresAt: key.expiresAt,
-        },
-        deployment: env.HOKO_PAPER ? ('paper' as const) : ('live' as const),
-        accounts: [...accounts.values()],
-      },
-      200,
-    );
+    const me = await agentMeForApiKey(c.get('userId'), c.get('apiKeyId'));
+    if (!me) return c.json({ error: 'invalid_api_key' as const }, 401);
+    return c.json(me, 200);
   })
-  .openapi(positionsRoute, async (c) => {
-    const userId = c.get('userId');
-    const { exchange } = c.req.valid('query');
-    const equityUsd = exchange ? undefined : await latestEquityUsd(userId);
-    const [r, accounts] = await Promise.all([
-      getPositionsSummary(userId, {
-        ...(equityUsd !== undefined ? { equityUsd } : {}),
-        ...(exchange ? { exchange } : {}),
-      }),
-      loadAgentAccounts(userId),
-    ]);
-    return c.json(
-      {
-        ...r,
-        positions: r.positions.map((p) => ({
-          ...p,
-          ...recordContext(accounts, p.position.ref, p.accountId),
-        })),
-        accounts: r.accounts.map((a) => ({
-          ...a,
-          accountName: accountNameIn(accounts, a.accountId, a.exchange),
-        })),
-      },
+  .openapi(positionsRoute, async (c) =>
+    c.json(await agentPositions(c.get('userId'), c.req.valid('query')), 200),
+  )
+  .openapi(historyRoute, async (c) =>
+    c.json(
+      await agentPositionHistory(c.get('userId'), c.req.valid('query')),
       200,
-    );
-  })
-  .openapi(historyRoute, async (c) => {
-    const userId = c.get('userId');
-    const q = c.req.valid('query');
-    const r = await listPositionHistory(userId, q);
-    const [accounts, lotAccounts] = await Promise.all([
-      loadAgentAccounts(userId),
-      accountsOfLots(
-        userId,
-        r.rows.map((row) => row.id),
-      ),
-    ]);
-    return c.json(
-      {
-        ...r,
-        rows: r.rows.flatMap((row) => {
-          const accountId = lotAccounts.get(row.id);
-          if (!accountId) return [];
-          return [
-            {
-              ...row,
-              ...recordContext(
-                accounts,
-                {
-                  exchange: row.exchange,
-                  marketType: row.marketType,
-                  symbol: row.symbol,
-                },
-                accountId,
-              ),
-            },
-          ];
-        }),
-      },
+    ),
+  )
+  .openapi(ordersRoute, async (c) =>
+    c.json(await agentOpenOrders(c.get('userId'), c.req.valid('query')), 200),
+  )
+  .openapi(orderHistoryRoute, async (c) =>
+    c.json(await agentOrderHistory(c.get('userId'), c.req.valid('query')), 200),
+  )
+  .openapi(fillsRoute, async (c) =>
+    c.json(await agentFills(c.get('userId'), c.req.valid('query')), 200),
+  )
+  .openapi(settlementsRoute, async (c) =>
+    c.json(
+      await agentOptionSettlements(c.get('userId'), c.req.valid('query')),
       200,
-    );
-  })
-  .openapi(ordersRoute, async (c) => {
-    const userId = c.get('userId');
-    const [r, accounts] = await Promise.all([
-      listActivityOpenOrders(userId, c.req.valid('query')),
-      loadAgentAccounts(userId),
-    ]);
-    return c.json(
-      {
-        ...r,
-        orders: r.orders.map((o) => ({
-          ...o,
-          ...recordContext(accounts, o.ref, o.accountId),
-        })),
-      },
+    ),
+  )
+  .openapi(fundingRoute, async (c) =>
+    c.json(
+      await agentFundingPayments(c.get('userId'), c.req.valid('query')),
       200,
-    );
-  })
-  .openapi(orderHistoryRoute, async (c) => {
-    const userId = c.get('userId');
-    const [{ conditionals, ...r }, accounts] = await Promise.all([
-      listActivityOrderHistory(userId, c.req.valid('query')),
-      loadAgentAccounts(userId),
-    ]);
-    return c.json(
-      {
-        ...r,
-        orders: r.orders.map((o) => ({
-          ...o,
-          ...recordContext(accounts, o.ref, o.accountId),
-        })),
-        ...(conditionals
-          ? {
-              conditionals: conditionals.map((v) => ({
-                ...v,
-                ...recordContext(
-                  accounts,
-                  {
-                    exchange: v.exchange,
-                    marketType: v.marketType,
-                    symbol: v.symbol,
-                  },
-                  v.accountId,
-                ),
-              })),
-            }
-          : {}),
-      },
-      200,
-    );
-  })
-  .openapi(fillsRoute, async (c) => {
-    const userId = c.get('userId');
-    const [r, accounts] = await Promise.all([
-      listActivityFills(userId, c.req.valid('query')),
-      loadAgentAccounts(userId),
-    ]);
-    return c.json(
-      {
-        ...r,
-        fills: r.fills.map((f) => ({
-          ...f,
-          ...recordContext(accounts, f.ref, f.accountId),
-        })),
-      },
-      200,
-    );
-  })
-  .openapi(settlementsRoute, async (c) => {
-    const userId = c.get('userId');
-    const [r, accounts] = await Promise.all([
-      listLocalOptionSettlements(userId, c.req.valid('query')),
-      loadAgentAccounts(userId),
-    ]);
-    return c.json(
-      {
-        ...r,
-        settlements: r.settlements.map((s) => ({
-          ...s,
-          ...recordContext(
-            accounts,
-            { exchange: s.exchange, marketType: 'option', symbol: s.symbol },
-            s.accountId,
-          ),
-        })),
-      },
-      200,
-    );
-  })
-  .openapi(fundingRoute, async (c) => {
-    const userId = c.get('userId');
-    const [r, accounts] = await Promise.all([
-      listFundingPayments(userId, c.req.valid('query')),
-      loadAgentAccounts(userId),
-    ]);
-    return c.json(
-      {
-        ...r,
-        payments: r.payments.map((p) => ({
-          ...p,
-          ...recordContext(
-            accounts,
-            { exchange: p.exchange, marketType: 'perp', symbol: p.symbol },
-            p.accountId,
-          ),
-        })),
-      },
-      200,
-    );
-  })
-  .openapi(notesRoute, async (c) => {
-    const userId = c.get('userId');
-    const [r, accounts] = await Promise.all([
-      listTradeNotes(userId, c.req.valid('query')),
-      loadAgentAccounts(userId),
-    ]);
-    return c.json(
-      {
-        ...r,
-        notes: r.notes.map((n) => ({
-          ...n,
-          ...recordContext(
-            accounts,
-            {
-              exchange: n.exchange,
-              marketType: n.marketType,
-              symbol: n.symbol,
-            },
-            n.accountId,
-          ),
-        })),
-      },
-      200,
-    );
-  })
+    ),
+  )
+  .openapi(notesRoute, async (c) =>
+    c.json(await agentTradeNotes(c.get('userId'), c.req.valid('query')), 200),
+  )
   .openapi(playbooksRoute, async (c) =>
-    c.json({ playbooks: await listTradePlaybooks(c.get('userId')) }, 200),
+    c.json(await agentTradePlaybooks(c.get('userId')), 200),
   )
   .openapi(playbookRoute, async (c) => {
-    const p = await getTradePlaybook(c.get('userId'), c.req.valid('param').id);
+    const p = await agentTradePlaybookById(
+      c.get('userId'),
+      c.req.valid('param').id,
+    );
     if (!p) return c.json({ error: 'not_found' as const }, 404);
-    return c.json({ ...p, text: tradePlaybookPlainText(p.body) }, 200);
+    return c.json(p, 200);
   });
 
 agentRoutes.openAPIRegistry.registerComponent('securitySchemes', 'hokoApiKey', {

@@ -2,6 +2,8 @@ const TOKEN_RE = /([A-Za-z0-9+/_-]{24,})(={0,2})/g;
 
 const HOKO_API_KEY_RE = /\bhk_[A-Za-z0-9_-]{20,}/g;
 
+const HOKO_OAUTH_TOKEN_RE = /\bhko[acr]_[A-Za-z0-9_-]{20,}/g;
+
 const SNAKE_IDENT_RE =
   /^([a-z][a-z0-9]*(_[a-z0-9]+)+|[A-Z][A-Z0-9]*(_[A-Z0-9]+)+)$/;
 
@@ -151,7 +153,9 @@ export function scrubSecrets(text: string): string {
 }
 
 export function scrubTokens(raw: string): string {
-  const text = scrubSecrets(raw).replace(HOKO_API_KEY_RE, '***');
+  const text = scrubSecrets(raw)
+    .replace(HOKO_API_KEY_RE, '***')
+    .replace(HOKO_OAUTH_TOKEN_RE, '***');
   return text.replace(
     TOKEN_RE,
     (match, body: string, pad: string, offset: number) => {

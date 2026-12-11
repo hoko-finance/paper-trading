@@ -15,11 +15,7 @@ export type ApiKeyEnv = {
   };
 };
 
-const perKeyLimit = apiKeyRateLimit({
-  windowMs: 60_000,
-  max: 60,
-  methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
-});
+const perKeyLimit = apiKeyRateLimit();
 
 export function bearerToken(c: Context): string | undefined {
   const m = /^Bearer\s+(\S+)\s*$/i.exec(c.req.header('Authorization') ?? '');

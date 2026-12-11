@@ -1,7 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import { Hono } from 'hono';
 import { redis } from '../lib/redis';
-import { rateLimit } from './rate-limit';
+import {
+  AGENT_AUTH_FAILURE_QUOTA,
+  agentAuthFailureLimit,
+  agentCredentialRateLimit,
+  rateLimit,
+} from './rate-limit';
 
 async function readyRedis(): Promise<boolean> {
   const ready = (): boolean => (redis.status as string) === 'ready';
@@ -113,5 +118,69 @@ describe('rate limiting: counted per route template, not per resource', () => {
     expect(await post(one, '/legs/a/cancel')).toBe(200);
     expect(await post(one, '/legs/b/cancel')).toBe(429);
     expect(await post(two, '/legs/a/cancel')).toBe(200);
+  });
+});
+
+describe('agent credential quota: one series across routes and verbs', () => {
+  test('GETs on one route and POSTs on another draw on the same 60', async () => {
+    await readyRedis();
+    const build = (who: string) => {
+      const app = new Hono();
+      const limit = agentCredentialRateLimit(() => who);
+      app.get('/agent/v1/me', limit, (c) => c.json({ ok: true }));
+      app.post('/mcp', limit, (c) => c.json({ ok: true }));
+      return app;
+    };
+    const app = build(`apikey:test-${crypto.randomUUID()}`);
+    const codes: number[] = [];
+    for (let i = 0; i < 60; i++) {
+      codes.push(
+        i % 2
+          ? (await app.request('/mcp', { method: 'POST' })).status
+          : (await app.request('/agent/v1/me')).status,
+      );
+    }
+    expect(codes.every((s) => s === 200)).toBe(true);
+    const overGet = await app.request('/agent/v1/me');
+    expect(overGet.status).toBe(429);
+    expect(await overGet.json()).toEqual({ error: 'rate_limited' });
+    expect(Number(overGet.headers.get('Retry-After'))).toBeGreaterThan(0);
+    expect((await app.request('/mcp', { method: 'POST' })).status).toBe(429);
+    const other = build(`apikey:test-${crypto.randomUUID()}`);
+    expect((await other.request('/mcp', { method: 'POST' })).status).toBe(200);
+  });
+});
+
+describe('agent auth failure window: peek and record', () => {
+  const fromIp = (ip: string) => ({
+    requestIP: () => ({ address: ip, family: 'IPv4', port: 0 }),
+  });
+
+  test('refusing looks without counting; recording fills the window', async () => {
+    await readyRedis();
+    const limiter = agentAuthFailureLimit();
+    const app = new Hono();
+    app.post('/peek', async (c) => (await limiter.refuse(c)) ?? c.text('ok'));
+    app.post('/fail', async (c) => {
+      await limiter.record(c);
+      return c.text('counted');
+    });
+    const env = fromIp(`peek-${crypto.randomUUID()}`);
+    const hit = async (path: string) =>
+      (await app.request(path, { method: 'POST' }, env)).status;
+
+    const { max } = AGENT_AUTH_FAILURE_QUOTA;
+    for (let i = 0; i < max + 20; i++) expect(await hit('/peek')).toBe(200);
+    for (let i = 0; i < max - 1; i++) await hit('/fail');
+    expect(await hit('/peek')).toBe(200);
+    await hit('/fail');
+    const refused = await app.request('/peek', { method: 'POST' }, env);
+    expect(refused.status).toBe(429);
+    expect(await refused.json()).toEqual({ error: 'rate_limited' });
+    expect(Number(refused.headers.get('Retry-After'))).toBeGreaterThan(0);
+    const elsewhere = fromIp(`peek-${crypto.randomUUID()}`);
+    expect(
+      (await app.request('/peek', { method: 'POST' }, elsewhere)).status,
+    ).toBe(200);
   });
 });

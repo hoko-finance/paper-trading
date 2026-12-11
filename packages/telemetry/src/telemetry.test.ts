@@ -721,6 +721,25 @@ describe('redaction table gaps (#681)', () => {
     });
   });
 
+  test('OAuth access / refresh tokens and codes (hkoa_ / hkor_ / hkoc_, #2201) are masked by their prefix', () => {
+    const body = 'abcdefghij_klmnopqrst_uvwxyz0123_456789abcd';
+    expect(body).toHaveLength(43);
+    for (const prefix of ['hkoa_', 'hkor_', 'hkoc_']) {
+      expect(scrubTokens(`Authorization: Bearer ${prefix}${body}`)).toBe(
+        'Authorization: Bearer ***',
+      );
+      expect(scrubMeta({ note: `${prefix}${body}` })).toEqual({ note: '***' });
+      expect(scrubTokens(`${prefix}${body.slice(0, 22)}`)).toBe('***');
+    }
+    expect(
+      scrubTokens(
+        `GET https://example.com/cb?code=hkoc_${body}&state=xyz&iss=https%3A%2F%2Fapp.hoko.finance`,
+      ),
+    ).toBe(
+      'GET https://example.com/cb?code=***&state=xyz&iss=https%3A%2F%2Fapp.hoko.finance',
+    );
+  });
+
   test('client_id as a whole key name counts as a credential; clientOrderId / client_ref unaffected', () => {
     expect(
       scrubMeta({

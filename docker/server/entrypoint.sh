@@ -39,6 +39,13 @@ default PRIVY_APP_SECRET "${HOKO_PRIVY_APP_SECRET:-}"
 default PRIVY_VERIFICATION_KEY "${HOKO_PRIVY_VERIFICATION_KEY:-}"
 default TRUST_PROXY "${HOKO_TRUST_PROXY:-}"
 default CORS_ORIGINS "${HOKO_PUBLIC_ORIGIN:-}"
+# The one public address the remote MCP endpoint and its OAuth sign-in
+# announce (resource, issuer). HOKO_PUBLIC_ORIGIN may list several origins
+# for CORS (e.g. a domain and a tailnet name); the api refuses a list here,
+# so take the first. Empty → the local address the compose file passes
+# (HOKO_LOCAL_ORIGIN = http://localhost:<HOKO_PORT>)
+first_origin=$(printf '%s' "${HOKO_PUBLIC_ORIGIN:-}" | cut -d, -f1 | tr -d '[:space:]')
+default PUBLIC_WEB_ORIGIN "${first_origin:-${HOKO_LOCAL_ORIGIN:-}}"
 default NODE_ENV production
 default TELEMETRY_DISABLED 1
 # Where the engine writes its liveness record and engine-health reads it

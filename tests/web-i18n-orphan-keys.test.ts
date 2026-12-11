@@ -9,6 +9,7 @@ import { EDITION_MESSAGE_MODULES } from '../apps/web/src/i18n/messages/edition';
 import { exchange } from '../apps/web/src/i18n/messages/exchange';
 import { misc } from '../apps/web/src/i18n/messages/misc';
 import { notify } from '../apps/web/src/i18n/messages/notify';
+import { oauth } from '../apps/web/src/i18n/messages/oauth';
 import { option } from '../apps/web/src/i18n/messages/option';
 import { order } from '../apps/web/src/i18n/messages/order';
 import { paper } from '../apps/web/src/i18n/messages/paper';
@@ -27,6 +28,7 @@ const MODULES: Record<string, Messages> = {
   'i18n/messages/exchange.ts': exchange,
   'i18n/messages/misc.ts': misc,
   'i18n/messages/notify.ts': notify,
+  'i18n/messages/oauth.ts': oauth,
   'i18n/messages/option.ts': option,
   'i18n/messages/order.ts': order,
   'i18n/messages/paper.ts': paper,

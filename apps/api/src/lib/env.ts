@@ -83,6 +83,16 @@ export const envSchema = z
       .string()
       .default('')
       .transform((v) => v.trim()),
+    PUBLIC_WEB_ORIGIN: z
+      .string()
+      .default('')
+      .transform((v) => v.trim().replace(/\/+$/, ''))
+      .pipe(z.union([z.literal(''), z.url()])),
+    PUBLIC_MCP_ORIGIN: z
+      .string()
+      .default('')
+      .transform((v) => v.trim().replace(/\/+$/, ''))
+      .pipe(z.union([z.literal(''), z.url()])),
     CORS_ORIGINS: z
       .string()
       .default('http://localhost:5173,http://127.0.0.1:5173'),
@@ -161,6 +171,14 @@ export const envSchema = z
       .transform((v) => v.trim()),
   })
   .superRefine((e, ctx) => {
+    if (e.PUBLIC_MCP_ORIGIN && !e.PUBLIC_WEB_ORIGIN) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PUBLIC_WEB_ORIGIN'],
+        message:
+          '设了 PUBLIC_MCP_ORIGIN 就必须显式设 PUBLIC_WEB_ORIGIN（授权确认页在 web 上，缺省值 http://localhost:5173 在线上是死链）',
+      });
+    }
     if (e.ALLOW_DEV_FALLBACKS) {
       if (e.NODE_ENV === 'production') {
         ctx.addIssue({

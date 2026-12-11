@@ -17,6 +17,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiKeysSection } from '@/components/api-keys-section';
 import { ChartColorsRow } from '@/components/chart-colors-row';
+import { ConnectedAppsSection } from '@/components/connected-apps-section';
 import { breadcrumbState } from '@/components/page-breadcrumb';
 import { TimeZoneList } from '@/components/time-zone-list';
 import type { EditionSettingsEntry } from '@/edition-types';
@@ -117,6 +118,7 @@ export function SettingsPage() {
         <LegalRow />
       </div>
       <ApiKeysSection />
+      <ConnectedAppsSection />
       {enabled ? (
         <div className='mt-4 md:flex md:justify-end'>
           <button

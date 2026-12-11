@@ -13,7 +13,10 @@ import { apiKeysRoutes } from './routes/api-keys';
 import { copyTradingRoutes } from './routes/copy-trading';
 import { exchangeAccountsRoutes } from './routes/exchange-accounts';
 import { marketsRoutes } from './routes/markets';
+import { createMcpRoutes } from './routes/mcp';
 import { notificationsRoutes } from './routes/notifications';
+import { OAUTH_PUBLIC_CORS_PATHS, oauthProtocolRoutes } from './routes/oauth';
+import { oauthConsentRoutes } from './routes/oauth-consent';
 import { onboardingRoutes } from './routes/onboarding';
 import { optionSettlementsRoutes } from './routes/option-settlements';
 import { optionsRoutes } from './routes/options';
@@ -22,6 +25,7 @@ import { platformStatusRoutes } from './routes/platform-status';
 import { positionsRoutes } from './routes/positions';
 import { preferencesRoutes } from './routes/preferences';
 import { priceAlertsRoutes } from './routes/price-alerts';
+import { protectedResourceMetadataRoutes } from './routes/protected-resource-metadata';
 import { templatesRoutes } from './routes/templates';
 import { timeRoutes } from './routes/time';
 import { tradeNotesRoutes } from './routes/trade-notes';
@@ -63,10 +67,17 @@ const corsAllowlist = cors({
     .filter(Boolean),
   exposeHeaders: ['X-Request-Id'],
 });
+function corsHandledByRoute(path: string): boolean {
+  return (
+    path === '/agent/v1' ||
+    path.startsWith('/agent/v1/') ||
+    path === '/mcp' ||
+    path.startsWith('/.well-known/oauth-') ||
+    OAUTH_PUBLIC_CORS_PATHS.has(path)
+  );
+}
 app.use('*', (c, next) =>
-  c.req.path === '/agent/v1' || c.req.path.startsWith('/agent/v1/')
-    ? next()
-    : corsAllowlist(c, next),
+  corsHandledByRoute(c.req.path) ? next() : corsAllowlist(c, next),
 );
 
 if (env.HOKO_PAPER) installPaperRouteGuards(app);
@@ -95,6 +106,7 @@ const routes = app
   .route('/trade-playbooks', tradePlaybooksRoutes)
   .route('/price-alerts', priceAlertsRoutes)
   .route('/api-keys', apiKeysRoutes)
+  .route('/oauth', oauthConsentRoutes)
   .get(
     '/ws',
     wsHandshakeRateLimit,
@@ -103,6 +115,14 @@ const routes = app
   );
 
 app.route('/agent/v1', agentRoutes);
+
+app.route('/mcp', createMcpRoutes());
+app.route(
+  '/.well-known/oauth-protected-resource',
+  protectedResourceMetadataRoutes,
+);
+
+app.route('/', oauthProtocolRoutes);
 
 mountEditionRoutes(app, env.HOKO_PAPER);
 
