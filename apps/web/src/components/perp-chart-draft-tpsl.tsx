@@ -111,6 +111,7 @@ export function useChartDraftTpsl({
     available: number;
     base: string;
     quote: string;
+    feeRate?: number | undefined;
   };
 }) {
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -138,9 +139,10 @@ export function useChartDraftTpsl({
             sizing,
             leverage: risk.leverage,
             grid,
+            feeRate: risk.feeRate,
           })
         : undefined,
-    [riskOn, side, anchor, tpsl, sizing, risk.leverage, grid],
+    [riskOn, side, anchor, tpsl, sizing, risk.leverage, grid, risk.feeRate],
   );
   const riskQty = riskState?.qty;
   const sizeQty = riskQty !== undefined ? Number(riskQty) || undefined : qty;
@@ -170,9 +172,10 @@ export function useChartDraftTpsl({
             lossAmount: bandLoss,
             maxQty: risk.maxQty,
             lotSize,
+            feeRate: risk.feeRate,
           })
         : undefined,
-    [riskOn, bandLoss, side, anchor, risk.maxQty, lotSize],
+    [riskOn, bandLoss, side, anchor, risk.maxQty, lotSize, risk.feeRate],
   );
   const zone = useMemo(
     () =>
@@ -237,6 +240,7 @@ export function useChartDraftTpsl({
           anchor,
           sl: px,
           grid,
+          feeRate: risk.feeRate,
         });
         out += `  ${sizeLabel(q)}`;
       }
@@ -255,6 +259,7 @@ export function useChartDraftTpsl({
       risk.marginMode,
       riskState,
       tick,
+      risk.feeRate,
     ],
   );
 
@@ -402,6 +407,7 @@ export function useChartDraftTpsl({
               anchor,
               sl: slPx,
               grid,
+              feeRate: risk.feeRate,
             })
           : undefined;
       const sizeNote = q === undefined ? '' : `  ${sizeLabel(q)}`;
@@ -492,6 +498,7 @@ export function useChartDraftTpsl({
     risk.marginMode,
     overBand,
     sizing,
+    risk.feeRate,
   ]);
 
   const snap = (raw: number) =>
@@ -539,6 +546,7 @@ export function useChartDraftTpsl({
       anchor: anchorPx,
       sl,
       grid,
+      feeRate: risk.feeRate,
     });
     if (!exceedsMaxOpen(q, risk.maxQty)) return false;
     toast.warning(

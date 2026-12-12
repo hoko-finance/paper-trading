@@ -50,6 +50,7 @@ import {
 
 export function useChartTpslDrag({
   exchange,
+  feeRate,
   tick,
   positions,
   protection,
@@ -58,6 +59,7 @@ export function useChartTpslDrag({
   always,
 }: {
   exchange: ExchangeId | undefined;
+  feeRate?: number | undefined;
   tick: string | undefined;
   positions: readonly ChartPosition[];
   protection: readonly PriceLevel[];
@@ -158,6 +160,7 @@ export function useChartTpslDrag({
             price: drag.price,
             position: { ...position, exchange: position.ref.exchange },
             tick,
+            feeRate,
             opposite: protection
               .filter((l) => l.who === drag.who && l.kind !== drag.leg)
               .filter((l) => l.kind === 'tp' || l.kind === 'sl')
@@ -191,6 +194,7 @@ export function useChartTpslDrag({
       placing,
       tick,
       protection,
+      feeRate,
     ],
   );
 

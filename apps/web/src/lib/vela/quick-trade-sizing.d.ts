@@ -112,6 +112,7 @@ export declare function useQuickTradeSizing({ exchange, symbol, qty, order, minF
     marginMode: "cross" | "isolated";
     qtyUnit: import("../perp-qty-unit").PerpQtyUnit;
     stopPct: number;
+    lossFeeRate: number | undefined;
     maxFor: (side: 'buy' | 'sell') => number;
     qtyFor: (side: 'buy' | 'sell') => number;
     usesMin: boolean;

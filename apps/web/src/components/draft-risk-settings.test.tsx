@@ -91,10 +91,28 @@ describe('DraftRiskSettings', () => {
   test('turning it on enables the mode and is stored with the account', () => {
     const { q, mode } = setup();
     act(() => {
-      fireEvent.click(q.getByRole('switch'));
+      fireEvent.click(
+        q.getByRole('switch', {
+          name: t('perp-trade-settings-draft-risk-enabled'),
+        }),
+      );
     });
     expect(draftRiskNow().enabled).toBe(true);
     expect(mode('amount').hasAttribute('disabled')).toBe(false);
+  });
+
+  test('"止损亏损额含手续费" (#2226): off by default, editable with the preset off, stored alone', () => {
+    const { q } = setup();
+    const fees = q.getByRole('switch', {
+      name: t('perp-trade-settings-draft-risk-include-fees'),
+    });
+    expect(draftRiskNow().includeFees).toBe(false);
+    expect(fees.getAttribute('aria-checked')).toBe('false');
+    expect(fees.hasAttribute('disabled')).toBe(false);
+    act(() => {
+      fireEvent.click(fees);
+    });
+    expect(draftRiskNow()).toMatchObject({ enabled: false, includeFees: true });
   });
 
   test('reward:risk and the loss amount stay shown and editable in stop-% mode (#1974)', () => {
@@ -133,6 +151,7 @@ describe('DraftRiskSettings', () => {
       lossAmount: 250.5,
       costPct: 50,
       rewardRisk: 1.5,
+      includeFees: false,
     });
   });
 

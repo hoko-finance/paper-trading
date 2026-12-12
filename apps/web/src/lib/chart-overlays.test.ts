@@ -632,6 +632,23 @@ describe('TP/SL estimated PnL (#1044)', () => {
     );
   });
 
+  test("the account's real taker rate reaches each leg's estimate and its basis (#2225)", () => {
+    const legs = pos({
+      tpsl: [{ orderId: 'x', leg: 'stopLoss', triggerPrice: '90' }],
+    } as Partial<PerpPanelPosition>);
+    const sl = (feeRate?: number) =>
+      protectionLevels([legs], feeRate === undefined ? {} : { feeRate }).find(
+        (l) => l.price === 90,
+      );
+    const real = sl(0.0002);
+    expect(real?.est?.feeRate).toBe(0.0002);
+    expect(real?.est?.feeDefault).toBe(false);
+    expect(real?.est?.fee).toBeCloseTo(90 * 2 * 0.0002);
+    expect(real?.estBasis?.feeRate).toBe(0.0002);
+    const fallback = sl();
+    expect(fallback?.est?.feeDefault).toBe(true);
+  });
+
   test('order-attached ratio legs estimated as source fill qty × ratio, label in coin qty (#1045: same basis as editor seeding)', () => {
     const lv = protectionLevels(
       [

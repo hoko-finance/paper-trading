@@ -181,6 +181,7 @@ export const TPSL_SOUND_DEFAULT = true;
 export const DRAFT_RISK_MODES = ['amount', 'costPct'] as const;
 export type DraftRiskMode = (typeof DRAFT_RISK_MODES)[number];
 export const DRAFT_RISK_ENABLED_DEFAULT = false;
+export const DRAFT_RISK_INCLUDE_FEES_DEFAULT = false;
 export const DRAFT_RISK_MODE_DEFAULT: DraftRiskMode = 'amount';
 export const DRAFT_RISK_LOSS_AMOUNT_DEFAULT = 100;
 export const DRAFT_RISK_LOSS_AMOUNT_DECIMALS = 2;
@@ -245,6 +246,7 @@ export const draftRiskPrefs = z.looseObject({
   lossFill: z.enum(DRAFT_RISK_LOSS_FILLS).optional(),
   accountBalance: draftRiskAccountBalance.optional(),
   riskPct: draftRiskRiskPct.optional(),
+  includeFees: z.boolean().optional(),
 });
 export type DraftRiskPrefs = z.infer<typeof draftRiskPrefs>;
 

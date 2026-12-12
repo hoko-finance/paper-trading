@@ -29,6 +29,8 @@ import type {
   Order,
   PerpAccountEligibility,
   PerpAccountSummary,
+  PerpFeeRateInfo,
+  PerpFeeRateQuery,
   PerpLeverageInfo,
   PerpLeverageQuery,
   PerpMaxOpenInfo,
@@ -2367,6 +2369,52 @@ export async function getPerpLeverage(
     return { marginMode: req.marginMode, error: readErrorCode(e) };
   } finally {
     await client.close().catch(() => {});
+  }
+}
+
+const FEE_RATE_TTL_MS = 60 * 60_000;
+
+export async function readTakerFeeRate(
+  client: Pick<PrivateTradingClient, 'getTakerFeeRate'>,
+  ref: InstrumentRef,
+  timeoutMs = READ_TIMEOUT_MS,
+): Promise<number | null> {
+  if (!client.getTakerFeeRate) return null;
+  const r = await withTimeout(client.getTakerFeeRate(ref), timeoutMs);
+  if (r === undefined || !Number.isFinite(r) || r < 0) {
+    throw new Error(`taker fee rate unreadable: ${r}`);
+  }
+  return r;
+}
+
+export async function getPerpFeeRate(
+  userId: string,
+  req: PerpFeeRateQuery,
+): Promise<PerpFeeRateInfo> {
+  const { exchange } = req;
+  if (!isPerpTradeExchange(exchange)) return {};
+  const resolved = await resolveAccount(userId, exchange, req.accountId);
+  if ('ok' in resolved) return {};
+  const { row: account, credentials } = resolved;
+  try {
+    const rate = await cached(
+      ['perp:fee-rate', account.id, req.symbol].join(':'),
+      FEE_RATE_TTL_MS,
+      async () => {
+        const client = privateClient(exchange, credentials);
+        try {
+          return await readTakerFeeRate(client, perpRef(exchange, req.symbol));
+        } finally {
+          await client.close().catch(() => {});
+        }
+      },
+    );
+    return rate === null ? {} : { takerFeeRate: rate };
+  } catch (e) {
+    console.warn(
+      `[perp] fee-rate unavailable account=${account.id} symbol=${req.symbol}: ${e instanceof Error ? e.message : e}`,
+    );
+    return {};
   }
 }
 

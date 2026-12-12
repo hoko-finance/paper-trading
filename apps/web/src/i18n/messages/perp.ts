@@ -146,8 +146,8 @@ export const perp = {
     en: 'Stop loss & size for chart orders',
   },
   'perp-trade-settings-draft-risk-desc': {
-    zh: '开关只管图上还没确认的挂单线；已提交的订单与已有持仓不受影响。市价下单浮窗处于「亏损额」单位时由它接管：图上挂单按浮窗的亏损额定数量，并按止损百分比与盈亏比带止损、止盈。止损金额、止损百分比与盈亏比另被下单表单与市价下单浮窗的「亏损额」数量单位使用。按设定估算，不含手续费与滑点。',
-    en: 'The switch only affects draft order lines on the chart before you confirm them — not submitted orders or open positions. When the market order bar is on the Loss unit, it takes over: chart orders are sized from its loss and carry a stop at Stop % and a take profit at the reward:risk. Loss amount, Stop % and reward:risk are also what the order form and the market order bar use for the Loss size unit. Estimates exclude fees and slippage.',
+    zh: '开关只管图上还没确认的挂单线；已提交的订单与已有持仓不受影响。市价下单浮窗处于「亏损额」单位时由它接管：图上挂单按浮窗的亏损额定数量，并按止损百分比与盈亏比带止损、止盈。止损金额、止损百分比与盈亏比另被下单表单与市价下单浮窗的「亏损额」数量单位使用。按设定估算，不含滑点；手续费是否计入看下面的「止损亏损额含手续费」。',
+    en: 'The switch only affects draft order lines on the chart before you confirm them — not submitted orders or open positions. When the market order bar is on the Loss unit, it takes over: chart orders are sized from its loss and carry a stop at Stop % and a take profit at the reward:risk. Loss amount, Stop % and reward:risk are also what the order form and the market order bar use for the Loss size unit. Estimates exclude slippage; whether fees count is the “Loss includes fees” switch below.',
   },
   'perp-trade-settings-draft-risk-enabled': {
     zh: '自动带出止损与仓位',
@@ -156,6 +156,14 @@ export const perp = {
   'perp-trade-settings-draft-risk-enabled-hint': {
     zh: '开启后，从待确认的挂单线拖出止盈时，按下面的设置带出止损；按止损金额时还会算出仓位大小',
     en: 'When on, dragging a take profit out of a draft order line places the stop loss from the settings below; with Loss amount it also sizes the order',
+  },
+  'perp-trade-settings-draft-risk-include-fees': {
+    zh: '止损亏损额含手续费',
+    en: 'Loss includes fees',
+  },
+  'perp-trade-settings-draft-risk-include-fees-hint': {
+    zh: '开启后，按亏损额算仓位时把开仓、平仓两笔手续费（都按你账户在该合约上的吃单费率）一并算进亏损额：打到止损时总亏损约等于设定值，仓位相应小一点。作用于图上挂单线的止损金额、图上挂单与下单表单 / 市价下单浮窗的「亏损额」单位。读不到账户费率时按交易所默认档估。滑点不计。',
+    en: 'When on, sizing from a loss amount also pays the opening and closing fees (both at your account’s taker rate on that contract) out of the amount, so a filled stop loses about what you set and the size comes out a little smaller. Applies to the draft line’s Loss amount, chart orders and the Loss size unit of the order form and market order bar. If your rate can’t be read, the exchange’s default tier is used. Slippage isn’t counted.',
   },
   'perp-trade-settings-draft-risk-mode': {
     zh: '止损方式',
@@ -1449,8 +1457,8 @@ export const perp = {
     en: 'Order by loss ({quote})',
   },
   'perp-loss-unit-hint': {
-    zh: '填止损触发时亏多少（不含手续费与滑点）；止损按止损百分比、止盈按盈亏比随单挂上',
-    en: 'Enter how much the stop may lose (excluding fees and slippage); a stop at Stop % and a take profit at the reward:risk are attached',
+    zh: '填止损触发时亏多少（不含滑点，手续费按交易设置）；止损按止损百分比、止盈按盈亏比随单挂上',
+    en: 'Enter how much the stop may lose (excluding slippage; fees per Trade settings); a stop at Stop % and a take profit at the reward:risk are attached',
   },
   'perp-loss-reduce-only': {
     zh: '按亏损额下单只用于开仓；只减仓请换成数量单位',
@@ -1495,8 +1503,8 @@ export const perp = {
     en: 'Couldn’t set up the stop and take profit, so nothing was ordered: {v0}',
   },
   'perp-loss-qty-tip-v0-v1-v2': {
-    zh: '止损触发时亏多少，不含手续费与滑点。默认取交易设置的止损金额 {v0}；止损按止损百分比 {v1}、止盈按盈亏比 {v2} 随单挂上，都可在交易设置里修改',
-    en: 'How much you lose when the stop triggers, excluding fees and slippage. Defaults to the trade settings’ Loss amount, {v0}; a stop at Stop % {v1} and a take profit at reward:risk {v2} are attached. Change them in Trade settings',
+    zh: '止损触发时亏多少，不含滑点，手续费按交易设置「止损亏损额含手续费」。默认取交易设置的止损金额 {v0}；止损按止损百分比 {v1}、止盈按盈亏比 {v2} 随单挂上，都可在交易设置里修改',
+    en: 'How much you lose when the stop triggers, excluding slippage; fees count if Trade settings’ “Loss includes fees” is on. Defaults to the trade settings’ Loss amount, {v0}; a stop at Stop % {v1} and a take profit at reward:risk {v2} are attached. Change them in Trade settings',
   },
   'perp-quick-loss-amount-v0': {
     zh: '亏损 {v0}（止损触发时）',
@@ -2498,8 +2506,8 @@ export const perp = {
     en: 'Size {v0}',
   },
   'perp-chart-draft-risk-sized-v0-v1': {
-    zh: '数量 {v0} 按止损金额 {v1} 计算（不含手续费与滑点）',
-    en: 'Size {v0} sized from the {v1} loss amount (fees and slippage not included)',
+    zh: '数量 {v0} 按止损金额 {v1} 计算（不含滑点，手续费按交易设置）',
+    en: 'Size {v0} sized from the {v1} loss amount (slippage not included; fees per Trade settings)',
   },
   'perp-chart-draft-risk-below-min-v0-v1': {
     zh: '按止损金额算出的数量 {v0} 低于最小下单量 {v1}，不能确认。请把止损放近，或调大止损金额',
@@ -2637,8 +2645,8 @@ export const perp = {
     en: 'The draft line has no stop or take profit: {v0}',
   },
   'perp-chart-pick-loss-hint': {
-    zh: '市价下单浮窗是「亏损额」单位：数量按亏损额与止损距离算出，止损按止损百分比、止盈按盈亏比随单挂上（不含手续费与滑点）',
-    en: 'The market order bar is on the Loss unit: the size is worked out from the loss and the stop distance, with a stop at Stop % and a take profit at the reward:risk attached (fees and slippage excluded)',
+    zh: '市价下单浮窗是「亏损额」单位：数量按亏损额与止损距离算出，止损按止损百分比、止盈按盈亏比随单挂上（不含滑点，手续费按交易设置）',
+    en: 'The market order bar is on the Loss unit: the size is worked out from the loss and the stop distance, with a stop at Stop % and a take profit at the reward:risk attached (slippage excluded; fees per Trade settings)',
   },
   'perp-chart-pick-loss-platform-tpsl': {
     zh: 'Bitget 的计划委托不能随单带止盈止损：成交后由 Hoko 平台挂上，成交到挂上之间有短暂空窗',

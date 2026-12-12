@@ -81,6 +81,7 @@ export function ChartPositionMarket({
           sizing: { lossAmount: tool.lossAmount },
           leverage: lev,
           grid: { lotSize, qtyDp },
+          feeRate: sizing.lossFeeRate,
         })
       : undefined;
   const qty = state?.qty;

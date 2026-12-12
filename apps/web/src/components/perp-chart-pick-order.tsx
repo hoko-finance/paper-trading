@@ -142,6 +142,7 @@ export function ChartPickOrder({
           sizing: pick.risk,
           leverage: lev,
           grid: { lotSize: sizing.lotSize, qtyDp },
+          feeRate: sizing.lossFeeRate,
         })
       : undefined;
   const riskQty = riskState?.qty;
@@ -165,6 +166,7 @@ export function ChartPickOrder({
         loss: pickLoss,
         lotSize: sizing.lotSize,
         qtyDp,
+        feeRate: sizing.lossFeeRate,
       })
     : undefined;
   const lossLegs =

@@ -3,6 +3,7 @@ import {
   DRAFT_RISK_ACCOUNT_BALANCE_DEFAULT,
   DRAFT_RISK_COST_PCT_DEFAULT,
   DRAFT_RISK_ENABLED_DEFAULT,
+  DRAFT_RISK_INCLUDE_FEES_DEFAULT,
   DRAFT_RISK_LOSS_AMOUNT_DECIMALS,
   DRAFT_RISK_LOSS_AMOUNT_DEFAULT,
   DRAFT_RISK_LOSS_FILL_DEFAULT,
@@ -83,6 +84,7 @@ export type ResolvedDraftRisk = {
   lossAmount: number;
   costPct: number;
   rewardRisk: number;
+  includeFees: boolean;
 };
 
 export function draftRiskOf(doc: TradePrefsDoc): ResolvedDraftRisk {
@@ -93,6 +95,7 @@ export function draftRiskOf(doc: TradePrefsDoc): ResolvedDraftRisk {
     lossAmount: d?.lossAmount ?? DRAFT_RISK_LOSS_AMOUNT_DEFAULT,
     costPct: d?.costPct ?? DRAFT_RISK_COST_PCT_DEFAULT,
     rewardRisk: d?.rewardRisk ?? DRAFT_RISK_REWARD_RISK_DEFAULT,
+    includeFees: d?.includeFees ?? DRAFT_RISK_INCLUDE_FEES_DEFAULT,
   };
 }
 

@@ -26,6 +26,7 @@ export declare function riskSizedQty(args: {
     anchor: number;
     sl: number;
     grid: QtyGrid;
+    feeRate?: number | undefined;
 }): string;
 export declare function draftLiquidationPrice(side: 'buy' | 'sell', anchor: number, leverage: number): number | undefined;
 export declare function slBeyondLiquidation(side: 'buy' | 'sell', sl: number, liquidation: number | undefined): boolean;
@@ -41,6 +42,7 @@ export declare function draftRiskState(args: {
     sizing: DraftRiskSizing | undefined;
     leverage: number;
     grid: QtyGrid | undefined;
+    feeRate?: number | undefined;
 }): DraftRiskState;
 export declare function draftRiskBlock(args: {
     state: DraftRiskState;
@@ -62,6 +64,7 @@ export declare function overMarginBand(args: {
     lossAmount: number;
     maxQty: number;
     lotSize: number;
+    feeRate?: number | undefined;
 }): {
     from: number;
     to: number;

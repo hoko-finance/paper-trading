@@ -14,6 +14,7 @@ import {
   leverageTelemetry,
   perpSideFlatAfterClose,
   planReverseLeg,
+  readTakerFeeRate,
   replayCloseConflicts,
   selectPerpCloseConflicts,
   selectPerpClosePosition,
@@ -571,5 +572,47 @@ describe('perpSideFlatAfterClose (#1588: a full close reads the side back)', () 
     expect(perpSideFlatAfterClose({ ...base, filled: false, after: [] })).toBe(
       false,
     );
+  });
+});
+
+describe('readTakerFeeRate', () => {
+  const ref = {
+    exchange: 'okx',
+    marketType: 'perp',
+    symbol: 'BTC-USDT',
+  } as const;
+
+  test('the adapter rate is passed through', async () => {
+    const client = { getTakerFeeRate: async () => 0.0004 };
+    expect(await readTakerFeeRate(client, ref)).toBe(0.0004);
+  });
+
+  test('a 0 rate the exchange really reports (kickbacks floored) stays 0', async () => {
+    const client = { getTakerFeeRate: async () => 0 };
+    expect(await readTakerFeeRate(client, ref)).toBe(0);
+  });
+
+  test('exchange without the read: null (not an error, cacheable)', async () => {
+    expect(await readTakerFeeRate({}, ref)).toBeNull();
+  });
+
+  test('undefined / NaN / negative from the adapter: throws, never 0', async () => {
+    for (const v of [undefined, Number.NaN, -0.0002]) {
+      const client = { getTakerFeeRate: async () => v };
+      await expect(readTakerFeeRate(client, ref)).rejects.toThrow();
+    }
+  });
+
+  test('upstream error and timeout: throw', async () => {
+    const failing = {
+      getTakerFeeRate: async (): Promise<number | undefined> => {
+        throw new Error('50001');
+      },
+    };
+    await expect(readTakerFeeRate(failing, ref)).rejects.toThrow('50001');
+    const hanging = {
+      getTakerFeeRate: () => new Promise<number | undefined>(() => {}),
+    };
+    await expect(readTakerFeeRate(hanging, ref, 10)).rejects.toThrow();
   });
 });

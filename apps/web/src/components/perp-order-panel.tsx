@@ -70,6 +70,7 @@ import { useNeedsConfirm } from '@/lib/confirm-prefs';
 import { useExchangeAccounts } from '@/lib/exchange-accounts';
 import { exchangeName } from '@/lib/exchanges';
 import { floorToStep, snapToStep } from '@/lib/grid';
+import { useLossFeeRate } from '@/lib/loss-fee-rate';
 import {
   PERP_BBO_REFS,
   type PerpBboRef,
@@ -787,6 +788,7 @@ export function PerpOrderPanel({
     rewardRisk,
     lossAmount: defaultLoss,
   } = useDraftRisk();
+  const lossFeeRate = useLossFeeRate(exchange, symbol);
   const createStop = useCreatePerpAdhocTemplate();
   const [stopBuilding, setStopBuilding] = useState<'buy' | 'sell'>();
   const [stopPctSettingsOpen, setStopPctSettingsOpen] = useState(false);
@@ -1053,6 +1055,7 @@ export function PerpOrderPanel({
     contractMultiplier,
     stopPct,
     lossPrice: Math.min(lossAnchor.buy, lossAnchor.sell),
+    ...(lossFeeRate !== undefined ? { feeRate: lossFeeRate } : {}),
   };
   const qtyUnits = useMemo(
     () => availablePerpQtyUnits({ exchange, contractMultiplier, tradFi }),
@@ -1074,6 +1077,7 @@ export function PerpOrderPanel({
     qtyDp,
     stopPct,
     lossPrice: lossAnchor,
+    ...(lossFeeRate !== undefined ? { feeRate: lossFeeRate } : {}),
   };
   const baseQtyFor = (side: 'buy' | 'sell') =>
     perpOrderBaseQty(qtyParams, side);
@@ -1231,7 +1235,7 @@ export function PerpOrderPanel({
     marginMode,
     leverage,
     templateId,
-    lossUnit ? `${stopPct}:${rewardRisk}` : undefined,
+    lossUnit ? `${stopPct}:${rewardRisk}:${lossFeeRate ?? ''}` : undefined,
     reducing,
     ttlMinutes,
   ]);

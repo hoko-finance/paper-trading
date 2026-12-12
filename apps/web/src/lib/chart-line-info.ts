@@ -173,6 +173,7 @@ export function orderGroupInfo(
   positions: readonly PerpPanelPosition[],
   ref: number | undefined,
   exchange: string,
+  feeRate?: number,
 ): OrderGroupInfo | undefined {
   const first = orders[0];
   const price = num(first?.price);
@@ -204,6 +205,7 @@ export function orderGroupInfo(
     price,
     positions,
     exchange,
+    feeRate,
   );
   const distance = distanceFrom(price, ref);
   return {
@@ -227,6 +229,7 @@ function groupEffect(
   price: number,
   positions: readonly PerpPanelPosition[],
   exchange: string,
+  feeRate: number | undefined,
 ): OrderEffect | undefined {
   const first = orders[0];
   if (!first || kind === undefined || !(remaining > 0)) return undefined;
@@ -244,6 +247,7 @@ function groupEffect(
       quantity: remaining,
       positionQuantity: Number(pos.quantity),
       marginUsed: num(pos.marginUsed),
+      feeRate,
       exchange,
     });
     return est ? { kind: 'close', est } : undefined;
@@ -322,6 +326,7 @@ export function planOrderInfo(
   positions: readonly PerpPanelPosition[],
   ref: number | undefined,
   exchange: string,
+  feeRate?: number,
 ): PlanOrderInfo | undefined {
   const trigger = num(p.triggerPrice);
   const quantity = num(p.quantity);
@@ -352,6 +357,7 @@ export function planOrderInfo(
           fillPrice,
           positions,
           exchange,
+          feeRate,
         );
   const distance = distanceFrom(trigger, ref);
   return {

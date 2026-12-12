@@ -480,6 +480,7 @@ function positionWho(
 export interface ProtectionDetails {
   exchangeSide?: readonly PerpPlanOrder[] | undefined;
   platformSide?: readonly ConditionalOrderView[] | undefined;
+  feeRate?: number | undefined;
 }
 
 interface ProtectionLine {
@@ -597,6 +598,7 @@ export function protectionLevels(
                 quantity: l.qty,
                 positionQuantity: positionQty,
                 marginUsed: Number(position.marginUsed) || undefined,
+                feeRate: details.feeRate,
                 exchange: position.ref.exchange,
               };
         const est = estBasis

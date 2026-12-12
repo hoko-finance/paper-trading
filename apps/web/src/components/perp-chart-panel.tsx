@@ -51,6 +51,7 @@ import {
   usePerpOpenOrders,
   usePerpPositions,
   usePerpReplayHistory,
+  usePerpTakerFeeRate,
 } from '@/lib/perp-orders';
 import { alertEnvOf } from '@/lib/price-alerts/chart';
 import { decimalsOf, fmtPrice } from '@/lib/price-format';
@@ -260,6 +261,7 @@ export function useChartOverlayData(
   const ordersQ = usePerpOpenOrders(exchange);
   const fillsQ = usePerpFills(exchange, symbol);
   const triggersQ = useActivityTriggerOrders('perp');
+  const feeRate = usePerpTakerFeeRate(exchange, symbol);
   const accountId = useTradeAccountId(exchange);
   const positions = useMemo(
     () =>
@@ -296,10 +298,12 @@ export function useChartOverlayData(
       protectionLevels(positions, {
         exchangeSide: triggersQ.data?.exchangeSide,
         platformSide: triggersQ.data?.platformSide,
+        feeRate,
       }),
-    [positions, triggersQ.data],
+    [positions, triggersQ.data, feeRate],
   );
   return {
+    feeRate,
     position,
     positions,
     positionsStale: positionsQ.isRefetchError,
@@ -397,6 +401,7 @@ function PerpBasicChart({
       />
     ) : null;
   const {
+    feeRate,
     position,
     positions,
     positionsStale,
@@ -528,6 +533,7 @@ function PerpBasicChart({
       available: draftSizing.available,
       base: draftSizing.base,
       quote: draftSizing.quote,
+      feeRate: draftSizing.lossFeeRate,
     },
   });
   const draftRiskPrefs = useDraftRisk();
@@ -620,6 +626,7 @@ function PerpBasicChart({
         ? Number(draftTpsl.riskQty) || undefined
         : draftQty,
     exchange,
+    feeRate,
     tick,
     slippagePct,
     band,
@@ -672,6 +679,7 @@ function PerpBasicChart({
             rewardRisk: draftRiskPrefs.rewardRisk,
             lotSize: pickLot,
             qtyDp: pickLotDp,
+            feeRate: draftSizing.lossFeeRate,
           });
           const amount = `${pickLoss} ${pickQuote}`;
           return plan && plan.quantity > 0
@@ -728,6 +736,7 @@ function PerpBasicChart({
             anchor,
             sl: tool.stop,
             grid: { lotSize: pickLot, qtyDp: pickLotDp },
+            feeRate: draftSizing.lossFeeRate,
           })
         : '';
     return Number(q) > 0
@@ -805,6 +814,7 @@ function PerpBasicChart({
   };
   const trading = useChartTrading({
     exchange,
+    feeRate,
     simulated,
     base,
     tick,
@@ -887,6 +897,7 @@ function PerpBasicChart({
   );
   const tpslDrag = useChartTpslDrag({
     exchange,
+    feeRate,
     tick,
     positions: trackPositions,
     protection,
@@ -943,6 +954,7 @@ function PerpBasicChart({
     plans: layers.orders ? planOrders : NO_PLANS,
     positions,
     exchange,
+    feeRate,
     tick,
     base,
   });

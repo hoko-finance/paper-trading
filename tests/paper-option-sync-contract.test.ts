@@ -39,8 +39,39 @@ const ACC = '00000000-0000-4000-8000-000000200012';
 const BUY_ROW = '00000000-0000-4000-8000-000000200013';
 const SELL_ROW = '00000000-0000-4000-8000-000000200014';
 const ACC2 = '00000000-0000-4000-8000-000000200015';
-const SYMBOL = 'BTC-26FEB27-61000-C';
-const EXPIRED = 'BTC-04DEC26-40000-C';
+const DAY_MS = 86_400_000;
+const MONTHS = [
+  'JAN',
+  'FEB',
+  'MAR',
+  'APR',
+  'MAY',
+  'JUN',
+  'JUL',
+  'AUG',
+  'SEP',
+  'OCT',
+  'NOV',
+  'DEC',
+] as const;
+function expirySegment(ts: number): string {
+  const d = new Date(ts);
+  return [
+    String(d.getUTCDate()).padStart(2, '0'),
+    MONTHS[d.getUTCMonth()],
+    String(d.getUTCFullYear() % 100).padStart(2, '0'),
+  ].join('');
+}
+const T0 = Date.now();
+const today0800 = Date.UTC(
+  new Date(T0).getUTCFullYear(),
+  new Date(T0).getUTCMonth(),
+  new Date(T0).getUTCDate(),
+  8,
+);
+const EXPIRED_TS = today0800 <= T0 ? today0800 : today0800 - DAY_MS;
+const SYMBOL = `BTC-${expirySegment(today0800 + 90 * DAY_MS)}-61000-C`;
+const EXPIRED = `BTC-${expirySegment(EXPIRED_TS)}-40000-C`;
 const ref = {
   exchange: 'okx' as const,
   marketType: 'option' as const,
@@ -315,7 +346,7 @@ describe.skipIf(!DB_UP)('paper venue → syncOptionActivity (#2000)', () => {
         source: 'okx',
         symbol: EXPIRED,
         deliveryPrice: 50_000,
-        now: Date.UTC(2026, 11, 4, 8),
+        now: EXPIRED_TS,
       }),
     );
     expect(settled.settlement?.gross).toBe(0.4);

@@ -29,6 +29,8 @@ import {
   orderBook,
   perpAccountSummary,
   perpContract,
+  perpFeeRateInfo,
+  perpFeeRateQuery,
   perpFillsResult,
   perpInflightProtectionSetConflict,
   perpInflightProtectionSetReceipt,
@@ -101,6 +103,7 @@ import {
   chasePerpOrder,
   closePerpPosition,
   getPerpAccountSummary,
+  getPerpFeeRate,
   getPerpLeverage,
   getPerpMaxOpen,
   placePerpOrder,
@@ -852,6 +855,20 @@ const maxOpenRoute = createRoute({
       description:
         '按给定保证金模式/委托类型/价格/多空杠杆的最大可开量（base 计）。某边缺省 = 问不出来',
       content: { 'application/json': { schema: perpMaxOpenInfo } },
+    },
+  },
+});
+
+const feeRateRoute = createRoute({
+  method: 'get',
+  path: '/fee-rate',
+  middleware: [requireAuth, accountReadRateLimit] as const,
+  request: { query: perpFeeRateQuery },
+  responses: {
+    200: {
+      description:
+        '该账户在此合约上的 taker 费率（小数，正数 = 收费）。takerFeeRate 缺省 = 没读到，前端按默认费率估',
+      content: { 'application/json': { schema: perpFeeRateInfo } },
     },
   },
 });
@@ -1816,6 +1833,10 @@ export const perpsRoutes = router
   .openapi(maxOpenRoute, async (c) => {
     const user = await ensureUser(c.get('privyDid'));
     return c.json(await getPerpMaxOpen(user.id, c.req.valid('query')), 200);
+  })
+  .openapi(feeRateRoute, async (c) => {
+    const user = await ensureUser(c.get('privyDid'));
+    return c.json(await getPerpFeeRate(user.id, c.req.valid('query')), 200);
   })
   .openapi(leverageRoute, async (c) => {
     const user = await ensureUser(c.get('privyDid'));

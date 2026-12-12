@@ -884,6 +884,18 @@ export const perpLeverageInfo = z.object({
 });
 export type PerpLeverageInfo = z.infer<typeof perpLeverageInfo>;
 
+export const perpFeeRateQuery = z.object({
+  exchange: exchangeId,
+  accountId: tradeAccountId,
+  symbol: perpSymbol,
+});
+export type PerpFeeRateQuery = z.infer<typeof perpFeeRateQuery>;
+
+export const perpFeeRateInfo = z.object({
+  takerFeeRate: z.number().nonnegative().optional(),
+});
+export type PerpFeeRateInfo = z.infer<typeof perpFeeRateInfo>;
+
 export const perpMaxOpenRequest = z.object({
   exchange: exchangeId,
   accountId: tradeAccountId,

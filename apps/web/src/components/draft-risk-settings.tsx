@@ -91,6 +91,18 @@ export function DraftRiskSettings({ id }: { id: string }) {
         </ToggleGroup>
       </div>
       <LossAmountRows id={id} lossAmount={risk.lossAmount} />
+      <div className='flex items-center justify-between gap-4 py-3'>
+        <SettingLabel
+          htmlFor={`${id}-fees`}
+          label={t('perp-trade-settings-draft-risk-include-fees')}
+          help={t('perp-trade-settings-draft-risk-include-fees-hint')}
+        />
+        <Switch
+          id={`${id}-fees`}
+          checked={risk.includeFees}
+          onCheckedChange={(on) => updateDraftRisk({ includeFees: on })}
+        />
+      </div>
       <NumberSettingRow
         id={`${id}-stop`}
         label={t('perp-trade-settings-draft-risk-mode-stop-pct')}

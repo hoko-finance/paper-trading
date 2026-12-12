@@ -56,6 +56,7 @@ export declare function dragPreviewLine(args: {
     position: DragPosition;
     tick: string | undefined;
     opposite?: readonly number[];
+    feeRate?: number | undefined;
 }): OrderLineDraw;
 export declare function dragLineKey(who: string, leg: DragLeg): string;
 export declare function refPriceOf(p: {

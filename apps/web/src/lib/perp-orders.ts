@@ -1776,6 +1776,34 @@ export function useSwitchPerpAccountMode() {
   });
 }
 
+export function usePerpTakerFeeRate(
+  exchange: ExchangeId | undefined,
+  symbol: string,
+): number | undefined {
+  const accountId = useTradeAccountId(exchange);
+  const q = useQuery({
+    queryKey: ['perp-fee-rate', exchange, accountId, symbol],
+    queryFn: async ({ signal }) => {
+      const res = await api.perps['fee-rate'].$get(
+        {
+          query: {
+            exchange: exchange as ExchangeId,
+            ...(accountId ? { accountId } : {}),
+            symbol,
+          },
+        },
+        queryInit(signal),
+      );
+      if (!res.ok) return {};
+      return res.json();
+    },
+    enabled: exchange !== undefined && symbol !== '',
+    staleTime: 60 * 60_000,
+    retry: false,
+  });
+  return q.data?.takerFeeRate;
+}
+
 export function usePerpLeverageInfo(
   exchange: ExchangeId | undefined,
   symbol: string,

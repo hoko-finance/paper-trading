@@ -24,6 +24,7 @@ export function useChartDraftSlCost({
   draft,
   qty,
   exchange,
+  feeRate,
   tick,
   slippagePct,
   band,
@@ -32,6 +33,7 @@ export function useChartDraftSlCost({
   draft: ChartPick | undefined;
   qty: number | undefined;
   exchange: string | undefined;
+  feeRate?: number | undefined;
   tick: string | undefined;
   slippagePct: number;
   band: PriceBand | undefined;
@@ -53,12 +55,13 @@ export function useChartDraftSlCost({
             sl: Number(sl),
             qty,
             exchange,
+            feeRate,
             tick,
             slippagePct,
             band,
           })
         : undefined,
-    [draft, sl, qty, exchange, tick, slippagePct, band],
+    [draft, sl, qty, exchange, feeRate, tick, slippagePct, band],
   );
   const ref = at ? draftLegOfKey(at.key) : undefined;
   const tier =
@@ -74,6 +77,7 @@ export function useChartDraftSlCost({
           ratio: Number(tier.ratio),
           qty,
           exchange,
+          feeRate,
           tick,
           slippagePct,
           band,

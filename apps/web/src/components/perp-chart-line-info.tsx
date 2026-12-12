@@ -553,12 +553,15 @@ export function useChartPlanInfo({
   plans,
   positions,
   exchange,
+  feeRate,
   tick,
   base,
 }: {
   plans: readonly PerpPlanOrder[];
   positions: readonly PerpPanelPosition[];
   exchange: ExchangeId | undefined;
+  feeRate?: number | undefined;
+
   tick: string | undefined;
   base: string;
 }): {
@@ -582,7 +585,7 @@ export function useChartPlanInfo({
   const rowsFor = (key: string, ref?: number) => {
     const p = planOf(key);
     if (!p || !exchange) return undefined;
-    const info = planOrderInfo(p, positions, ref, exchange);
+    const info = planOrderInfo(p, positions, ref, exchange, feeRate);
     if (!info) return undefined;
     return (
       <PlanInfoRows

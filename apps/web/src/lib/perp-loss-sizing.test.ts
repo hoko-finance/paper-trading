@@ -5,6 +5,7 @@ import {
   lossLegsBlock,
   lossLegsBlockText,
   lossMoveText,
+  lossPerUnit,
   lossPickLegs,
   lossPickPlan,
   lossSideOutline,
@@ -12,6 +13,7 @@ import {
   lossStopTemplate,
   lossTpChangePct,
   orderStopPlan,
+  perpLossForQuantity,
   perpQuantityForLoss,
 } from './perp-loss-sizing';
 import { perpOrderQty } from './perp-order-qty';
@@ -605,5 +607,64 @@ describe('the order form sizes each side at the server’s anchor (#1976)', () =
     expect(lossPrice.sell).toBe(95_000);
     expect(lossPrice.buy).toBe(94_000);
     expect(perpOrderQty(params, 'sell')).toBe(0.0042);
+  });
+});
+
+describe('fee-inclusive loss (#2226): open + close at the taker rate', () => {
+  test('lossPerUnit: move + entry × f + stop × f; no rate = the move', () => {
+    expect(lossPerUnit(50_000, 49_000)).toBe(1_000);
+    expect(lossPerUnit(50_000, 49_000, 0.0005)).toBeCloseTo(1_049.5);
+    expect(lossPerUnit(50_000, 51_000, 0.0005)).toBeCloseTo(1_050.5);
+    expect(lossPerUnit(50_000, 50_000, 0.0005)).toBe(0);
+  });
+
+  test('the loss unit: size ↔ loss round-trips, fees counted at the higher (short) stop', () => {
+    const plain = perpQuantityForLoss({ loss: 10, ...ISSUE });
+    const fee = perpQuantityForLoss({ loss: 10, ...ISSUE, feeRate: 0.0005 });
+    expect(fee).toBeLessThan(plain);
+    expect(fee).toBeCloseTo(10 / (1_275 + (51_000 + 52_275) * 0.0005), 10);
+    expect(
+      perpLossForQuantity({ quantity: fee, ...ISSUE, feeRate: 0.0005 }),
+    ).toBeCloseTo(10, 9);
+    expect(
+      perpOrderQty(
+        {
+          value: 10,
+          unit: 'loss',
+          ...ISSUE,
+          contractMultiplier: 1,
+          leverage: { long: 20, short: 20 },
+          lotSize: 0,
+          qtyDp: 8,
+          feeRate: 0.0005,
+        },
+        'buy',
+      ),
+    ).toBeCloseTo(fee, 10);
+  });
+
+  test('a chart pick sized by the loss pays both fees out of it', () => {
+    const args = {
+      side: 'buy' as const,
+      kind: 'limit' as const,
+      price: 50_000,
+      loss: 10,
+      leverage: 20,
+      stopPct: 50,
+      rewardRisk: 2,
+      lotSize: 0,
+      qtyDp: 8,
+    };
+    const plain = lossPickPlan(args);
+    const fee = lossPickPlan({ ...args, feeRate: 0.0005 });
+    expect(plain && fee).toBeTruthy();
+    if (!plain || !fee) return;
+    const total =
+      fee.quantity * (fee.anchor - fee.stop) +
+      fee.quantity * (fee.anchor + fee.stop) * 0.0005;
+    expect(total).toBeCloseTo(10, 9);
+    expect(fee.quantity).toBeLessThan(plain.quantity);
+    expect(fee.stop).toBe(plain.stop);
+    expect(fee.tp).toBe(plain.tp);
   });
 });

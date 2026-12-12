@@ -15,6 +15,7 @@ export interface PerpOrderQtyParams {
   lotSize: number;
   qtyDp: number;
   stopPct?: number;
+  feeRate?: number;
   lossPrice?: { buy: number; sell: number };
 }
 
@@ -38,6 +39,7 @@ export function perpOrderBaseQty(
     contractMultiplier: params.contractMultiplier,
     leverage: perpLeverageFor(params.leverage, side),
     ...(params.stopPct !== undefined ? { stopPct: params.stopPct } : {}),
+    ...(params.feeRate !== undefined ? { feeRate: params.feeRate } : {}),
     ...(params.lossPrice ? { lossPrice: params.lossPrice[side] } : {}),
   });
 }

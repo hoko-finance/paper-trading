@@ -42,15 +42,42 @@ export function lossStopDistance(
   return sl === undefined ? 0 : price - sl;
 }
 
+export function lossPerUnit(
+  entry: number,
+  stop: number,
+  feeRate?: number,
+): number {
+  const move = Math.abs(entry - stop);
+  if (!(move > 0)) return 0;
+  const f = feeRate !== undefined && feeRate > 0 ? feeRate : 0;
+  return move + (entry + stop) * f;
+}
+
+function unitLossPerUnit(
+  price: number,
+  leverage: number,
+  stopPct: number,
+  feeRate: number | undefined,
+): number {
+  const d = lossStopDistance(price, leverage, stopPct);
+  return d > 0 ? lossPerUnit(price, price + d, feeRate) : 0;
+}
+
 export function perpQuantityForLoss(args: {
   loss: number;
   price: number;
   leverage: number;
   stopPct: number;
+  feeRate?: number | undefined;
 }): number {
   if (!(args.loss > 0)) return 0;
-  const d = lossStopDistance(args.price, args.leverage, args.stopPct);
-  return d > 0 ? args.loss / d : 0;
+  const per = unitLossPerUnit(
+    args.price,
+    args.leverage,
+    args.stopPct,
+    args.feeRate,
+  );
+  return per > 0 ? args.loss / per : 0;
 }
 
 export function perpLossForQuantity(args: {
@@ -58,10 +85,12 @@ export function perpLossForQuantity(args: {
   price: number;
   leverage: number;
   stopPct: number;
+  feeRate?: number | undefined;
 }): number {
   if (!(args.quantity > 0)) return 0;
   return (
-    args.quantity * lossStopDistance(args.price, args.leverage, args.stopPct)
+    args.quantity *
+    unitLossPerUnit(args.price, args.leverage, args.stopPct, args.feeRate)
   );
 }
 
@@ -299,12 +328,19 @@ export function lossPickLegs(args: LossPickOrder): LossPickLegs | undefined {
 }
 
 export function lossPickPlan(
-  args: LossPickOrder & { loss: number; lotSize: number; qtyDp: number },
+  args: LossPickOrder & {
+    loss: number;
+    lotSize: number;
+    qtyDp: number;
+    feeRate?: number | undefined;
+  },
 ): LossPick | undefined {
   if (!(args.loss > 0)) return undefined;
   const legs = lossPickLegs(args);
   if (!legs) return undefined;
-  const raw = args.loss / ((legs.anchor * legs.slPct) / 100);
+  const per = lossPerUnit(legs.anchor, legs.stop, args.feeRate);
+  if (!(per > 0)) return undefined;
+  const raw = args.loss / per;
   const quantity =
     args.lotSize > 0 ? floorToStep(raw, args.lotSize, args.qtyDp) : raw;
   return { ...legs, quantity: quantity > 0 ? quantity : 0 };

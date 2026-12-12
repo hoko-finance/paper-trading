@@ -116,6 +116,7 @@ const PRESET_ROWS: readonly MessageKey[] = [
   'perp-trade-settings-draft-risk-loss-fill',
   'perp-trade-settings-draft-risk-mode-amount',
   'perp-trade-settings-draft-risk-actual-risk',
+  'perp-trade-settings-draft-risk-include-fees',
   'perp-trade-settings-draft-risk-mode-stop-pct',
   'perp-trade-settings-draft-risk-reward-risk',
   'perp-chart-split-ratio',

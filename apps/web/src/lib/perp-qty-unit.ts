@@ -21,6 +21,7 @@ export interface PerpQtyUnitContext {
   leverage?: number;
   stopPct?: number;
   lossPrice?: number;
+  feeRate?: number;
 }
 
 export function isTradFiUnderlying(params: {
@@ -130,6 +131,7 @@ export function toPerpBaseQty(
         price: ctx.lossPrice ?? ctx.price,
         leverage: ctx.leverage ?? 0,
         stopPct: ctx.stopPct ?? 0,
+        feeRate: ctx.feeRate,
       });
   }
 }
@@ -160,6 +162,7 @@ export function fromPerpBaseQty(
         price: ctx.lossPrice ?? ctx.price,
         leverage: ctx.leverage ?? 0,
         stopPct: ctx.stopPct ?? 0,
+        feeRate: ctx.feeRate,
       });
   }
 }

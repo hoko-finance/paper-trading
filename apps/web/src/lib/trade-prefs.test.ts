@@ -164,6 +164,7 @@ describe('draftRisk: chart draft order stop-loss & sizing preset (#1818)', () =>
       lossAmount: 100,
       costPct: 50,
       rewardRisk: 2,
+      includeFees: false,
     });
     expect(draftRiskOf({ draftRisk: {} })).toEqual(
       draftRiskOf(EMPTY_TRADE_PREFS),
@@ -179,6 +180,7 @@ describe('draftRisk: chart draft order stop-loss & sizing preset (#1818)', () =>
       lossAmount: 100,
       costPct: 50,
       rewardRisk: 1.5,
+      includeFees: false,
     });
   });
 
@@ -192,6 +194,7 @@ describe('draftRisk: chart draft order stop-loss & sizing preset (#1818)', () =>
       lossAmount: 100,
       costPct: 30,
       rewardRisk: 2,
+      includeFees: false,
     });
     const stored: TradePrefsDoc = {
       slippagePct: 0.5,

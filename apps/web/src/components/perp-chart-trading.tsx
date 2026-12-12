@@ -78,6 +78,7 @@ interface TpslAsk {
 
 export function useChartTrading({
   exchange,
+  feeRate,
   simulated,
   base,
   tick,
@@ -90,6 +91,7 @@ export function useChartTrading({
   ordersStale = false,
 }: {
   exchange: ExchangeId | undefined;
+  feeRate?: number | undefined;
   simulated: boolean | undefined;
   base: string;
   tick: string | undefined;
@@ -736,7 +738,7 @@ export function useChartTrading({
       return o ? [o] : [];
     });
     const info = exchange
-      ? orderGroupInfo(orders, positions, ref, exchange)
+      ? orderGroupInfo(orders, positions, ref, exchange, feeRate)
       : undefined;
     return info ? (
       <OrderInfoRows info={info} orders={orders} tick={tick} base={base} />
