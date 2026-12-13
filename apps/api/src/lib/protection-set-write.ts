@@ -19,6 +19,7 @@ import {
   backstopTpFacts,
   cancelBackstops,
   cancelOrphanedBackstops,
+  ladderFilledRungs,
   orphanedBackstops,
   type PositionScope,
   positionBackstops,
@@ -111,6 +112,41 @@ export async function positionTpFilledFor(
   ]);
 }
 
+export async function positionLadderRungsFor(
+  userId: string,
+  scope: PositionScope,
+  priorIds: readonly string[],
+): Promise<string[]> {
+  const backstops = await positionBackstops(db, scope);
+  return ladderFilledRungs(userId, [
+    ...priorIds,
+    ...backstops.map((b) => b.id),
+  ]);
+}
+
+export interface CarriedTpFill {
+  tpFilled: boolean;
+  ladderRungs?: readonly string[] | undefined;
+}
+export function withCarriedTpFill(
+  state: ConditionalState | null | undefined,
+  facts: CarriedTpFill,
+): ConditionalState {
+  const base: ConditionalState = { ...(state ?? {}) };
+  if (!facts.tpFilled) return base;
+  const rungs = [
+    ...new Set([
+      ...(base.ladderFilledRungs ?? []),
+      ...(facts.ladderRungs ?? []),
+    ]),
+  ].sort((a, b) => Number(a) - Number(b));
+  return {
+    ...base,
+    breakevenTpFilled: true,
+    ...(rungs.length ? { ladderFilledRungs: rungs } : {}),
+  };
+}
+
 export async function reconcileProtectionBackstop(
   tx: Tx,
   args: {
@@ -122,10 +158,12 @@ export async function reconcileProtectionBackstop(
     groupId: string;
     scope: PositionScope;
     tpFilled: boolean;
+    ladderRungs?: readonly string[] | undefined;
     leaving: ReadonlySet<string>;
     removed: ReadonlySet<string>;
     take: 'emptied' | 'own';
     breakeven?: boolean | undefined;
+    ladder?: boolean | undefined;
     clientRef: string;
     expiryTs?: number | undefined;
     owner?: OwnerOfGroup | undefined;
@@ -158,6 +196,7 @@ export async function reconcileProtectionBackstop(
     {
       tpFilled: args.tpFilled,
       breakeven: args.breakeven === true,
+      ladder: args.ladder === true,
       ...(takenSource?.kind === 'sl' && takenSource.trigger
         ? { source: takenSource.trigger.source }
         : {}),
@@ -190,10 +229,7 @@ export async function reconcileProtectionBackstop(
     );
     const kept: typeof taken = [];
     for (const b of taken) {
-      const state: ConditionalState = {
-        ...(b.state ?? {}),
-        ...(args.tpFilled ? { breakevenTpFilled: true } : {}),
-      };
+      const state = withCarriedTpFill(b.state, args);
       if (
         breakevenBackstopKept({
           userSpecs,
@@ -223,6 +259,7 @@ export async function reconcileProtectionBackstop(
             ? stay.spec
             : breakevenBackstopRebased(stay.spec, userSpecs),
         tpFilled: args.tpFilled,
+        ladderRungs: args.ladderRungs,
       });
     }
     return;
@@ -249,7 +286,7 @@ export async function reconcileProtectionBackstop(
         {
           spec: desired,
           clientRef: args.clientRef,
-          ...(args.tpFilled ? { state: { breakevenTpFilled: true } } : {}),
+          ...(args.tpFilled ? { state: withCarriedTpFill({}, args) } : {}),
         },
       ],
     );
@@ -263,6 +300,7 @@ export async function reconcileProtectionBackstop(
     groupId: args.groupId,
     spec: desired,
     tpFilled: args.tpFilled,
+    ladderRungs: args.ladderRungs,
   });
 }
 
@@ -434,14 +472,12 @@ async function moveBackstop(
     groupId: string;
     spec: ConditionalSpec;
     tpFilled: boolean;
+    ladderRungs?: readonly string[] | undefined;
   },
 ): Promise<void> {
   const { keep } = args;
   const desired = args.spec;
-  const state: ConditionalState = {
-    ...(keep.state ?? {}),
-    ...(args.tpFilled ? { breakevenTpFilled: true } : {}),
-  };
+  const state = withCarriedTpFill(keep.state, args);
   if (
     keep.groupId === args.groupId &&
     canonical(keep.spec) === canonical(desired) &&

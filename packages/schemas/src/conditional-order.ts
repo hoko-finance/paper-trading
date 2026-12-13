@@ -156,6 +156,7 @@ export const conditionalSpec = z.discriminatedUnion('kind', [
     kind: z.literal('sl'),
     ...legBase,
     breakevenAfterTp: z.boolean().optional(),
+    breakevenMode: z.literal('ladder').optional(),
     role: z.literal('breakevenBackstop').optional(),
   }),
   z.object({
@@ -191,6 +192,8 @@ export const conditionalState = z.object({
   breakevenApplied: z.boolean().optional(),
   breakevenProvisional: z.boolean().optional(),
   breakevenTpFilled: z.boolean().optional(),
+  ladderFilledRungs: z.array(decimal).optional(),
+  ladderRungApplied: z.number().int().positive().optional(),
   breakevenFloor: decimal.optional(),
   manualOverrideFields: z.array(z.string()).optional(),
   lastRescaledAvgPrice: decimal.optional(),
@@ -287,6 +290,12 @@ export const conditionalOrderView = z.object({
   breakevenFloorPrice: decimal.optional(),
   userTriggerPrice: decimal.optional(),
   breakevenAfterTp: z.boolean().optional(),
+  breakevenMode: z.literal('ladder').optional(),
+  ladderRungApplied: z.number().int().positive().optional(),
+  ladderRungs: z
+    .array(z.object({ price: decimal, filled: z.boolean() }))
+    .optional(),
+  ladderAnchorPrice: decimal.optional(),
   role: z.literal('breakevenBackstop').optional(),
   backstopRetired: z.literal(true).optional(),
   breakevenTpFilled: z.literal(true).optional(),

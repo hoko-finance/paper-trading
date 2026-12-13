@@ -20,7 +20,11 @@ import {
   protectionSetConflict,
   protectionSetReceiptOf,
 } from './protection-set';
-import type { BreakevenBlocker } from './rules-check';
+import {
+  type BreakevenBlocker,
+  type LadderBlocker,
+  ladderBlocker,
+} from './rules-check';
 
 export const perpProtectionCarrier = protectionCarrier;
 export type PerpProtectionCarrier = z.infer<typeof perpProtectionCarrier>;
@@ -190,6 +194,7 @@ export const perpProtectionSetRequest = z
     legs: z.array(perpProtectionLeg).max(32),
     remove: z.array(perpProtectionRemoval).max(32).default([]),
     breakeven: z.boolean(),
+    breakevenMode: z.literal('ladder').optional(),
     idempotencyKey: protectionIdempotencyKey,
   })
   .superRefine((req, ctx) => {
@@ -252,6 +257,18 @@ export type PerpProtectionSetConflict = z.infer<
 
 export type PerpProtectionBreakevenBlocker = BreakevenBlocker;
 export const perpProtectionBreakevenBlocker = protectionBreakevenBlocker;
+
+export function perpProtectionLadderBlocker(
+  legs: readonly Pick<PerpProtectionLeg, 'side' | 'kind' | 'qty'>[],
+  total: string,
+  opts: { filledRungs?: number } = {},
+): LadderBlocker | null {
+  return ladderBlocker(
+    legs.map((l) => ({ side: l.side, qty: l.qty, fixed: l.kind === 'fixed' })),
+    total,
+    opts,
+  );
+}
 
 export function perpProtectionTargetCarrier<
   L extends Pick<PerpProtectionLeg, 'kind' | 'origin'>,

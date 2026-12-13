@@ -34,6 +34,10 @@ import {
 } from '@/lib/chart-overlays';
 import { useChartColors } from '@/lib/chart-theme';
 import { needsConfirmNow, useNeedsConfirm } from '@/lib/confirm-prefs';
+import {
+  LADDER_NEXT_KEY_PREFIX,
+  ladderPreviewText,
+} from '@/lib/ladder-preview';
 import { LoadErrorLine, useReportLoadError } from '@/lib/load-errors';
 import { multiCellOf } from '@/lib/perp-chart-width';
 import {
@@ -256,6 +260,7 @@ export function fmtHistoryEdge(ts: number, timeframe: ChartTimeframe): string {
 export function useChartOverlayData(
   exchange: ExchangeId | undefined,
   symbol: string,
+  tick?: string,
 ) {
   const positionsQ = usePerpPositions(exchange);
   const ordersQ = usePerpOpenOrders(exchange);
@@ -299,8 +304,9 @@ export function useChartOverlayData(
         exchangeSide: triggersQ.data?.exchangeSide,
         platformSide: triggersQ.data?.platformSide,
         feeRate,
+        tick,
       }),
-    [positions, triggersQ.data, feeRate],
+    [positions, triggersQ.data, feeRate, tick],
   );
   return {
     feeRate,
@@ -412,7 +418,7 @@ function PerpBasicChart({
     protection,
     openOrders,
     planOrders,
-  } = useChartOverlayData(exchange, symbol);
+  } = useChartOverlayData(exchange, symbol, tick);
   const allLayers = usePerpChartLayers();
   const tradingHidden = usePerpChartSessionStore(
     (s) => !sheet && s.tradingHidden,
@@ -844,7 +850,11 @@ function PerpBasicChart({
           ...levels.filter((lv) =>
             lv.kind === 'breakeven' ? layers.breakeven : layers.positions,
           ),
-          ...(layers.tpsl ? protection : NO_LEVELS),
+          ...(layers.tpsl
+            ? protection.filter(
+                (lv) => lv.kind !== 'ladderNext' || layers.breakeven,
+              )
+            : NO_LEVELS),
         ],
         tick,
         base,
@@ -871,6 +881,10 @@ function PerpBasicChart({
     alwaysButtons: layers.entryButtons,
   });
   const tpslPnl = useChartTpslPnl(layers.tpsl ? protection : NO_LEVELS, tick);
+  const ladderLineText = (key: string) => {
+    const next = protection.find((l) => l.key === key)?.ladderNext;
+    return next ? ladderPreviewText(next, tick) : undefined;
+  };
   const positionInfo = useChartPositionInfo({
     positions,
     protection,
@@ -1092,12 +1106,14 @@ function PerpBasicChart({
     lineTitle: (key: string) =>
       key.startsWith(BREAKEVEN_KEY_PREFIX)
         ? t('perp-chart-break-even-exchange-tip')
-        : inflightLine.owns(key)
-          ? inflightLine.lineTitle(key)
-          : planOfTpslLineKey(key) !== undefined ||
-              planOfLineKey(key) !== undefined
-            ? plans.lineTitle(key)
-            : tpslAmend.lineTitle(key),
+        : key.startsWith(LADDER_NEXT_KEY_PREFIX)
+          ? ladderLineText(key)
+          : inflightLine.owns(key)
+            ? inflightLine.lineTitle(key)
+            : planOfTpslLineKey(key) !== undefined ||
+                planOfLineKey(key) !== undefined
+              ? plans.lineTitle(key)
+              : tpslAmend.lineTitle(key),
     ...(sheet
       ? {}
       : {
@@ -1320,7 +1336,9 @@ function PerpBasicChart({
         ? planInfo.rowsFor(tapKey)
         : tapLine?.kind === 'breakeven'
           ? t('perp-chart-break-even-exchange-tip')
-          : undefined;
+          : tapKey && tapLine?.kind === 'ladderNext'
+            ? ladderLineText(tapKey)
+            : undefined;
   const tapMenu =
     tapLine &&
     tapMenuOpens(
@@ -1799,6 +1817,7 @@ export function PerpChartPanel(props: PanelProps) {
   const overlay = useChartOverlayData(
     mode === 'tv' && props.variant !== 'sheet' ? exchange : undefined,
     props.symbol,
+    props.tick,
   );
 
   if (mode === 'tv' && PerpTvChart && props.variant !== 'sheet') {

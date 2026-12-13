@@ -775,7 +775,10 @@ async function platformBranch(args: {
   );
   const breakeven =
     req.legs.length > 0 ? req.breakeven : current.backstops.length > 0;
-  const withBackstop = withBreakevenBackstop(finalSpecs, { breakeven });
+  const withBackstop = withBreakevenBackstop(finalSpecs, {
+    breakeven,
+    ...(req.legs.length > 0 ? { ladder: req.breakevenMode === 'ladder' } : {}),
+  });
   const backstopSpec = withBackstop.find((s) => !finalSpecs.includes(s));
 
   const removedPlatform = req.remove.flatMap((r) =>

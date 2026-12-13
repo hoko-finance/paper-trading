@@ -5,9 +5,10 @@ import type {
   TpslTemplate,
 } from '@hoko/schemas';
 import { displaySymbol, perpRuleTriggerSources } from '@hoko/schemas';
-import { cn, Tooltip, TooltipContent, TooltipTrigger } from '@hoko/ui';
+import { cn, Switch, Tooltip, TooltipContent, TooltipTrigger } from '@hoko/ui';
+import { Info } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { DisabledHint } from '@/components/hint';
 import {
   MODAL_FOOT,
@@ -24,6 +25,7 @@ import {
   type AdhocSeeds,
   adhocBackstopPlanned,
   adhocBreakevenBlocker,
+  adhocLadderBlocker,
   adhocNewRuleInit,
   adhocRulesToDrafts,
   adhocSourceGroup,
@@ -50,6 +52,8 @@ export const ADHOC_ERROR_TEXT: Record<AdhocRulesError, string> = {
   bad_offset: t('tpsl-max-slippage-must-between-0-100'),
   breakeven_no_take_profit: t('perp-breakeven-needs-take-profit'),
   breakeven_tp_closes_all: t('perp-breakeven-tp-closes-all'),
+  breakeven_ladder_tp_not_fixed: t('tpsl-ladder-tp-not-fixed'),
+  breakeven_ladder_too_few_rungs: t('tpsl-ladder-too-few-rungs'),
 };
 
 export interface PerpAdhocState {
@@ -60,6 +64,7 @@ export interface PerpAdhocState {
   slTriggerPriceType?: PerpTriggerPriceType | undefined;
   drafts: PositionRuleDraft[];
   breakeven: boolean;
+  ladder?: boolean | undefined;
 }
 
 export function PerpAdhocTpslDialog({
@@ -133,6 +138,8 @@ export function PerpAdhocTpslDialog({
     setDraftState((s) => ({ ...s, rules: next }));
   const [breakeven, setBreakeven] = useState(initial?.breakeven ?? false);
   const breakevenBlocker = adhocBreakevenBlocker(rules, ctx);
+  const [ladder, setLadder] = useState(initial?.ladder ?? false);
+  const ladderBlocker = adhocLadderBlocker(rules, ctx);
 
   const onChange = (next: PositionRuleDraft[]) => {
     const changed = next.find((r) => {
@@ -149,7 +156,7 @@ export function PerpAdhocTpslDialog({
     );
   };
 
-  const result = draftsToAdhocRules(rules, ctx, breakeven, seeds);
+  const result = draftsToAdhocRules(rules, ctx, breakeven, seeds, ladder);
   const roiFrozen = rules.some(
     (r) => r.kind === 'trailing' || r.basis === 'roi',
   );
@@ -184,6 +191,7 @@ export function PerpAdhocTpslDialog({
             slTriggerPriceType: result.slTriggerPriceType,
             drafts: rules.map((r) => ({ ...r, open: false })),
             breakeven,
+            ...(breakeven && ladder ? { ladder: true } : {}),
           }),
       },
     );
@@ -255,6 +263,13 @@ export function PerpAdhocTpslDialog({
               blocker={breakevenBlocker}
               onChange={setBreakeven}
             />
+            {breakeven && !breakevenBlocker ? (
+              <AdhocLadderToggle
+                checked={ladder}
+                blocker={ladderBlocker}
+                onChange={setLadder}
+              />
+            ) : null}
             {!breakevenBlocker &&
             adhocBackstopPlanned(rules, ctx, breakeven) ? (
               <BackstopPreviewNote
@@ -311,6 +326,61 @@ export function PerpAdhocTpslDialog({
         ) : null}
       </div>
     </ModalSheet>
+  );
+}
+
+function AdhocLadderToggle({
+  checked,
+  blocker,
+  onChange,
+}: {
+  checked: boolean;
+  blocker: ReturnType<typeof adhocLadderBlocker>;
+  onChange: (checked: boolean) => void;
+}) {
+  const id = useId();
+  return (
+    <div className='flex flex-col gap-0.5 pl-5.5'>
+      <div className='flex items-center gap-2 text-xs'>
+        <Switch
+          id={id}
+          checked={checked}
+          disabled={!checked && blocker !== undefined}
+          onCheckedChange={onChange}
+        />
+        <label
+          htmlFor={id}
+          className={cn(
+            blocker && !checked
+              ? 'cursor-not-allowed text-faint'
+              : 'cursor-pointer',
+          )}
+        >
+          {t('tpsl-ladder-switch')}
+        </label>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Info
+              className='size-3.5 text-faint'
+              aria-label={t('tpsl-ladder-tip')}
+            />
+          </TooltipTrigger>
+          <TooltipContent className='max-w-64 leading-relaxed'>
+            {t('tpsl-ladder-tip')}
+          </TooltipContent>
+        </Tooltip>
+      </div>
+      {blocker ? (
+        <span
+          className={cn(
+            'text-[10.5px] leading-relaxed',
+            checked ? 'text-warning' : 'text-faint',
+          )}
+        >
+          {ADHOC_ERROR_TEXT[blocker]}
+        </span>
+      ) : null}
+    </div>
   );
 }
 

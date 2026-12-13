@@ -617,6 +617,36 @@ export const perp = {
     en: 'TP ×{tp} · SL ×{sl}',
   },
   'perp-chart-info-breakeven-on': { zh: '保本已开', en: 'Breakeven on' },
+  'perp-chart-info-breakeven-ladder': {
+    zh: '保本·按档位移动',
+    en: 'Breakeven, stepping up per take-profit',
+  },
+  'perp-chart-info-breakeven-ladder-rung': {
+    zh: '保本·按档位移动（已到第 {rung} 档）',
+    en: 'Breakeven, stepping up per take-profit (at TP {rung})',
+  },
+  'perp-chart-info-ladder-next': { zh: '下一档', en: 'Next step' },
+  'perp-chart-info-ladder-next-v': {
+    zh: '第 {rung} 档止盈 {tp} 成交后，止损移到 {line}',
+    en: 'After TP {rung} at {tp} fills, the stop moves to {line}',
+  },
+  'perp-chart-info-ladder-next-est-v': {
+    zh: '第 {rung} 档止盈 {tp} 成交后，止损移到保本价约 {line}',
+    en: 'After TP {rung} at {tp} fills, the stop moves to breakeven, about {line}',
+  },
+  'perp-chart-ladder-next-est-hint': {
+    zh: '保本价按账户吃单费率估算开平两边的手续费，实际以开仓成交的费率为准',
+    en: 'breakeven estimated at the account taker rate on both sides; the actual opening fee decides',
+  },
+  'perp-chart-ladder-next-line': {
+    zh: '第 {rung} 档后止损',
+    en: 'SL after TP {rung}',
+  },
+  'perp-chart-ladder-next-line-est': {
+    zh: '第 {rung} 档后止损约',
+    en: 'SL after TP {rung} ≈',
+  },
+  'perp-chart-ladder-next-compact': { zh: '预告', en: 'Next' },
   'perp-chart-info-no-sl': {
     zh: '未设止损：价格不利时只有强平兜底',
     en: 'No stop loss: only liquidation stops a loss',
@@ -3161,6 +3191,14 @@ export const perp = {
   'perp-breakeven-tp-closes-all': {
     zh: '止盈会一次平完，没有剩余仓位可保本',
     en: 'The take-profit closes the whole position, so nothing is left to protect at breakeven',
+  },
+  'perp-breakeven-ladder-tp-not-fixed': {
+    zh: '按档位移动止损要求各档止盈都是固定价（不含移动止盈）',
+    en: 'Stepping the stop up per take-profit needs every take-profit at a fixed price (no trailing take-profit)',
+  },
+  'perp-breakeven-ladder-too-few-rungs': {
+    zh: '按档位移动止损需要至少 3 档止盈，或 2 档且止盈合计不到 100%',
+    en: 'Stepping the stop up per take-profit needs at least 3 take-profits, or 2 that leave part of the position',
   },
   'perp-leg-size-exceeds-position': {
     zh: '有一条的平仓数量超过了持仓量',

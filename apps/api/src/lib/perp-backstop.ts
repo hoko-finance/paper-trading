@@ -5,7 +5,9 @@ import {
   breakevenBackstopArmed,
   breakevenBackstopKept,
   breakevenBackstopRetired,
+  formatDecimal,
   isBreakevenBackstop,
+  ladderRungsOf,
 } from '@hoko/schemas';
 import {
   childOrdersForLegs,
@@ -274,6 +276,83 @@ export async function tpFilledRows(
   for (const t of tps) {
     if (!((closed.get(t.id) ?? 0) > 0) || !t.groupId) continue;
     for (const id of byGroup.get(t.groupId) ?? []) out.add(id);
+  }
+  return out;
+}
+
+export async function ladderFilledRungs(
+  userId: string,
+  ids: readonly string[],
+): Promise<string[]> {
+  if (!ids.length) return [];
+  const rows = await db.query.conditionalOrders.findMany({
+    where: and(
+      inArray(conditionalOrders.id, [...ids]),
+      eq(conditionalOrders.userId, userId),
+    ),
+    columns: { groupId: true, state: true },
+  });
+  const out = new Set<string>();
+  for (const r of rows)
+    for (const p of r.state?.ladderFilledRungs ?? []) out.add(p);
+  const groups = [
+    ...new Set(rows.flatMap((r) => (r.groupId ? [r.groupId] : []))),
+  ];
+  if (groups.length) {
+    const tps = await db.query.conditionalOrders.findMany({
+      where: and(
+        inArray(conditionalOrders.groupId, groups),
+        eq(conditionalOrders.userId, userId),
+        eq(conditionalOrders.kind, 'tp'),
+      ),
+      columns: { id: true, spec: true },
+    });
+    const closed = await closedSoFarForLegs(
+      db,
+      tps.map((t) => t.id),
+    );
+    for (const t of tps) {
+      if (t.spec.kind !== 'tp' || t.spec.trailing) continue;
+      const price = t.spec.trigger?.price;
+      if (price && (closed.get(t.id) ?? 0) > 0) out.add(price);
+    }
+  }
+  return [...out].sort((a, b) => Number(a) - Number(b));
+}
+
+export async function ladderRungsByGroup(
+  userId: string,
+  groupIds: readonly string[],
+): Promise<Map<string, { price: string; filled: boolean }[]>> {
+  const out = new Map<string, { price: string; filled: boolean }[]>();
+  if (!groupIds.length) return out;
+  const rows = await db.query.conditionalOrders.findMany({
+    where: and(
+      inArray(conditionalOrders.groupId, [...groupIds]),
+      eq(conditionalOrders.userId, userId),
+      inArray(conditionalOrders.kind, ['tp', 'sl']),
+    ),
+    columns: { id: true, groupId: true, kind: true, spec: true, state: true },
+  });
+  const tps = rows.filter((r) => r.kind === 'tp');
+  const closed = await closedSoFarForLegs(
+    db,
+    tps.map((t) => t.id),
+  );
+  for (const g of new Set(groupIds)) {
+    const inGroup = rows.filter((r) => r.groupId === g);
+    const rungs = ladderRungsOf({
+      tpRows: inGroup.filter((r) => r.kind === 'tp'),
+      closedByTp: closed,
+      carried: inGroup.map((r) => r.state?.ladderFilledRungs),
+    });
+    out.set(
+      g,
+      rungs.map((r) => ({
+        price: formatDecimal(r.price, 12),
+        filled: r.filled,
+      })),
+    );
   }
   return out;
 }

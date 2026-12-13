@@ -24,3 +24,5 @@ export const ExchangeManageExtraRows: WebEdition['ExchangeManageExtraRows'] =
   null;
 
 export const EDITION_SERVICE_LINKS: WebEdition['EDITION_SERVICE_LINKS'] = null;
+
+export const PaperLiveOffer: WebEdition['PaperLiveOffer'] = null;

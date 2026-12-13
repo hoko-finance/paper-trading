@@ -181,7 +181,7 @@ function planPerp(
     rule: PerpTrailingRule;
     ratioPct: string;
     stageIndex?: number;
-    breakevenFlag: { breakevenAfterTp?: boolean };
+    breakevenFlag: { breakevenAfterTp?: boolean; breakevenMode?: 'ladder' };
   }): { ok: true; spec: ConditionalSpec } | { ok: false; reason: string } => {
     const fromEntry = args.kind === 'sl';
     const activationPct = activationPctOf(args.rule, fromEntry);
@@ -259,9 +259,15 @@ function planPerp(
     const shape = shapes[leg];
     if (shape.mode === 'none') continue;
     const kind = sideOf(leg);
-    const breakevenFlag =
+    const breakevenFlag: {
+      breakevenAfterTp?: boolean;
+      breakevenMode?: 'ladder';
+    } =
       kind === 'sl' && shaped.breakeven && shaped.tp.mode !== 'none'
-        ? { breakevenAfterTp: true }
+        ? {
+            breakevenAfterTp: true,
+            ...(shaped.breakevenLadder ? { breakevenMode: 'ladder' } : {}),
+          }
         : {};
     const up = perpLegUp(leg, axis.side);
     const direction: ConditionalTrigger['direction'] = up
@@ -373,6 +379,7 @@ function planPerp(
         shaped.breakeven &&
         shaped.tp.mode !== 'none' &&
         shaped.sl.mode === 'none',
+      ...(shaped.breakevenLadder ? { ladder: true } : {}),
       source: sources.sl,
     }),
   );

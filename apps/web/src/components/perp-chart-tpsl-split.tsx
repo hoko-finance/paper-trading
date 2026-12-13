@@ -16,6 +16,7 @@ import {
 } from '@/lib/perp-orders';
 import {
   breakevenOnOf,
+  ladderOnOf,
   type ProtectionSeed,
   protectionRequest,
   seedProtection,
@@ -79,6 +80,7 @@ export interface PlanSeed {
   seed: Seed;
   ctx: PositionCtx;
   breakevenOn: boolean;
+  ladderOn: boolean;
   tpFilled: boolean;
 }
 
@@ -115,6 +117,7 @@ export function useTpslPlanSeeds({
         seed: s,
         ctx,
         breakevenOn: breakevenOnOf(p, triggers.data),
+        ladderOn: ladderOnOf(p, triggers.data),
         tpFilled: tpFilledOf(p, triggers.data),
       });
     }
@@ -133,6 +136,7 @@ export function useTpslPlanSeeds({
       existing: s.seed.existing,
       removed: plan.removed,
       breakeven: s.breakevenOn,
+      ladder: s.ladderOn,
       tpFilled: s.tpFilled,
       idempotencyKey: `ps-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
       ctx: s.ctx,

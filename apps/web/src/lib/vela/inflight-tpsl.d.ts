@@ -33,6 +33,7 @@ export interface InflightSet {
     quantity: number;
     nativeAvailable: boolean;
     breakeven: boolean;
+    ladder: boolean;
     legs: InflightLeg[];
 }
 export type InflightBlock = 'loading' | 'partially_filled' | 'trailing' | 'missing_leg' | 'paused' | 'no_side' | 'not_eligible';
@@ -43,7 +44,7 @@ export type InflightSeed = {
     ok: false;
     reason: InflightBlock;
 };
-type Views = readonly Pick<ConditionalOrderView, 'id' | 'revision' | 'execution' | 'trigger' | 'trailing' | 'breakevenAfterTp' | 'status' | 'quantity'>[];
+type Views = readonly Pick<ConditionalOrderView, 'id' | 'revision' | 'execution' | 'trigger' | 'trailing' | 'breakevenAfterTp' | 'breakevenMode' | 'status' | 'quantity'>[];
 export declare function orderPartlyFilled(o: Pick<ActivityOrder, 'status' | 'filledQuantity'>): boolean;
 export declare function seedOrderInflight(o: Pick<ActivityOrder, 'orderId' | 'accountId' | 'ref' | 'side' | 'price' | 'quantity' | 'filledQuantity' | 'status' | 'reduceOnly' | 'perpTpsl'>, views: Views | undefined): InflightSeed;
 type PlanLike = Pick<PerpPlanOrder, 'planOrderId' | 'symbol' | 'side' | 'reduceOnly' | 'paused' | 'quantity' | 'triggerPrice' | 'triggerSource' | 'execution' | 'price' | 'tpTriggerPrice' | 'slTriggerPrice' | 'tpsl'> & {

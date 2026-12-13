@@ -332,6 +332,7 @@ async function submit(
     remove?: { ref: string; id: string; side: 'tp' | 'sl' }[];
     posQty: number;
     breakeven: boolean;
+    ladder?: boolean;
     avgPrice?: number;
   },
 ): Promise<{ groupId: string; ids: Map<string, string> }> {
@@ -396,6 +397,7 @@ async function submit(
       ratioPct: lay.ratioPct,
       stageIndex: lay.stageIndex,
       breakeven: args.breakeven,
+      ladder: args.ladder,
     });
     if (!built.ok) throw new Error(built.error);
     builtSpecs.set(p.ref, built.spec);
@@ -413,6 +415,7 @@ async function submit(
       legs,
       remove,
       breakeven: args.breakeven,
+      ...(args.ladder ? { breakevenMode: 'ladder' as const } : {}),
       idempotencyKey: key,
     },
     accountId: ACC,
@@ -2235,6 +2238,95 @@ describe('the line api checks is the line engine writes (#1586 A)', () => {
       const sl = await rowById(second.ids.get('sl') as string);
       expect(sl.state?.breakevenFloor).toBe(String(below.line));
       await cancelLive();
+    },
+  );
+});
+
+describe('breakeven ladder: protection-set regroup carries filled rungs', () => {
+  t(
+    'TP1 成交后改保护集：新组各腿带 ladderFilledRungs=[110]；新组 TP2 成交 → 止损到 110 − 2 tick',
+    async () => {
+      await cancelLive();
+      const first = await submit('ladder-1', {
+        keep: [],
+        place: [
+          { ref: 'tp1', side: 'tp', trigger: '110', qty: '0.3' },
+          { ref: 'tp2', side: 'tp', trigger: '120', qty: '0.3' },
+          { ref: 'tp3', side: 'tp', trigger: '130', qty: '0.4' },
+          { ref: 'sl', side: 'sl', trigger: '95', qty: '1' },
+        ],
+        posQty: 1,
+        breakeven: true,
+        ladder: true,
+      });
+      const id = (ref: string) => first.ids.get(ref) as string;
+      const stop0 = await rowById(id('sl'));
+      expect((stop0.spec as { breakevenMode?: string }).breakevenMode).toBe(
+        'ladder',
+      );
+
+      await fillAndFinish(id('tp1'), '0.3');
+      await monitor.applyBreakeven(first.groupId, id('tp1'));
+      expect(line(await rowById(id('sl')))).toBeCloseTo(BREAKEVEN, 9);
+
+      const second = await submit('ladder-2', {
+        keep: [
+          { ref: 'tp2', id: id('tp2'), side: 'tp', trigger: '120', qty: '0.3' },
+          { ref: 'tp3', id: id('tp3'), side: 'tp', trigger: '131', qty: '0.4' },
+          { ref: 'sl', id: id('sl'), side: 'sl', trigger: '95', qty: '0.7' },
+        ],
+        place: [],
+        posQty: 0.7,
+        breakeven: true,
+        ladder: true,
+      });
+      expect(second.groupId).not.toBe(first.groupId);
+      for (const ref of ['tp2', 'tp3', 'sl']) {
+        const r = await rowById(id(ref));
+        expect(r.groupId).toBe(second.groupId);
+        expect(r.state?.breakevenTpFilled).toBe(true);
+        expect(r.state?.ladderFilledRungs).toEqual(['110']);
+      }
+
+      await fillAndFinish(id('tp2'), '0.3');
+      await monitor.applyBreakeven(second.groupId, id('tp2'));
+      const s = await rowById(id('sl'));
+      expect(line(s)).toBeCloseTo(109.98, 9);
+      expect(s.state?.ladderRungApplied).toBe(2);
+    },
+  );
+
+  t(
+    '切回普通保本：换组时止损上的 breakevenMode 被摘掉，档位事实照样带着',
+    async () => {
+      await cancelLive();
+      const first = await submit('ladder-3', {
+        keep: [],
+        place: [
+          { ref: 'tp1', side: 'tp', trigger: '110', qty: '0.3' },
+          { ref: 'tp2', side: 'tp', trigger: '120', qty: '0.3' },
+          { ref: 'tp3', side: 'tp', trigger: '130', qty: '0.4' },
+          { ref: 'sl', side: 'sl', trigger: '95', qty: '1' },
+        ],
+        posQty: 1,
+        breakeven: true,
+        ladder: true,
+      });
+      const id = (ref: string) => first.ids.get(ref) as string;
+      await fillAndFinish(id('tp1'), '0.3');
+      await submit('ladder-4', {
+        keep: [
+          { ref: 'tp2', id: id('tp2'), side: 'tp', trigger: '120', qty: '0.3' },
+          { ref: 'tp3', id: id('tp3'), side: 'tp', trigger: '130', qty: '0.4' },
+          { ref: 'sl', id: id('sl'), side: 'sl', trigger: '95', qty: '0.7' },
+        ],
+        place: [],
+        posQty: 0.7,
+        breakeven: true,
+      });
+      const stop = await rowById(id('sl'));
+      expect('breakevenMode' in (stop.spec as object)).toBe(false);
+      expect(stop.state?.ladderFilledRungs).toEqual(['110']);
     },
   );
 });

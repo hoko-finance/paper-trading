@@ -13,6 +13,7 @@ import { useActivityTriggerOrders } from '@/lib/activity';
 import {
   firstToExpire,
   fmtHeld,
+  type LadderInfo,
   type OrderEffect,
   type OrderGroupInfo,
   orderIntent,
@@ -26,6 +27,7 @@ import {
   type PriceLevel,
   positionIdentity,
 } from '@/lib/chart-overlays';
+import { ladderPreviewText } from '@/lib/ladder-preview';
 import {
   fmtCcyAmount,
   fmtPct,
@@ -35,7 +37,7 @@ import {
   parsePerpSymbol,
   perpTifBadge,
 } from '@/lib/perp-format';
-import { breakevenOnOf } from '@/lib/perp-protection-set';
+import { breakevenOnOf, ladderOnOf } from '@/lib/perp-protection-set';
 import { fmtPrice } from '@/lib/price-format';
 import { truncFixed } from '@/lib/truncate';
 import type { LabelAnchor } from '@/lib/vela/perp-vela-chart';
@@ -183,8 +185,25 @@ export function PositionInfoRows({
       ) : null}
       <Row label={t('perp-chart-info-protection')}>
         {t('perp-chart-info-protection-v', { tp: p.tp, sl: p.sl })}
-        {p.breakevenOn ? ` · ${t('perp-chart-info-breakeven-on')}` : ''}
+        {p.breakevenOn
+          ? ` · ${
+              p.ladder?.rung
+                ? t('perp-chart-info-breakeven-ladder-rung', {
+                    rung: p.ladder.rung,
+                  })
+                : p.ladder
+                  ? t('perp-chart-info-breakeven-ladder')
+                  : t('perp-chart-info-breakeven-on')
+            }`
+          : ''}
       </Row>
+      {p.ladder?.next ? (
+        <Row label={t('perp-chart-info-ladder-next')}>
+          <span className='text-warning'>
+            {ladderPreviewText(p.ladder.next, tick)}
+          </span>
+        </Row>
+      ) : null}
       {p.sl === 0 ? (
         <div
           role='alert'
@@ -536,6 +555,7 @@ export function useChartPositionInfo({
       protection,
       breakevenOnOf(p, triggers),
       Date.now(),
+      ladderInfoOf(p, triggers, protection),
     );
     return (
       <PositionInfoRows info={info} position={p} tick={tick} base={base} />
@@ -547,6 +567,29 @@ export function useChartPositionInfo({
       <LineInfoCard anchor={shown.anchor}>{rows}</LineInfoCard>
     ) : null;
   return { labelHover, card, rowsFor };
+}
+
+function ladderInfoOf(
+  p: Parameters<typeof ladderOnOf>[0] & PerpPanelPosition,
+  triggers: Parameters<typeof ladderOnOf>[1],
+  protection: readonly PriceLevel[],
+): LadderInfo | undefined {
+  if (!ladderOnOf(p, triggers)) return undefined;
+  const who = positionIdentity(p);
+  const next = protection.find(
+    (l) => l.kind === 'ladderNext' && l.who === who,
+  )?.ladderNext;
+  const ids = new Set([
+    ...(p.platformTpsl ?? []).map((l) => l.conditionalId),
+    ...(p.platformBackstops ?? []).map((b) => b.conditionalId),
+  ]);
+  const rung = Math.max(
+    0,
+    ...(triggers?.platformSide ?? [])
+      .filter((v) => ids.has(v.id))
+      .map((v) => v.ladderRungApplied ?? 0),
+  );
+  return { ...(rung > 0 ? { rung } : {}), ...(next ? { next } : {}) };
 }
 
 export function useChartPlanInfo({

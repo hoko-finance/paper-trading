@@ -1,5 +1,5 @@
 import type { ProtectionReceiptItem } from '@hoko/schemas';
-import { Button, Checkbox, cn } from '@hoko/ui';
+import { Button, Checkbox, cn, Switch } from '@hoko/ui';
 import {
   type ComponentProps,
   type ReactNode,
@@ -40,6 +40,7 @@ export interface ProtectionSetState<E extends ProtectionExistingBase> {
   existing: Readonly<Record<string, E>>;
   removed: readonly string[];
   breakeven: boolean;
+  ladder?: boolean;
 }
 
 export interface ProtectionSetReceiptLike {
@@ -58,6 +59,7 @@ export interface ProtectionSetAdapter<E extends ProtectionExistingBase, Req> {
         drafts: PositionRuleDraft[];
         existing: Record<string, E>;
         breakeven: boolean;
+        ladder?: boolean;
       }
     | undefined;
   firstSeed?:
@@ -80,6 +82,7 @@ export interface ProtectionSetAdapter<E extends ProtectionExistingBase, Req> {
   ) => string | undefined;
   problem: (st: ProtectionSetState<E>) => string | undefined;
   breakevenReason: (drafts: readonly PositionRuleDraft[]) => string | undefined;
+  ladderReason?: (drafts: readonly PositionRuleDraft[]) => string | undefined;
   backstopPlanned: (
     drafts: readonly PositionRuleDraft[],
     breakeven: boolean,
@@ -131,12 +134,14 @@ export function ProtectionSetPane<E extends ProtectionExistingBase, Req>({
         drafts: PositionRuleDraft[];
         existing: Record<string, E>;
         breakeven: boolean;
+        ladder?: boolean;
       }
     | undefined
   >(undefined);
   const [drafts, setDrafts] = useState<PositionRuleDraft[]>([]);
   const [removed, setRemoved] = useState<string[]>([]);
   const [breakeven, setBreakeven] = useState(false);
+  const [ladder, setLadder] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [receipt, setReceipt] = useState<ProtectionSetReceiptLike>();
   const [stale, setStale] = useState(false);
@@ -161,17 +166,21 @@ export function ProtectionSetPane<E extends ProtectionExistingBase, Req>({
     setFirstPending(false);
     setRemoved(first.removed);
     setBreakeven(s.breakeven);
+    setLadder(s.ladder === true);
     setReseedWanted(false);
   }, [reseedWanted, a, firstPending]);
 
   const existing: Record<string, E> = seed?.existing ?? {};
   const breakevenReason = a.breakevenReason(drafts);
   const breakevenOn = breakeven && !breakevenReason;
+  const ladderReason = a.ladderReason?.(drafts);
+  const ladderOn = breakevenOn && ladder && !ladderReason;
   const st: ProtectionSetState<E> = {
     drafts,
     existing,
     removed,
     breakeven: breakevenOn,
+    ...(a.ladderReason ? { ladder: ladderOn } : {}),
   };
 
   const apply = (next: PositionRuleDraft[], gone: readonly string[]) => {
@@ -196,10 +205,17 @@ export function ProtectionSetPane<E extends ProtectionExistingBase, Req>({
   };
 
   const preview = a.preview(st);
+  const seedBreakeven =
+    seed?.breakeven === true && !a.breakevenReason(seed.drafts);
   const changeCount = previewChangeCount(
     preview,
     seed !== undefined &&
-      breakevenOn !== (seed.breakeven && !a.breakevenReason(seed.drafts)),
+      (breakevenOn !== seedBreakeven ||
+        (a.ladderReason !== undefined &&
+          ladderOn !==
+            (seedBreakeven &&
+              seed.ladder === true &&
+              !a.ladderReason(seed.drafts)))),
   );
   const blockedReason =
     changeCount === 0 ? t('perp-nothing-changed') : a.problem(st);
@@ -312,6 +328,9 @@ export function ProtectionSetPane<E extends ProtectionExistingBase, Req>({
             </span>
           </span>
         </label>
+        {a.ladderReason && breakevenOn ? (
+          <LadderRow on={ladder} reason={ladderReason} onChange={setLadder} />
+        ) : null}
         {!breakevenReason && a.backstopPlanned(drafts, breakevenOn) ? (
           <BackstopPreviewNote
             className='mt-1 pl-6 text-[10px]'
@@ -651,6 +670,39 @@ function ReceiptList({
           </div>
         );
       })}
+    </div>
+  );
+}
+
+function LadderRow(props: {
+  on: boolean;
+  reason: string | undefined;
+  onChange: (on: boolean) => void;
+}) {
+  const id = useId();
+  return (
+    <div className='mt-1.5 flex flex-col gap-0.5 pl-6 text-[11px]'>
+      <div className='flex items-center gap-2'>
+        <Switch
+          id={id}
+          checked={props.on}
+          disabled={Boolean(props.reason)}
+          onCheckedChange={props.onChange}
+        />
+        <label
+          htmlFor={id}
+          className={cn(
+            props.reason
+              ? 'cursor-not-allowed text-faint'
+              : 'cursor-pointer text-muted-foreground',
+          )}
+        >
+          <Hint text={t('tpsl-ladder-tip')}>{t('tpsl-ladder-switch')}</Hint>
+        </label>
+      </div>
+      <span className='text-[10px] text-faint leading-relaxed'>
+        {props.reason ?? t('tpsl-ladder-tip')}
+      </span>
     </div>
   );
 }

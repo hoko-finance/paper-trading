@@ -170,7 +170,12 @@ export function describeTemplateParts(tpl: TpslTemplate): string[] {
   const parts: string[] = [];
   if (tp) parts.push(seg(describeRule('tp', tp.shape), tpFacets));
   if (sl) parts.push(seg(describeRule('sl', sl.shape, true), slFacets));
-  if (shape?.breakeven) parts.push(t('tpsl-break-even-stop-after-first-take'));
+  if (shape?.breakeven)
+    parts.push(
+      shape.breakevenLadder
+        ? t('tpsl-break-even-ladder-stop')
+        : t('tpsl-break-even-stop-after-first-take'),
+    );
   if (shared) parts.push(...(tpFacets ?? slFacets ?? []));
   return parts;
 }
@@ -206,7 +211,9 @@ export const TRIGGER_PRICE_TYPE_LABEL: Record<PerpTriggerPriceType, string> = {
 
 function describePerpRule(r: PerpTpslRule): string {
   if (r.kind === 'breakeven')
-    return t('tpsl-break-even-after-first-take-profit');
+    return r.mode === 'ladder'
+      ? t('tpsl-break-even-ladder-short')
+      : t('tpsl-break-even-after-first-take-profit');
   if (r.kind === 'trailing' && r.side === 'sl') {
     return t('tpsl-trailing-from-entry-retrace-cb-cbunit', {
       cb: r.cb,

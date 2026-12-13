@@ -4,6 +4,7 @@ import {
   BREAKEVEN_BLOCKER_MESSAGE,
   checkPerpRules,
   perpRulesBreakevenBlocker,
+  perpRulesLadder,
 } from './rules-check';
 import {
   CALLBACK_PCT_MESSAGE,
@@ -360,6 +361,7 @@ function checkOptionRules(
   }
   if (rules.filter((r) => r.kind === 'breakeven').length > 1)
     issue('保本规则一份策略最多一条');
+  if (perpRulesLadder(rules)) issue('按档位移动止损目前只支持永续合约');
   if (issues) return;
   const verdict = optionRuleListVerdict(rules);
   if (!verdict.ok) {

@@ -10,6 +10,7 @@ import {
   positionIdentity,
   type TpslPnlEstimate,
 } from '@/lib/chart-overlays';
+import type { LadderPreview } from '@/lib/ladder-preview';
 import { orderLeverageBadge } from '@/lib/perp-format';
 import { type PlanTpslLeg, planTpslDrawnLegs } from '@/lib/vela/plan-lines';
 
@@ -28,6 +29,11 @@ function num(v: string | number | undefined): number | undefined {
     : undefined;
 }
 
+export interface LadderInfo {
+  rung?: number;
+  next?: LadderPreview;
+}
+
 export interface PositionInfo {
   liq?: { price: number; distance?: number; cross: boolean };
   marginMode?: 'cross' | 'isolated';
@@ -40,7 +46,12 @@ export interface PositionInfo {
   mark?: number;
   markVsEntry?: number;
   breakEven?: number;
-  protection: { tp: number; sl: number; breakevenOn: boolean };
+  protection: {
+    tp: number;
+    sl: number;
+    breakevenOn: boolean;
+    ladder?: LadderInfo;
+  };
   heldMs?: number;
 }
 
@@ -49,6 +60,7 @@ export function positionInfo(
   protection: readonly Pick<PriceLevel, 'kind' | 'who'>[],
   breakevenOn: boolean,
   now: number,
+  ladder?: LadderInfo,
 ): PositionInfo {
   const who = positionIdentity(p);
   const mine = protection.filter((l) => l.who === who);
@@ -90,6 +102,7 @@ export function positionInfo(
       tp: mine.filter((l) => l.kind === 'tp').length,
       sl: mine.filter((l) => l.kind === 'sl').length,
       breakevenOn,
+      ...(breakevenOn && ladder ? { ladder } : {}),
     },
     ...(p.openedTs !== undefined && now >= p.openedTs
       ? { heldMs: now - p.openedTs }

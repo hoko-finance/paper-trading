@@ -15,6 +15,7 @@ import {
 } from '@/lib/perp-orders';
 import {
   breakevenOnOf,
+  ladderOnOf,
   protectionRequest,
   seedProtection,
   tpFilledOf,
@@ -640,6 +641,7 @@ function ChartTpslAmend({
       existing: seed.existing,
       removed: [],
       breakeven: breakevenOn,
+      ladder: ladderOnOf(position, triggers.data),
       tpFilled: tpFilledOf(position, triggers.data),
       idempotencyKey: `ps-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
       ctx,

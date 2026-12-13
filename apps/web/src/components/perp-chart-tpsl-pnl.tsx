@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '@/i18n';
 import type { PriceLevel } from '@/lib/chart-overlays';
+import { ladderPreviewText } from '@/lib/ladder-preview';
 import { fmtSignedUsd } from '@/lib/perp-format';
 import { fmtPrice } from '@/lib/price-format';
 import { truncFixed } from '@/lib/truncate';
@@ -146,6 +147,11 @@ export function TpslPnlRows({
         {est.feeDefault ? `${t('perp-chart-tpsl-pnl-default-fee')} ` : ''}
         {t('perp-chart-tpsl-pnl-slippage')}
       </div>
+      {level.ladderNext ? (
+        <div className='mt-1.5 border-border border-t pt-1.5 text-warning leading-snug'>
+          {ladderPreviewText(level.ladderNext, tick)}
+        </div>
+      ) : null}
     </>
   );
 }

@@ -174,6 +174,23 @@ export const tpsl = {
     en: 'After the first take-profit fills, the stop on the remaining position moves to break-even, and a breakeven backstop closes any part your stop-losses don’t cover at the same price (entry premium adjusted for the actual opening fee plus the closing fee at the same price; if the current premium does not yet cover those fees, the stop moves to the entry premium instead so the rest of the position is not closed immediately).',
   },
   'tpsl-breakeven-backstop': { zh: '保本兜底', en: 'Breakeven backstop' },
+  'tpsl-ladder-switch': { zh: '按档位移动', en: 'Step up per TP' },
+  'tpsl-ladder-tip': {
+    zh: '第一档止盈成交后止损移到保本价；之后每档止盈成交，止损移到上一档止盈价（向开仓价让 2 个价格最小变动单位）。档位按离开仓价远近排，最近的是第一档；有成交即算该档成交。',
+    en: 'When the first take-profit fills the stop moves to break-even; each later take-profit that fills moves the stop to the previous take-profit’s price (2 ticks toward the entry). Take-profits are ranked by distance from the entry, nearest first; any fill counts.',
+  },
+  'tpsl-ladder-sentence': {
+    zh: '，之后每档止盈成交止损移到上一档止盈价',
+    en: ', then each later take-profit moves the stop to the previous one',
+  },
+  'tpsl-ladder-tp-not-fixed': {
+    zh: '各档止盈都要是固定价（移动止盈没有固定价位）',
+    en: 'Every take-profit must be at a fixed price (a trailing take-profit has none)',
+  },
+  'tpsl-ladder-too-few-rungs': {
+    zh: '需要至少 3 档止盈，或 2 档且合计不到 100%；否则与普通保本相同',
+    en: 'Needs at least 3 take-profits, or 2 that leave part of the position; otherwise it is the same as plain break-even',
+  },
   'tpsl-breakeven-backstop-dormant': {
     zh: '首档止盈后生效',
     en: 'Active after the first take-profit',
@@ -1116,6 +1133,14 @@ export const tpsl = {
   'tpsl-break-even-after-first-take-profit': {
     zh: '首批止盈后保本',
     en: 'break-even after first take-profit',
+  },
+  'tpsl-break-even-ladder-short': {
+    zh: '首批止盈后保本，之后逐档上移',
+    en: 'break-even after first take-profit, then step up per take-profit',
+  },
+  'tpsl-break-even-ladder-stop': {
+    zh: '首次止盈后保本止损(含手续费)，之后每档止盈成交止损移到上一档',
+    en: 'Break-even stop after the first take-profit (fees included), then each later take-profit moves it to the previous one',
   },
   'tpsl-trailing-activate-act-unit-favour-retrace': {
     zh: '移动 有利方向达{act}{unit} 回撤{cb}{cbUnit} 平{ratio}%',

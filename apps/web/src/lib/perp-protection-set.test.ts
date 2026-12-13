@@ -13,6 +13,8 @@ import {
   derivedPriceString,
   draftQty,
   type ExistingLeg,
+  ladderBlockerOf,
+  ladderOnOf,
   liveBackstopsOf,
   nativeExistingOrigin,
   nativeRowLeg,
@@ -234,6 +236,7 @@ describe('protectionRequest: draft → request', () => {
       existing: s.existing,
       removed,
       breakeven,
+      ladder: false,
       tpFilled: false,
       idempotencyKey: 'k1',
       ctx,
@@ -882,5 +885,36 @@ describe('preview: the breakeven line past the price (#1586)', () => {
     expect(ahead({ tpFilled: false })).toBeUndefined();
     expect(ahead({ breakeven: false })).toBeUndefined();
     expect(ahead({ hasStop: false })).toBeUndefined();
+  });
+});
+
+describe('breakeven ladder (#2232)', () => {
+  test('ladderOnOf: read off the platform stops’ views', () => {
+    const p = {
+      platformTpsl: [
+        { leg: 'stopLoss', triggerPrice: '95', conditionalId: 'c-sl' },
+      ],
+      platformBackstops: [],
+    } as unknown as PerpPanelPosition;
+    const views = (mode?: 'ladder') => ({
+      platformSide: [
+        {
+          id: 'c-sl',
+          breakevenAfterTp: true,
+          ...(mode ? { breakevenMode: mode } : {}),
+        },
+      ] as unknown as ConditionalOrderView[],
+    });
+    expect(ladderOnOf(p, views('ladder'))).toBe(true);
+    expect(ladderOnOf(p, views())).toBe(false);
+    expect(ladderOnOf(p, undefined)).toBe(false);
+  });
+
+  test('ladderBlockerOf: a filled TP means one left is enough', () => {
+    const one = [
+      newRule('tp', 'fixed', { trigger: '72000', qty: String(ctx.qty) }),
+    ];
+    expect(ladderBlockerOf(one, ctx, grid, false)).toBe('ladder_too_few_rungs');
+    expect(ladderBlockerOf(one, ctx, grid, true)).toBeNull();
   });
 });

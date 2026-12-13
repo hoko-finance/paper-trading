@@ -8,6 +8,7 @@ import type {
 import {
   breakevenBlocker,
   isBreakevenBackstop,
+  ladderBlocker,
   limitOnFillSide,
   perpInflightExistingKey,
   perpLegUp,
@@ -101,10 +102,15 @@ export type InflightValidationError =
   | 'tp_trigger_side_invalid'
   | 'sl_trigger_side_invalid'
   | 'limit_price_beyond_trigger'
-  | 'qty_below_min_size';
+  | 'qty_below_min_size'
+  | 'breakeven_ladder_tp_not_fixed'
+  | 'breakeven_ladder_too_few_rungs';
 
 export function validateInflight(args: {
-  req: Pick<PerpInflightProtectionSetRequest, 'legs' | 'breakeven'>;
+  req: Pick<
+    PerpInflightProtectionSetRequest,
+    'legs' | 'breakeven' | 'breakevenMode'
+  >;
   side: 'buy' | 'sell';
   anchor: number;
   orderQty: number;
@@ -118,6 +124,18 @@ export function validateInflight(args: {
     );
     if (b === 'no_take_profit') return 'breakeven_without_tp';
     if (b === 'tp_closes_all') return 'breakeven_tp_closes_all';
+    if (req.breakevenMode === 'ladder') {
+      const l = ladderBlocker(
+        req.legs.map((leg) => ({
+          side: leg.side,
+          qty: leg.ratioPct,
+          fixed: leg.kind === 'fixed',
+        })),
+        '100',
+      );
+      if (l === 'ladder_tp_not_fixed') return 'breakeven_ladder_tp_not_fixed';
+      if (l === 'ladder_too_few_rungs') return 'breakeven_ladder_too_few_rungs';
+    }
   }
   for (const l of req.legs) {
     if (l.trigger === undefined) continue;
@@ -184,6 +202,7 @@ function visibleOf(spec: ConditionalSpec) {
     callbackPct: spec.trailing?.callbackPct,
     callbackAbs: spec.trailing?.callbackAbs,
     breakeven: spec.kind === 'sl' ? Boolean(spec.breakevenAfterTp) : false,
+    ladder: spec.kind === 'sl' && spec.breakevenMode === 'ladder',
   };
 }
 
@@ -215,6 +234,7 @@ export function changedFields(
     out.push('trailing.callback');
   }
   if (a.breakeven !== b.breakeven) out.push('breakevenAfterTp');
+  if (a.ladder !== b.ladder) out.push('breakevenMode');
   return out;
 }
 
@@ -236,11 +256,13 @@ export function patchedSpec(
     stageIndex: _s,
     trailing: _t,
     breakevenAfterTp: _b,
+    breakevenMode: _m,
     ...curRest
   } = cur as Extract<ConditionalSpec, { kind: 'tp' | 'sl' }> & {
     stageIndex?: number;
     trailing?: unknown;
     breakevenAfterTp?: boolean;
+    breakevenMode?: 'ladder';
   };
   const next = {
     ...curRest,
@@ -261,7 +283,10 @@ export function patchedSpec(
 }
 
 export function planInflightPlatform(args: {
-  req: Pick<PerpInflightProtectionSetRequest, 'legs' | 'breakeven'>;
+  req: Pick<
+    PerpInflightProtectionSetRequest,
+    'legs' | 'breakeven' | 'breakevenMode'
+  >;
   frame: InflightFrame;
   platform: readonly InflightPlatformLeg[];
 }):
@@ -303,6 +328,7 @@ export function planInflightPlatform(args: {
       ratioPct: at.ratioPct,
       stageIndex: at.stageIndex,
       breakeven: req.breakeven,
+      ladder: req.breakevenMode === 'ladder',
     });
     if (!built.ok) return built;
     const spec = withoutBase(built.spec);

@@ -211,6 +211,7 @@ export function breakevenStateAfterRescale(
   const next: ConditionalState = { ...state };
   next.breakevenApplied = undefined;
   next.breakevenProvisional = undefined;
+  next.ladderRungApplied = undefined;
   if (!(isBreakevenBackstop(spec) && breakevenBackstopArmed(spec, state))) {
     next.breakevenFloor = undefined;
   }
@@ -294,12 +295,14 @@ export const ENGINE_OWNED_STATE_FIELDS = [
   'breakevenFloor',
   'breakevenApplied',
   'breakevenProvisional',
+  'ladderRungApplied',
 ] as const;
 
 const BREAKEVEN_STATE_FIELDS = [
   'breakevenFloor',
   'breakevenApplied',
   'breakevenProvisional',
+  'ladderRungApplied',
 ] as const;
 
 export function mergeRuntimeState(

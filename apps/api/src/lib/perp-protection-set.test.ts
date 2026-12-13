@@ -327,6 +327,41 @@ describe('validateRequest', () => {
       }),
     ).toBe('breakeven_tp_closes_all');
   });
+  test('#2232 ladder: 2 TPs closing all → refused; 3 TPs → ok; after a TP filled one TP left is enough', () => {
+    const v = (legs: PerpProtectionLeg[], tpFilled = false) =>
+      validateRequest({
+        req: req({ breakeven: true, breakevenMode: 'ladder', legs }),
+        positionQty: 1,
+        exchange: 'okx',
+        target: 'platform',
+        tpFilled,
+        positionSide: 'long',
+      });
+    expect(
+      v([fixedTp('a', '70000', '0.5'), fixedTp('b', '71000', '0.5')]),
+    ).toBe('breakeven_ladder_too_few_rungs');
+    expect(
+      v([
+        fixedTp('a', '70000', '0.3'),
+        fixedTp('b', '71000', '0.3'),
+        fixedTp('c', '72000', '0.4'),
+      ]),
+    ).toBeUndefined();
+    expect(v([fixedTp('b', '71000', '0.5')], true)).toBeUndefined();
+    expect(
+      validateRequest({
+        req: req({
+          breakeven: true,
+          legs: [fixedTp('a', '70000', '0.5'), fixedTp('b', '71000', '0.5')],
+        }),
+        positionQty: 1,
+        exchange: 'okx',
+        target: 'platform',
+        tpFilled: false,
+        positionSide: 'long',
+      }),
+    ).toBeUndefined();
+  });
   test('D3 after a TP filled (#1539): a single TP closing all the rest no longer blocks breakeven, stop or not', () => {
     const allTp = fixedTp('t', '70000', '1');
     const args = (legs: PerpProtectionLeg[], tpFilled: boolean) => ({

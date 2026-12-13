@@ -13,6 +13,7 @@ import {
 } from '@/components/tpsl/protection-set-pane';
 import { t } from '@/i18n';
 import { useActivityTriggerOrders } from '@/lib/activity';
+import { LADDER_BLOCKER_TEXT } from '@/lib/breakeven-blocker-text';
 import { breakevenFloorHint } from '@/lib/breakeven-floor-hint';
 import type { ProtectionLegRef } from '@/lib/chart-overlays';
 import { parsePerpSymbol } from '@/lib/perp-format';
@@ -31,6 +32,8 @@ import {
   breakevenOnOf,
   draftChanged,
   type ExistingLeg,
+  ladderBlockerOf,
+  ladderOnOf,
   liveBackstopsOf,
   type ProtectionSeed,
   previewChanges,
@@ -169,6 +172,7 @@ function usePerpProtectionAdapter({
         drafts: s.drafts,
         existing: s.existing,
         breakeven: breakevenOnOf(p, triggers.data),
+        ladder: ladderOnOf(p, triggers.data),
       };
     },
     ...(prefill !== undefined || amend !== undefined || plan !== undefined
@@ -308,6 +312,10 @@ function usePerpProtectionAdapter({
       }
       return undefined;
     },
+    ladderReason: (drafts) => {
+      const blocker = ladderBlockerOf(drafts, ctx, qtyGrid, tpFilled);
+      return blocker ? LADDER_BLOCKER_TEXT[blocker] : undefined;
+    },
     breakevenReason: (drafts) => {
       const blocker = breakevenBlockerOf(drafts, ctx, qtyGrid, tpFilled);
       return blocker === 'no_take_profit'
@@ -325,6 +333,7 @@ function usePerpProtectionAdapter({
         existing: st.existing,
         removed: st.removed,
         breakeven: st.breakeven,
+        ladder: st.ladder === true,
         tpFilled,
         idempotencyKey,
         ctx,

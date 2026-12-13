@@ -15,6 +15,11 @@ import {
   type BreakevenFloor,
   breakevenFloorOf,
 } from '@/lib/breakeven-floor-hint';
+import {
+  LADDER_NEXT_KEY_PREFIX,
+  type LadderPreview,
+  ladderPreviewOf,
+} from '@/lib/ladder-preview';
 import { fmtSignedUsd, fmtSize, pnlRatio } from '@/lib/perp-format';
 import { platformLegQty } from '@/lib/perp-leg-drafts';
 import { trailingFloorOf, trailingLineOf } from '@/lib/perp-trailing-line';
@@ -130,7 +135,8 @@ export type PriceLevelKind =
   | 'order'
   | 'tp'
   | 'sl'
-  | 'backstop';
+  | 'backstop'
+  | 'ladderNext';
 
 export interface PriceLevel {
   key: string;
@@ -152,6 +158,7 @@ export interface PriceLevel {
   breakevenFloor?: BreakevenFloor;
   share?: number;
   rr?: number;
+  ladderNext?: LadderPreview;
 }
 
 export interface ProtectionLegRef {
@@ -481,6 +488,7 @@ export interface ProtectionDetails {
   exchangeSide?: readonly PerpPlanOrder[] | undefined;
   platformSide?: readonly ConditionalOrderView[] | undefined;
   feeRate?: number | undefined;
+  tick?: string | undefined;
 }
 
 interface ProtectionLine {
@@ -582,7 +590,32 @@ export function protectionLevels(
       );
     }
     const rr = protectionRiskReward(long, Number(position.entryPrice), lines);
-    out.push(...backstopLevels(position, who, suffix));
+    const ladderNext = ladderPreviewOf(position, details.platformSide, {
+      feeRate: details.feeRate,
+      tick: details.tick,
+    });
+    out.push(
+      ...backstopLevels(position, who, suffix).map((b) =>
+        ladderNext ? { ...b, ladderNext } : b,
+      ),
+    );
+    if (ladderNext) {
+      out.push({
+        key: `${LADDER_NEXT_KEY_PREFIX}${ladderNext.line}:${who}`,
+        kind: 'ladderNext',
+        price: ladderNext.line,
+        tone: 'down',
+        label: `${t(
+          ladderNext.estimate
+            ? 'perp-chart-ladder-next-line-est'
+            : 'perp-chart-ladder-next-line',
+          { rung: ladderNext.rung },
+        )}${suffix}`,
+        compactLabel: `${t('perp-chart-ladder-next-compact')}${suffix}`,
+        who,
+        ladderNext,
+      });
+    }
     for (const leg of ['tp', 'sl'] as const) {
       const ascending = (leg === 'tp') === long;
       const same = lines
@@ -631,6 +664,12 @@ export function protectionLevels(
               ? { dragLock: 'paused' as const }
               : {}),
           ...(l.breakevenFloor ? { breakevenFloor: l.breakevenFloor } : {}),
+          ...(leg === 'sl' &&
+          ladderNext &&
+          l.carrier === 'platform' &&
+          l.trailing === undefined
+            ? { ladderNext }
+            : {}),
         });
       });
     }

@@ -141,6 +141,28 @@ describe('entry-line rows', () => {
     expect(s).toContain('80,100.0');
   });
 
+  test('ladder (#2244): the next step row says where the stop goes after the next TP', () => {
+    const next = { rung: 2, tpPrice: 84000, line: 81999.8, estimate: false };
+    const info = positionInfo(POS, [], true, Date.now(), { rung: 1, next });
+    const s = textOf(
+      <PositionInfoRows info={info} position={POS} tick='0.1' base='BTC' />,
+    );
+    expect(s).toContain(t('perp-chart-info-ladder-next'));
+    expect(s).toContain(
+      t('perp-chart-info-ladder-next-v', {
+        rung: 2,
+        tp: '84,000.0',
+        line: '81,999.8',
+      }),
+    );
+    const done = positionInfo(POS, [], true, Date.now(), { rung: 3 });
+    expect(
+      textOf(
+        <PositionInfoRows info={done} position={POS} tick='0.1' base='BTC' />,
+      ),
+    ).not.toContain(t('perp-chart-info-ladder-next'));
+  });
+
   test('the host shows a card only for entry keys, and the tap menu carries the same rows', () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },

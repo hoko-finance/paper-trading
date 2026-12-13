@@ -1,11 +1,15 @@
 import type { PrivateTradingClient } from '@hoko/exchange-adapters';
 import type { ExchangeId } from '@hoko/schemas';
 import {
+  breakevenFloorOnGrid,
+  breakevenTriggerPrice,
   groupHeldFloor,
+  ladderTarget,
   perpBreakevenFeePct,
   perpBreakevenHold,
   perpBreakevenLine,
   stopLineCrossed,
+  withHeldFloor,
 } from '@hoko/schemas';
 import { breakevenLotsOpenRate } from '@hoko/tpsl-domain';
 import { db } from './db';
@@ -22,6 +26,7 @@ export async function perpBreakevenAhead(args: {
   tickSize: number;
   heldRows: readonly { spec: unknown; state: unknown }[];
   price: number | undefined;
+  ladderRungs?: readonly { price: number; filled: boolean }[] | undefined;
 }): Promise<{
   line: number;
   held: number;
@@ -47,14 +52,30 @@ export async function perpBreakevenAhead(args: {
     takerRate(args.client, args.exchange, args.scope.symbol),
   ]);
   const held = groupHeldFloor(args.heldRows, favorableUp);
+  const feePct = perpBreakevenFeePct({ openRate, closeRate });
+  const rung = args.ladderRungs
+    ? ladderTarget({
+        rungs: args.ladderRungs,
+        anchor: args.avgPrice,
+        favorableUp,
+        tick: args.tickSize,
+        breakeven: breakevenTriggerPrice(args.avgPrice, 0, feePct, favorableUp),
+      })
+    : undefined;
   const line = Number(
-    perpBreakevenLine({
-      anchor: args.avgPrice,
-      current: held,
-      feePct: perpBreakevenFeePct({ openRate, closeRate }),
-      favorableUp,
-      tick: args.tickSize,
-    }),
+    rung && rung.rung >= 2
+      ? breakevenFloorOnGrid(
+          withHeldFloor(held, rung.line, favorableUp),
+          favorableUp,
+          args.tickSize,
+        )
+      : perpBreakevenLine({
+          anchor: args.avgPrice,
+          current: held,
+          feePct,
+          favorableUp,
+          tick: args.tickSize,
+        }),
   );
   const hold = perpBreakevenHold({
     current: held,

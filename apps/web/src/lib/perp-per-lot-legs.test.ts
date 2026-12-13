@@ -136,6 +136,7 @@ describe('per-lot legs placed before #1489: read and cancel paths', () => {
         existing: s.existing,
         removed: plan.removed,
         breakeven: plan.breakeven,
+        ladder: false,
         tpFilled: false,
         idempotencyKey: 'per-lot-1489',
         ctx,

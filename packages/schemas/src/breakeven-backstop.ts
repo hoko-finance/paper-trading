@@ -39,6 +39,7 @@ export function breakevenBackstopSpec(
   opts: {
     tpFilled?: boolean;
     breakeven?: boolean;
+    ladder?: boolean;
     source?: ConditionalTrigger['source'];
   } = {},
 ): SlSpec | undefined {
@@ -103,6 +104,13 @@ export function breakevenBackstopSpec(
       ? { baseLotId: template.baseLotId }
       : {}),
     breakevenAfterTp: true,
+    ...((
+      template.kind === 'sl'
+        ? template.breakevenMode === 'ladder'
+        : opts.ladder === true
+    )
+      ? { breakevenMode: 'ladder' as const }
+      : {}),
   };
 }
 
@@ -140,6 +148,7 @@ export function withBreakevenBackstop(
   specs: readonly ConditionalSpec[],
   opts: {
     breakeven?: boolean;
+    ladder?: boolean;
     source?: ConditionalTrigger['source'];
   } = {},
 ): ConditionalSpec[] {
@@ -150,6 +159,7 @@ export function withBreakevenBackstop(
   const source = opts.source ?? prior?.trigger?.source;
   const backstop = breakevenBackstopSpec(user, {
     breakeven: opts.breakeven ?? prior !== undefined,
+    ladder: opts.ladder ?? prior?.breakevenMode === 'ladder',
     ...(source !== undefined ? { source } : {}),
   });
   return backstop ? [...user, backstop] : user;

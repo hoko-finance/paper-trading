@@ -99,4 +99,10 @@ export interface WebEdition {
   EDITION_BIND_CLAIM: BindClaimMode | null;
   ExchangeManageExtraRows: ExchangeManageExtraRows | null;
   EDITION_SERVICE_LINKS: EditionServiceLinks | null;
+  PaperLiveOffer: PaperLiveOffer | null;
+}
+
+export interface PaperLiveOffer {
+  CardLine: ComponentType;
+  TipText: ComponentType;
 }

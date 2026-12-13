@@ -161,6 +161,7 @@ export const paper = {
     zh: '绑定交易所 API，在 Hoko Terminal 用同一套工具',
     en: 'Connect your exchange API and use the same tools in Hoko Terminal',
   },
+  'paper-live-cta-offer-sep': { zh: '，', en: '. ' },
   'paper-live-cta-action': {
     zh: '去绑定交易所',
     en: 'Connect an exchange',

@@ -24,7 +24,10 @@ const fixed = (
   exec: 'market',
 });
 
-function renderDialog(rules: PerpTpslRule[]) {
+function renderDialog(
+  rules: PerpTpslRule[],
+  opts: { breakeven?: boolean; ladder?: boolean } = {},
+) {
   const client = new QueryClient({
     defaultOptions: {
       queries: { retry: false, staleTime: Number.POSITIVE_INFINITY },
@@ -47,7 +50,8 @@ function renderDialog(rules: PerpTpslRule[]) {
           rules,
           triggerPriceType: 'mark',
           drafts: [],
-          breakeven: false,
+          breakeven: opts.breakeven ?? false,
+          ...(opts.ladder ? { ladder: true } : {}),
         }}
         onConfirm={() => {}}
         onClose={() => {}}
@@ -79,5 +83,39 @@ describe('order-time "Custom": breakeven judged by D3 (#974)', () => {
     expect(ADHOC_ERROR_TEXT.breakeven_tp_closes_all).toBe(
       t('perp-breakeven-tp-closes-all'),
     );
+  });
+});
+
+describe('order-time "Custom": breakeven ladder (#2232)', () => {
+  const ladderSwitch = () =>
+    within(document.body).queryByRole('switch', {
+      name: t('tpsl-ladder-switch'),
+    }) as HTMLButtonElement | null;
+  test('only under a ticked breakeven; three TPs → offered', () => {
+    const three = [
+      fixed('tp', '2', '30'),
+      fixed('tp', '4', '30'),
+      fixed('tp', '6', '40'),
+      fixed('sl', '5', '100'),
+    ];
+    renderDialog(three);
+    expect(ladderSwitch()).toBeNull();
+    cleanup();
+    renderDialog(three, { breakeven: true });
+    expect(ladderSwitch()?.disabled).toBe(false);
+    cleanup();
+  });
+  test('two TPs closing everything: greyed with the reason', () => {
+    renderDialog(
+      [fixed('tp', '2', '50'), fixed('tp', '4', '50'), fixed('sl', '5', '100')],
+      { breakeven: true },
+    );
+    expect(ladderSwitch()?.disabled).toBe(true);
+    expect(
+      within(document.body).getByText(
+        ADHOC_ERROR_TEXT.breakeven_ladder_too_few_rungs,
+      ),
+    ).toBeTruthy();
+    cleanup();
   });
 });

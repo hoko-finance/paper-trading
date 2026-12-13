@@ -94,6 +94,59 @@ describe('inflightCas', () => {
   });
 });
 
+describe('validateInflight: breakeven ladder (#2232)', () => {
+  const base = {
+    side: 'buy' as const,
+    anchor: 2000,
+    orderQty: 1,
+    minTradeSize: 0.01,
+  };
+  const tp = (ref: string, trigger: string, ratioPct: string) =>
+    leg({ ref, trigger, ratioPct });
+  test('two TPs closing all can’t climb; a trailing TP is no rung', () => {
+    expect(
+      validateInflight({
+        ...base,
+        req: {
+          breakeven: true,
+          breakevenMode: 'ladder',
+          legs: [tp('a', '2100', '50'), tp('b', '2200', '50')],
+        },
+      }),
+    ).toBe('breakeven_ladder_too_few_rungs');
+    expect(
+      validateInflight({
+        ...base,
+        req: {
+          breakeven: true,
+          breakevenMode: 'ladder',
+          legs: [
+            tp('a', '2100', '30'),
+            tp('b', '2200', '30'),
+            leg({
+              ref: 'c',
+              kind: 'trailing',
+              trigger: '2300',
+              ratioPct: '40',
+              callback: { type: 'pct', value: '1' },
+            }),
+          ],
+        },
+      }),
+    ).toBe('breakeven_ladder_tp_not_fixed');
+    expect(
+      validateInflight({
+        ...base,
+        req: {
+          breakeven: true,
+          breakevenMode: 'ladder',
+          legs: [tp('a', '2100', '30'), tp('b', '2200', '30')],
+        },
+      }),
+    ).toBeUndefined();
+  });
+});
+
 describe('validateInflight: direction against the anchor, not the current price', () => {
   const base = {
     side: 'buy' as const,

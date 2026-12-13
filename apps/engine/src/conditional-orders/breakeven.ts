@@ -8,6 +8,8 @@ import {
   isBreakevenBackstop,
   isPerpTriggerSource,
   isPremiumAxisSource,
+  ladderRungsOf,
+  ladderTarget,
   legFavorableUp,
   lotsOpenFeeRate,
   PERP_BREAKEVEN_FEE_BUFFER_PCT,
@@ -63,6 +65,46 @@ const BREAKEVEN_AFTER_TP_KEY = 'breakevenAfterTp' satisfies keyof Extract<
   ConditionalRow['spec'],
   { kind: 'sl' }
 >;
+const BREAKEVEN_MODE_KEY = 'breakevenMode' satisfies keyof Extract<
+  ConditionalRow['spec'],
+  { kind: 'sl' }
+>;
+
+export function isLadderLeg(row: {
+  marketType: string;
+  spec: ConditionalRow['spec'];
+}): boolean {
+  return (
+    row.marketType === 'perp' &&
+    row.spec.kind === 'sl' &&
+    row.spec.breakevenAfterTp === true &&
+    row.spec.breakevenMode === 'ladder'
+  );
+}
+
+export { ladderRungsOf };
+
+export function appliedLadderRung(
+  state: { breakevenApplied?: boolean; ladderRungApplied?: number } | null,
+): number {
+  return state?.ladderRungApplied ?? (state?.breakevenApplied ? 1 : 0);
+}
+
+export function dueLadderRung(args: {
+  rungs: readonly { price: number; filled: boolean }[];
+  anchor: number;
+  favorableUp: boolean;
+  tpFilledMarker: boolean;
+}): number {
+  const t = ladderTarget({
+    rungs: args.rungs,
+    anchor: args.anchor,
+    favorableUp: args.favorableUp,
+    tick: undefined,
+    breakeven: 0,
+  });
+  return t?.rung ?? (args.tpFilledMarker ? 1 : 0);
+}
 
 export const OPTION_FEE_PREMIUM_CAP_PCT: Readonly<Record<string, number>> = {
   okx: 7,
@@ -300,12 +342,35 @@ export class BreakevenRatchet<T extends BreakevenLeg> {
         or(
           sql`coalesce(${conditionalOrders.state}->>'breakevenApplied', 'false') <> 'true'`,
           sql`${conditionalOrders.state}->>'breakevenProvisional' = 'true'`,
+          sql`${conditionalOrders.spec}->>${sql.raw(`'${BREAKEVEN_MODE_KEY}'`)} = 'ladder'`,
         ),
         ...(after ? [gt(conditionalOrders.id, after)] : []),
       ),
       columns: { id: true, groupId: true, state: true },
       orderBy: asc(conditionalOrders.id),
       limit,
+    });
+  }
+
+  private async groupLadderRungs(
+    groupId: string,
+    slRows: readonly { state: ConditionalState | null }[],
+  ): Promise<{ price: number; filled: boolean }[]> {
+    const tpRows = await db.query.conditionalOrders.findMany({
+      where: and(
+        eq(conditionalOrders.groupId, groupId),
+        eq(conditionalOrders.kind, 'tp'),
+      ),
+      columns: { id: true, spec: true, state: true },
+    });
+    const closedByTp = await closedSoFarForLegs(
+      db,
+      tpRows.map((r) => r.id),
+    );
+    return ladderRungsOf({
+      tpRows,
+      closedByTp,
+      carried: [...slRows, ...tpRows].map((r) => r.state?.ladderFilledRungs),
     });
   }
 
@@ -430,21 +495,38 @@ export class BreakevenRatchet<T extends BreakevenLeg> {
     });
     const heldRows: { id: string; spec: unknown; state: unknown }[] =
       slRows.map((r) => ({ id: r.id, spec: r.spec, state: r.state }));
+    const rungs = slRows.some(isLadderLeg)
+      ? await this.groupLadderRungs(groupId, slRows)
+      : [];
+    const dueRung = (row: {
+      marketType: string;
+      spec: ConditionalRow['spec'];
+      state: ConditionalState | null;
+    }): number =>
+      isLadderLeg(row) && row.spec.kind === 'sl'
+        ? dueLadderRung({
+            rungs,
+            anchor: Number(row.spec.anchorPremium),
+            favorableUp: legFavorableUp(row.spec),
+            tpFilledMarker:
+              by === 'carried' || row.state?.breakevenTpFilled === true,
+          })
+        : 0;
     for (const stale of slRows) {
       const spec0 = stale.spec;
       if (spec0.kind !== 'sl' || !spec0.breakevenAfterTp) continue;
       if (spec0.trigger && !isFillAxisSource(spec0.trigger.source)) continue;
       const tracked0 = this.tracked.get(stale.id);
+      const basis0 = conditionalStateBasis(
+        tracked0 && {
+          revision: tracked0.row.revision,
+          state: tracked0.state,
+        },
+        stale,
+      );
       if (
-        breakevenSettled(
-          conditionalStateBasis(
-            tracked0 && {
-              revision: tracked0.row.revision,
-              state: tracked0.state,
-            },
-            stale,
-          ),
-        )
+        breakevenSettled(basis0) &&
+        dueRung(stale) <= appliedLadderRung(basis0)
       ) {
         continue;
       }
@@ -481,7 +563,10 @@ export class BreakevenRatchet<T extends BreakevenLeg> {
         t && { revision: t.row.revision, state: t.state },
         sl,
       );
-      if (breakevenSettled(state)) continue;
+      const rungDue = dueRung({ ...sl, spec });
+      const ladder = rungDue > 0;
+      if (breakevenSettled(state) && rungDue <= appliedLadderRung(state))
+        continue;
       if (
         state.breakevenProvisional &&
         (profile.breakevenClampsToEntry ? optionPrice : perpPrice) === undefined
@@ -505,9 +590,20 @@ export class BreakevenRatchet<T extends BreakevenLeg> {
             feePct: fee,
             price: optionPrice,
           });
+      const ladderAt = ladder
+        ? ladderTarget({
+            rungs,
+            anchor,
+            favorableUp,
+            tick,
+            breakeven: breakevenTriggerPrice(anchor, 0, fee, favorableUp),
+          })
+        : undefined;
       const next =
         option?.price ??
-        breakevenTriggerPrice(anchor, current, fee, favorableUp);
+        (ladderAt && ladderAt.rung >= 2
+          ? withHeldFloor(current, ladderAt.line, favorableUp)
+          : breakevenTriggerPrice(anchor, current, fee, favorableUp));
       if (option?.clamped) {
         console.log(
           `[audit] option breakeven clamped to entry sl=${sl.id} anchor=${anchor} feePct=${fee} price=${optionPrice ?? 'unknown'}${option.provisional ? ' (provisional, sweep retries)' : ''}`,
@@ -531,6 +627,7 @@ export class BreakevenRatchet<T extends BreakevenLeg> {
         );
       }
       state.breakevenApplied = true;
+      if (ladder && !hold) state.ladderRungApplied = rungDue;
       state.breakevenProvisional =
         hold || option?.provisional ? true : undefined;
       state.breakevenFloor = breakevenFloorOnGrid(
@@ -565,7 +662,7 @@ export class BreakevenRatchet<T extends BreakevenLeg> {
       const held = heldRows.find((r) => r.id === sl.id);
       if (held) held.state = state;
       console.log(
-        `[audit] breakeven applied sl=${sl.id}${roleTag(sl)} by=${by} trigger ${current} -> ${hold ? current : next}`,
+        `[audit] breakeven applied sl=${sl.id}${roleTag(sl)} by=${by}${ladder ? ` rung=${hold ? `${appliedLadderRung(state)} (due ${rungDue}, held)` : rungDue}` : ''} trigger ${current} -> ${hold ? current : next}`,
       );
     }
   }

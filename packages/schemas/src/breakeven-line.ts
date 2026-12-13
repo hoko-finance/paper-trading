@@ -127,3 +127,109 @@ export function perpBreakevenHold(args: {
     favorableUp: args.favorableUp,
   });
 }
+
+export const LADDER_BUFFER_TICKS = 2;
+
+export function ladderTarget(args: {
+  rungs: readonly { price: number; filled: boolean }[];
+  anchor: number;
+  favorableUp: boolean;
+  tick: number | undefined;
+  breakeven: number;
+}): { rung: number; line: number } | undefined {
+  const { anchor, favorableUp } = args;
+  const byPrice = new Map<number, boolean>();
+  for (const r of args.rungs) {
+    if (!Number.isFinite(r.price) || r.price <= 0) continue;
+    if (favorableUp ? r.price <= anchor : r.price >= anchor) continue;
+    byPrice.set(r.price, (byPrice.get(r.price) ?? false) || r.filled);
+  }
+  const ordered = [...byPrice.entries()].sort(
+    ([a], [b]) => Math.abs(a - anchor) - Math.abs(b - anchor),
+  );
+  let farthest = -1;
+  ordered.forEach(([, filled], i) => {
+    if (filled) farthest = i;
+  });
+  if (farthest < 0) return undefined;
+  if (farthest === 0) return { rung: 1, line: args.breakeven };
+  const prev = ordered[farthest - 1]?.[0];
+  if (prev === undefined) return undefined;
+  const buffer =
+    args.tick && args.tick > 0 ? LADDER_BUFFER_TICKS * args.tick : 0;
+  const line = favorableUp ? prev - buffer : prev + buffer;
+  return {
+    rung: farthest + 1,
+    line: favorableUp
+      ? Math.max(line, args.breakeven)
+      : Math.min(line, args.breakeven),
+  };
+}
+
+export function ladderRungsOf(args: {
+  tpRows: readonly { id: string; spec: unknown }[];
+  closedByTp: ReadonlyMap<string, number>;
+  carried: readonly (readonly string[] | undefined)[];
+}): { price: number; filled: boolean }[] {
+  const out: { price: number; filled: boolean }[] = [];
+  for (const tp of args.tpRows) {
+    const spec = tp.spec as {
+      kind?: string;
+      trailing?: unknown;
+      trigger?: { price?: string } | undefined;
+    };
+    if (spec.kind !== 'tp' || spec.trailing) continue;
+    const price = Number(spec.trigger?.price);
+    if (!(price > 0)) continue;
+    out.push({ price, filled: (args.closedByTp.get(tp.id) ?? 0) > 0 });
+  }
+  for (const list of args.carried)
+    for (const p of list ?? []) {
+      const price = Number(p);
+      if (price > 0) out.push({ price, filled: true });
+    }
+  return out;
+}
+
+export function ladderNextTarget(args: {
+  rungs: readonly { price: number; filled: boolean }[];
+  anchor: number;
+  favorableUp: boolean;
+  tick: number | undefined;
+  breakeven: number;
+  held: number;
+}): { rung: number; tpPrice: number; line: string } | undefined {
+  const { anchor, favorableUp } = args;
+  const byPrice = new Map<number, boolean>();
+  for (const r of args.rungs) {
+    if (!Number.isFinite(r.price) || r.price <= 0) continue;
+    if (favorableUp ? r.price <= anchor : r.price >= anchor) continue;
+    byPrice.set(r.price, (byPrice.get(r.price) ?? false) || r.filled);
+  }
+  const ordered = [...byPrice.entries()].sort(
+    ([a], [b]) => Math.abs(a - anchor) - Math.abs(b - anchor),
+  );
+  let farthest = -1;
+  ordered.forEach(([, filled], i) => {
+    if (filled) farthest = i;
+  });
+  const next = ordered[farthest + 1];
+  if (!next) return undefined;
+  const target = ladderTarget({
+    rungs: [...args.rungs, { price: next[0], filled: true }],
+    anchor,
+    favorableUp,
+    tick: args.tick,
+    breakeven: args.breakeven,
+  });
+  if (!target) return undefined;
+  return {
+    rung: target.rung,
+    tpPrice: next[0],
+    line: breakevenFloorOnGrid(
+      withHeldFloor(args.held, target.line, favorableUp),
+      favorableUp,
+      args.tick,
+    ),
+  };
+}

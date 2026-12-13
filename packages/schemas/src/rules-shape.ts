@@ -118,6 +118,7 @@ export interface RulesStrategyShape {
   tp: RulesSideShape;
   sl: RulesSideShape;
   breakeven: boolean;
+  breakevenLadder?: boolean;
 }
 
 export function rulesStrategyShape(
@@ -129,7 +130,16 @@ export function rulesStrategyShape(
   const sl = rulesSideShape(rules, 'sl', market);
   if (!sl.ok) return sl;
   const breakeven = rules.some((r) => r.kind === 'breakeven');
-  return { ok: true, tp: tp.shape, sl: sl.shape, breakeven };
+  const breakevenLadder = rules.some(
+    (r) => r.kind === 'breakeven' && r.mode === 'ladder',
+  );
+  return {
+    ok: true,
+    tp: tp.shape,
+    sl: sl.shape,
+    breakeven,
+    ...(breakevenLadder ? { breakevenLadder } : {}),
+  };
 }
 
 export function sideNeedsPlatform(shape: RulesSideShape): boolean {

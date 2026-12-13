@@ -49,7 +49,11 @@ import { and, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { db } from './db';
 import { type TimeRange, timeRange } from './keyset';
 import { cached, getPublicClient, marketEnvTag } from './market';
-import { backstopUseful, tpFilledRows } from './perp-backstop';
+import {
+  backstopUseful,
+  ladderRungsByGroup,
+  tpFilledRows,
+} from './perp-backstop';
 
 const { conditionalOrders, exchangeAccounts, orders, perpPlanOrderRequests } =
   schema;
@@ -1134,6 +1138,19 @@ async function hydrateConditionalViews(
       )
       .map((r) => r.id),
   );
+  const ladderRungs = await ladderRungsByGroup(userId, [
+    ...new Set(
+      page
+        .filter(
+          (r) =>
+            r.spec.kind === 'sl' &&
+            r.spec.breakevenAfterTp &&
+            r.spec.breakevenMode === 'ladder' &&
+            (r.status === 'pending' || r.status === 'active'),
+        )
+        .flatMap((r) => (r.groupId ? [r.groupId] : [])),
+    ),
+  ]);
   const items = page.map((row) => {
     const spec = row.spec;
     const tpsl = spec.kind === 'tp' || spec.kind === 'sl' ? spec : undefined;
@@ -1197,6 +1214,20 @@ async function hydrateConditionalViews(
         : {}),
       ...(spec.kind === 'sl' && spec.breakevenAfterTp
         ? { breakevenAfterTp: true }
+        : {}),
+      ...(spec.kind === 'sl' &&
+      spec.breakevenAfterTp &&
+      spec.breakevenMode === 'ladder'
+        ? {
+            breakevenMode: 'ladder' as const,
+            ...(row.state?.ladderRungApplied
+              ? { ladderRungApplied: row.state.ladderRungApplied }
+              : {}),
+            ...(row.groupId && ladderRungs.has(row.groupId)
+              ? { ladderRungs: ladderRungs.get(row.groupId) }
+              : {}),
+            ladderAnchorPrice: spec.anchorPremium,
+          }
         : {}),
       ...(spec.kind === 'sl' && spec.role ? { role: spec.role } : {}),
       ...(tpFilled.has(row.id) ? { breakevenTpFilled: true as const } : {}),

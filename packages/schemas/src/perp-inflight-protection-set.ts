@@ -101,6 +101,7 @@ export const perpInflightProtectionSetRequest = z
     legs: z.array(perpInflightLeg).max(32),
     remove: z.array(perpInflightRemoval).max(32).default([]),
     breakeven: z.boolean(),
+    breakevenMode: z.literal('ladder').optional(),
     idempotencyKey: protectionIdempotencyKey.optional(),
   })
   .superRefine((req, ctx) => {

@@ -15,6 +15,7 @@ import {
   perpBreakevenHold,
   perpBreakevenLine,
   perpProtectionBreakevenBlocker,
+  perpProtectionLadderBlocker,
   perpProtectionTargetCarrier,
   stopLineCrossed,
   withHeldFloor,
@@ -139,6 +140,22 @@ export function breakevenOnOf(
       })),
     backstopLive: liveBackstopsOf(p, triggers).length > 0,
   });
+}
+
+export function ladderOnOf(
+  p: Pick<PerpPanelPosition, 'platformTpsl' | 'platformBackstops'>,
+  triggers: Pick<Triggers, 'platformSide'> | undefined,
+): boolean {
+  if (!triggers) return false;
+  const ids = new Set([
+    ...(p.platformTpsl ?? [])
+      .filter((l) => l.leg === 'stopLoss')
+      .map((l) => l.conditionalId),
+    ...(p.platformBackstops ?? []).map((b) => b.conditionalId),
+  ]);
+  return triggers.platformSide.some(
+    (v) => ids.has(v.id) && v.breakevenMode === 'ladder',
+  );
 }
 
 export function seedProtection(
@@ -440,12 +457,20 @@ export function protectionRequest(args: {
   existing: Readonly<Record<string, ExistingLeg>>;
   removed: readonly string[];
   breakeven: boolean;
+  ladder: boolean;
   tpFilled: boolean;
   idempotencyKey: string;
   ctx: PositionCtx;
   grid: QtyGrid & { priceDp: number };
 }): PerpProtectionSetRequestInput & { accountId: string } {
   const { p } = args;
+  const breakeven = breakevenCarried(
+    args.breakeven,
+    args.drafts,
+    args.ctx,
+    args.grid,
+    args.tpFilled,
+  );
   return {
     exchange: p.ref.exchange,
     accountId: p.accountId,
@@ -460,13 +485,12 @@ export function protectionRequest(args: {
       if (!ex) return [];
       return [{ ref: id, side: ex.side, origin: ex.origin }];
     }),
-    breakeven: breakevenCarried(
-      args.breakeven,
-      args.drafts,
-      args.ctx,
-      args.grid,
-      args.tpFilled,
-    ),
+    breakeven,
+    ...(breakeven &&
+    args.ladder &&
+    ladderBlockerOf(args.drafts, args.ctx, args.grid, args.tpFilled) === null
+      ? { breakevenMode: 'ladder' as const }
+      : {}),
     idempotencyKey: args.idempotencyKey,
   };
 }
@@ -491,6 +515,23 @@ export function breakevenBlockerOf(
     drafts.map((d) => ({ side: d.side, qty: draftQty(d, ctx, grid) || '0' })),
     String(ctx.qty),
     { tpFilled },
+  );
+}
+
+export function ladderBlockerOf(
+  drafts: readonly PositionRuleDraft[],
+  ctx: PositionCtx,
+  grid: QtyGrid,
+  tpFilled: boolean,
+) {
+  return perpProtectionLadderBlocker(
+    drafts.map((d) => ({
+      side: d.side,
+      kind: d.kind,
+      qty: draftQty(d, ctx, grid) || '0',
+    })),
+    String(ctx.qty),
+    { filledRungs: tpFilled ? 1 : 0 },
   );
 }
 

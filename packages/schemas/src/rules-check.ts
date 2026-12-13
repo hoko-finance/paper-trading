@@ -62,6 +62,62 @@ export const BREAKEVEN_BLOCKER_MESSAGE: Record<BreakevenBlocker, string> = {
   tp_closes_all: '止盈会一次平完，没有剩余仓位可保',
 };
 
+export type LadderBlocker = 'ladder_tp_not_fixed' | 'ladder_too_few_rungs';
+
+export function ladderBlocker(
+  legs: readonly { side: PerpRuleSide; qty: string; fixed: boolean }[],
+  total: string,
+  opts: { filledRungs?: number } = {},
+): LadderBlocker | null {
+  const rungs = legs.filter((l) => l.side === 'tp');
+  if (rungs.some((l) => !l.fixed)) return 'ladder_tp_not_fixed';
+  const filled = opts.filledRungs ?? 0;
+  if (filled > 0) return rungs.length > 0 ? null : 'ladder_too_few_rungs';
+  if (rungs.length >= 3) return null;
+  if (rungs.length === 2) {
+    const tpTotal = rungs.reduce((s, l) => s + Number(l.qty), 0);
+    const all = Number(total);
+    const tol = Math.max(1e-12, Math.abs(all) * 1e-9);
+    if (tpTotal < all - tol) return null;
+  }
+  return 'ladder_too_few_rungs';
+}
+
+export function perpRulesLadderBlocker(
+  rules: readonly {
+    kind: PerpTpslRule['kind'];
+    side: PerpRuleSide;
+    ratio?: string;
+  }[],
+): LadderBlocker | null {
+  return ladderBlocker(
+    rules.flatMap((r) =>
+      r.kind === 'breakeven'
+        ? []
+        : [
+            {
+              side: r.side,
+              qty: r.ratio === undefined || r.ratio === '' ? '0' : r.ratio,
+              fixed: r.kind === 'fixed',
+            },
+          ],
+    ),
+    '100',
+  );
+}
+
+export function perpRulesLadder(
+  rules: readonly { kind: string; mode?: string }[],
+): boolean {
+  return rules.some((r) => r.kind === 'breakeven' && r.mode === 'ladder');
+}
+
+export const LADDER_BLOCKER_MESSAGE: Record<LadderBlocker, string> = {
+  ladder_tp_not_fixed: '按档位移动止损要求各档止盈都是固定价（不含移动止盈）',
+  ladder_too_few_rungs:
+    '按档位移动止损需要至少 3 档止盈，或 2 档且止盈合计不到 100%',
+};
+
 export function checkPerpRules(
   rules: readonly PerpTpslRule[],
   ctx: z.core.$RefinementCtx,
@@ -104,6 +160,10 @@ export function checkPerpRules(
   if (breakevens.length > 0) {
     const blocker = perpRulesBreakevenBlocker(rules);
     if (blocker) issue(BREAKEVEN_BLOCKER_MESSAGE[blocker]);
+    else if (perpRulesLadder(rules)) {
+      const ladder = perpRulesLadderBlocker(rules);
+      if (ladder) issue(LADDER_BLOCKER_MESSAGE[ladder]);
+    }
   }
 }
 

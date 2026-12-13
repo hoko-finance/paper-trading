@@ -1,5 +1,6 @@
 import type {
   BreakevenBlocker,
+  LadderBlocker,
   PerpFixedRule,
   PerpRulesLowerReason,
   PerpRuleTriggerSources,
@@ -11,6 +12,7 @@ import {
   formatDecimal,
   PERP_RULES_DEFAULT_TRIGGER_SOURCE,
   perpRulesBreakevenBlocker,
+  perpRulesLadderBlocker,
   perpRulesShape,
 } from '@hoko/schemas';
 import { backstopPlanned } from './breakeven-backstop';
@@ -44,6 +46,8 @@ export type AdhocRulesError =
   | 'bad_offset'
   | 'breakeven_no_take_profit'
   | 'breakeven_tp_closes_all'
+  | 'breakeven_ladder_tp_not_fixed'
+  | 'breakeven_ladder_too_few_rungs'
   | PerpRulesLowerReason;
 
 export type AdhocRulesResult =
@@ -91,17 +95,35 @@ export function adhocBreakevenBlocker(
   drafts: readonly PositionRuleDraft[],
   ctx: PositionCtx,
 ): AdhocBreakevenBlocker | undefined {
-  const blocker = perpRulesBreakevenBlocker(
-    drafts.map((d) => {
-      const ratio = ratioOf(ctx, d);
-      return {
-        kind: d.kind,
-        side: d.side,
-        ratio: Number.isFinite(ratio) ? String(ratio) : '',
-      };
-    }),
-  );
+  const blocker = perpRulesBreakevenBlocker(ruleRatios(drafts, ctx));
   return blocker ? ADHOC_BREAKEVEN_REASON[blocker] : undefined;
+}
+
+function ruleRatios(drafts: readonly PositionRuleDraft[], ctx: PositionCtx) {
+  return drafts.map((d) => {
+    const ratio = ratioOf(ctx, d);
+    return {
+      kind: d.kind,
+      side: d.side,
+      ratio: Number.isFinite(ratio) ? String(ratio) : '',
+    };
+  });
+}
+
+export type AdhocLadderBlocker =
+  | 'breakeven_ladder_tp_not_fixed'
+  | 'breakeven_ladder_too_few_rungs';
+const ADHOC_LADDER_REASON = {
+  ladder_tp_not_fixed: 'breakeven_ladder_tp_not_fixed',
+  ladder_too_few_rungs: 'breakeven_ladder_too_few_rungs',
+} as const satisfies Record<LadderBlocker, AdhocLadderBlocker>;
+
+export function adhocLadderBlocker(
+  drafts: readonly PositionRuleDraft[],
+  ctx: PositionCtx,
+): AdhocLadderBlocker | undefined {
+  const blocker = perpRulesLadderBlocker(ruleRatios(drafts, ctx));
+  return blocker ? ADHOC_LADDER_REASON[blocker] : undefined;
 }
 
 export function adhocBackstopPlanned(
@@ -293,6 +315,7 @@ export function draftsToAdhocRules(
   ctx: PositionCtx,
   breakeven = false,
   seeds?: AdhocSeeds,
+  ladder = false,
 ): AdhocRulesResult {
   if (!(ctx.entry > 0) || !(ctx.lev > 0))
     return { ok: false, reason: 'no_anchor' };
@@ -373,7 +396,11 @@ export function draftsToAdhocRules(
   if (breakeven) {
     const blocker = adhocBreakevenBlocker(drafts, ctx);
     if (blocker) return { ok: false, reason: blocker };
-    rules.push({ kind: 'breakeven', side: 'sl' });
+    if (ladder) {
+      const l = adhocLadderBlocker(drafts, ctx);
+      if (l) return { ok: false, reason: l };
+      rules.push({ kind: 'breakeven', side: 'sl', mode: 'ladder' });
+    } else rules.push({ kind: 'breakeven', side: 'sl' });
   }
   const triggerPriceType =
     groupSrc('trailing') ?? PERP_RULES_DEFAULT_TRIGGER_SOURCE;

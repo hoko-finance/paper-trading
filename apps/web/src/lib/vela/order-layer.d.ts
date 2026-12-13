@@ -2,7 +2,7 @@
 import { type GroupHit } from './order-groups';
 import type { LinePhase } from './order-lines';
 export declare const ORDER_LAYER = "hoko-orders";
-export type LayerLineKind = 'order' | 'entry' | 'tp' | 'sl' | 'plan' | 'breakeven' | 'backstop' | 'draft' | 'alert';
+export type LayerLineKind = 'order' | 'entry' | 'tp' | 'sl' | 'plan' | 'breakeven' | 'backstop' | 'ladderNext' | 'draft' | 'alert';
 export interface OrderLineDraw {
     key: string;
     kind: LayerLineKind;

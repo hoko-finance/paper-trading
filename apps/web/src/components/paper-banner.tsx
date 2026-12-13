@@ -11,8 +11,13 @@ import {
   Button,
   buttonVariants,
   cn,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
 } from '@hoko/ui';
+import type { ReactElement } from 'react';
 import { toast } from 'react-toastify';
+import { PaperLiveOffer } from '@/edition';
 import { t } from '@/i18n';
 import { usePaperReset, usePaperStatus } from '@/lib/paper-api';
 import { LIVE_ORIGIN, perpsUrl } from '@/lib/paper-mode';
@@ -65,18 +70,33 @@ export function PaperBanner() {
                   ].join(' + ')
             }
           />
-          <a
-            href={perpsUrl(LIVE_ORIGIN, { exchange, symbol })}
-            className={cn(
-              buttonVariants({ variant: 'ghost', size: 'sm' }),
-              'h-7 pointer-coarse:min-h-0 px-2 text-primary',
-            )}
-          >
-            {t('paper-back-to-live')}
-          </a>
+          <BackToLiveTip>
+            <a
+              href={perpsUrl(LIVE_ORIGIN, { exchange, symbol })}
+              className={cn(
+                buttonVariants({ variant: 'ghost', size: 'sm' }),
+                'h-7 pointer-coarse:min-h-0 px-2 text-primary',
+              )}
+            >
+              {t('paper-back-to-live')}
+            </a>
+          </BackToLiveTip>
         </span>
       </div>
     </div>
+  );
+}
+
+function BackToLiveTip({ children }: { children: ReactElement }) {
+  if (!PaperLiveOffer) return children;
+  const { TipText } = PaperLiveOffer;
+  return (
+    <Tooltip tapToOpen={false}>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side='bottom' className='max-w-64'>
+        <TipText />
+      </TooltipContent>
+    </Tooltip>
   );
 }
 

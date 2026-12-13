@@ -1,5 +1,6 @@
 import { buttonVariants, cn } from '@hoko/ui';
 import { ArrowUpRight } from 'lucide-react';
+import { PaperLiveOffer } from '@/edition';
 import { t } from '@/i18n';
 import { tNodes } from '@/i18n/trans';
 import { LIVE_ORIGIN, liveBindingUrl } from '@/lib/paper-mode';
@@ -17,6 +18,15 @@ export function PaperLiveCta() {
         <span className='text-muted-foreground'>
           {t('paper-live-cta-desc')}
         </span>
+        {PaperLiveOffer && (
+          <span
+            data-paper-live-offer=''
+            className='font-semibold text-accent-foreground'
+          >
+            {t('paper-live-cta-offer-sep')}
+            <PaperLiveOffer.CardLine />
+          </span>
+        )}
       </div>
       <LiveLink />
     </div>

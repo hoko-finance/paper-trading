@@ -785,6 +785,8 @@ const PERP_ERROR_TEXT: Record<string, string> = {
   protection_stale: t('perp-protection-changed-elsewhere-reloaded'),
   breakeven_without_tp: t('perp-breakeven-needs-take-profit'),
   breakeven_tp_closes_all: t('perp-breakeven-tp-closes-all'),
+  breakeven_ladder_tp_not_fixed: t('perp-breakeven-ladder-tp-not-fixed'),
+  breakeven_ladder_too_few_rungs: t('perp-breakeven-ladder-too-few-rungs'),
   qty_exceeds_position: t('perp-leg-size-exceeds-position'),
   exchange_leg_qty_not_amendable: t('perp-exchange-leg-size-not-amendable'),
   qty_off_grid: t('perp-leg-size-off-lot-grid'),

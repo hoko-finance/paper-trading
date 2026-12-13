@@ -80,9 +80,13 @@ export const perpTrailingRule = z.object({
 });
 export type PerpTrailingRule = z.infer<typeof perpTrailingRule>;
 
+export const breakevenMode = z.enum(['entry', 'ladder']);
+export type BreakevenMode = z.infer<typeof breakevenMode>;
+
 export const perpBreakevenRule = z.object({
   kind: z.literal('breakeven'),
   side: z.literal('sl'),
+  mode: breakevenMode.optional(),
 });
 export type PerpBreakevenRule = z.infer<typeof perpBreakevenRule>;
 

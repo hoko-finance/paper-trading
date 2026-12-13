@@ -18,6 +18,7 @@ import {
   type PerpTriggerPriceType,
   perpRuleDistance,
   perpRulesBreakevenBlocker,
+  perpRulesLadderBlocker,
   perpRulesSaveRejection,
   perpRuleTriggerSources,
   type TpslTemplate,
@@ -32,9 +33,10 @@ import {
   SelectLabel,
   SelectTrigger,
   SelectValue,
+  Switch,
 } from '@hoko/ui';
 import { Info, Trash2 } from 'lucide-react';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useId, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 import { DisabledHint, Hint } from '@/components/hint';
 import { ModalSheet } from '@/components/modal-sheet';
@@ -49,7 +51,10 @@ import {
   ruleListBackstopPlanned,
   stopUncoveredText,
 } from '@/lib/breakeven-backstop';
-import { BREAKEVEN_BLOCKER_TEXT } from '@/lib/breakeven-blocker-text';
+import {
+  BREAKEVEN_BLOCKER_TEXT,
+  LADDER_BLOCKER_TEXT,
+} from '@/lib/breakeven-blocker-text';
 import {
   OPTION_RULES_LOWER_REASON_TEXT,
   optionRulesGate,
@@ -79,6 +84,7 @@ export interface Rule {
   basis: PerpRuleBasis;
   value: string;
   ratio: string;
+  ladder?: boolean;
   exec: PerpRuleExec;
   offsetPct: string;
   staged?: true;
@@ -272,11 +278,14 @@ function fromStored(r: PerpTpslRule): Rule {
       cb: r.cb,
       ratio: r.ratio,
     };
-  return base;
+  return r.mode === 'ladder' ? { ...base, ladder: true } : base;
 }
 
 function toStored(r: Rule): PerpTpslRule {
-  if (r.kind === 'breakeven') return { kind: 'breakeven', side: 'sl' };
+  if (r.kind === 'breakeven')
+    return r.ladder
+      ? { kind: 'breakeven', side: 'sl', mode: 'ladder' }
+      : { kind: 'breakeven', side: 'sl' };
   if (r.kind === 'trailing')
     return {
       kind: 'trailing',
@@ -737,6 +746,44 @@ function TriggerLead(props: { group: PerpTriggerGroup; trigger: RuleTrigger }) {
   });
 }
 
+function LadderSwitch(props: {
+  rule: Rule;
+  all: Rule[];
+  onChange: (ladder: boolean) => void;
+}) {
+  const id = useId();
+  const blocker = perpRulesLadderBlocker(props.all);
+  const reason = blocker ? LADDER_BLOCKER_TEXT[blocker] : undefined;
+  const on = props.rule.ladder === true;
+  return (
+    <span className='ml-2 inline-flex items-center gap-1.5 align-middle'>
+      <DisabledHint text={on ? undefined : reason}>
+        <Switch
+          id={id}
+          checked={on}
+          disabled={!on && Boolean(reason)}
+          onCheckedChange={props.onChange}
+          className='scale-75'
+        />
+      </DisabledHint>
+      <label htmlFor={id} className='cursor-pointer'>
+        {t('tpsl-ladder-switch')}
+      </label>
+      <TipIcon text={t('tpsl-ladder-tip')} />
+      {reason && (
+        <span
+          className={cn(
+            'block text-[10.5px] leading-relaxed',
+            on ? 'text-warning' : 'text-muted-foreground',
+          )}
+        >
+          {reason}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function RuleSentence(props: {
   scope: FormScope;
   rule: Rule;
@@ -923,7 +970,15 @@ function RuleSentence(props: {
         {r.kind === 'breakeven' && (
           <>
             {t('tpsl-after-first-take-profit-fills-move')}
+            {r.ladder && scope === 'perp' && t('tpsl-ladder-sentence')}
             <TipIcon text={breakevenTip(props.all, scope)} />
+            {scope === 'perp' && (
+              <LadderSwitch
+                rule={r}
+                all={props.all}
+                onChange={(ladder) => set({ ladder })}
+              />
+            )}
           </>
         )}
 
@@ -1211,6 +1266,10 @@ function validate(
   if (rules.some((r) => r.kind === 'breakeven')) {
     const blocker = perpRulesBreakevenBlocker(rules);
     if (blocker) return BREAKEVEN_BLOCKER_TEXT[blocker];
+    if (rules.some((r) => r.kind === 'breakeven' && r.ladder)) {
+      const ladder = perpRulesLadderBlocker(rules);
+      if (ladder) return LADDER_BLOCKER_TEXT[ladder];
+    }
   }
   return null;
 }

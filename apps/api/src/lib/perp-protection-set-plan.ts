@@ -15,6 +15,7 @@ import {
   limitOnFillSide,
   perpProtectionBreakevenBlocker,
   perpProtectionExistingKey,
+  perpProtectionLadderBlocker,
   perpProtectionTargetCarrier,
 } from '@hoko/schemas';
 import {
@@ -162,7 +163,14 @@ export type ValidationError =
   | 'qty_exceeds_position'
   | 'exchange_leg_qty_not_amendable'
   | 'attached_pair_split_unsupported'
-  | 'limit_price_beyond_trigger';
+  | 'limit_price_beyond_trigger'
+  | 'breakeven_ladder_tp_not_fixed'
+  | 'breakeven_ladder_too_few_rungs';
+
+const LADDER_ERROR = {
+  ladder_tp_not_fixed: 'breakeven_ladder_tp_not_fixed',
+  ladder_too_few_rungs: 'breakeven_ladder_too_few_rungs',
+} as const;
 
 const BREAKEVEN_ERROR = {
   no_take_profit: 'breakeven_without_tp',
@@ -206,6 +214,14 @@ export function validateRequest(args: {
       { tpFilled: args.tpFilled },
     );
     if (blocker) return BREAKEVEN_ERROR[blocker];
+    if (req.breakevenMode === 'ladder') {
+      const ladder = perpProtectionLadderBlocker(
+        req.legs,
+        String(args.positionQty),
+        { filledRungs: args.tpFilled ? 1 : 0 },
+      );
+      if (ladder) return LADDER_ERROR[ladder];
+    }
   }
   const tol = Math.max(1e-12, args.positionQty * 1e-9);
   const sizeUntouched = (l: PerpProtectionSetRequest['legs'][number]) =>
@@ -348,6 +364,7 @@ export function newLegSpec(args: {
   ratioPct: string;
   stageIndex?: number | undefined;
   breakeven: boolean;
+  ladder?: boolean | undefined;
 }): { ok: true; spec: ConditionalSpec } | { ok: false; error: SpecBuildError } {
   const { leg, pos } = args;
   const favorUp = pos.side === 'long';
@@ -363,8 +380,13 @@ export function newLegSpec(args: {
     ...(pos.marginMode ? { marginMode: pos.marginMode } : {}),
     baseQty: decStr(pos.qty),
   };
-  const breakevenFlag =
-    kind === 'sl' && args.breakeven ? { breakevenAfterTp: true } : {};
+  const breakevenFlag: { breakevenAfterTp?: true; breakevenMode?: 'ladder' } =
+    kind === 'sl' && args.breakeven
+      ? {
+          breakevenAfterTp: true,
+          ...(args.ladder ? { breakevenMode: 'ladder' as const } : {}),
+        }
+      : {};
 
   if (leg.kind === 'trailing') {
     const cb = leg.callback;
@@ -475,6 +497,7 @@ export function regroupSpec(args: {
   ratioPct: string;
   stageIndex?: number | undefined;
   breakeven: boolean;
+  ladder?: boolean | undefined;
 }): ConditionalSpec {
   const s = args.spec;
   if (s.kind !== 'tp' && s.kind !== 'sl') return s;
@@ -494,7 +517,14 @@ export function regroupSpec(args: {
     baseQty: decStr(args.pos.qty),
   };
   if (next.kind === 'sl') {
-    return { ...next, breakevenAfterTp: args.breakeven };
+    const { breakevenMode: _mode, ...stop } = next;
+    return {
+      ...stop,
+      breakevenAfterTp: args.breakeven,
+      ...(args.breakeven && args.ladder
+        ? { breakevenMode: 'ladder' as const }
+        : {}),
+    };
   }
   return next;
 }

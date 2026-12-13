@@ -287,7 +287,12 @@ export function PerpChartSheet({
         </div>
       )}
 
-      <div className='relative flex min-h-0 flex-1 flex-col border-border border-t'>
+      <div
+        className={cn(
+          'relative flex min-h-0 flex-1 flex-col border-border border-t',
+          tall && !landscape && 'pb-[env(safe-area-inset-bottom,0px)]',
+        )}
+      >
         <ModalSheetHost.Provider value={fake ? sheetHost : null}>
           {chart}
         </ModalSheetHost.Provider>
@@ -302,7 +307,7 @@ export function PerpChartSheet({
         />
       )}
 
-      {landscape ? null : (
+      {landscape || tall ? null : (
         <div className='shrink-0 border-input border-t px-4 pt-2 pb-[max(0.5rem,calc(env(safe-area-inset-bottom)-0.75rem))]'>
           <button
             type='button'

@@ -23,6 +23,7 @@ import {
 import {
   breakevenCarried,
   breakevenOnOf,
+  ladderOnOf,
   protectionRequest,
   seedProtection,
   tpFilledOf,
@@ -418,6 +419,7 @@ function ChartTpslPlace({
       existing: seed.existing,
       removed: [],
       breakeven: breakevenOn,
+      ladder: ladderOnOf(position, triggers.data),
       tpFilled,
       idempotencyKey: `ps-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
       ctx,

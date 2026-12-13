@@ -14,6 +14,7 @@ import {
 } from '@/lib/perp-orders';
 import {
   breakevenOnOf,
+  ladderOnOf,
   protectionRequest,
   seedProtection,
   tpFilledOf,
@@ -242,6 +243,7 @@ function ChartTpslCancel({
       existing: seed.existing,
       removed: plan.removed,
       breakeven: plan.breakeven,
+      ladder: ladderOnOf(position, triggers.data),
       tpFilled,
       idempotencyKey: `ps-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
       ctx,

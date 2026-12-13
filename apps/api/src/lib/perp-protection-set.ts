@@ -91,10 +91,12 @@ import { protectionReceiptStore } from './protection-receipts';
 import {
   canonical,
   ProtectionWriteConflict,
+  positionLadderRungsFor,
   positionTpFilledFor,
   reconcileBackstopsAfterRemovals,
   reconcileProtectionBackstop,
   specHistoryFields,
+  withCarriedTpFill,
 } from './protection-set-write';
 
 const { conditionalOrders, perpPositions } = schema;
@@ -537,9 +539,10 @@ export async function setPerpPositionProtection(
           };
 
           let tpFilled = false;
+          let filledRungs: string[] = [];
           if (breakevenInEffect(req)) {
             try {
-              tpFilled = await positionTpFilledFor(userId, scope, [
+              const prior = [
                 ...req.legs.flatMap((l) =>
                   l.origin.type === 'existing' &&
                   l.origin.carrier === 'platform'
@@ -551,7 +554,15 @@ export async function setPerpPositionProtection(
                     ? [r.origin.conditionalId]
                     : [],
                 ),
-              ]);
+              ];
+              tpFilled = await positionTpFilledFor(userId, scope, prior);
+              if (tpFilled && req.breakevenMode === 'ladder') {
+                filledRungs = await positionLadderRungsFor(
+                  userId,
+                  scope,
+                  prior,
+                );
+              }
             } catch (e) {
               console.warn(
                 `[perp-protection] tp-filled read failed account=${account.id}: ${e instanceof Error ? e.message : e}`,
@@ -759,6 +770,7 @@ export async function setPerpPositionProtection(
                 ratioPct: l.ratioPct,
                 stageIndex: l.stageIndex,
                 breakeven: req.breakeven,
+                ladder: req.breakevenMode === 'ladder',
               });
               if (!built.ok) return fail(422, built.error);
               builtSpecs.set(o.leg.ref, built.spec);
@@ -795,6 +807,9 @@ export async function setPerpPositionProtection(
                 scope,
                 pos,
                 simulated: account.simulated,
+                ...(req.breakevenMode === 'ladder'
+                  ? { ladderFilled: filledRungs }
+                  : {}),
               });
               if (ahead?.refuse) {
                 console.warn(
@@ -1153,6 +1168,12 @@ export async function writePlatformLegs(args: {
       args.scope,
       args.priorIds,
     );
+    const carried = {
+      tpFilled,
+      ladderRungs: tpFilled
+        ? await positionLadderRungsFor(args.userId, args.scope, args.priorIds)
+        : [],
+    };
     await db.transaction(async (tx) => {
       const existing = refs.length
         ? await tx.query.conditionalOrders.findMany({
@@ -1186,7 +1207,7 @@ export async function writePlatformLegs(args: {
         fresh.map(({ clientRef, spec }) => ({
           spec,
           clientRef,
-          ...(tpFilled ? { state: { breakevenTpFilled: true } } : {}),
+          ...(tpFilled ? { state: withCarriedTpFill({}, carried) } : {}),
         })),
       );
       for (const r of stored) {
@@ -1207,10 +1228,7 @@ export async function writePlatformLegs(args: {
         });
         if (!row) throw new ProtectionWriteConflict(g.leg.ref, 'order_gone');
         let spec: ConditionalSpec = row.spec;
-        let state: ConditionalState = {
-          ...(row.state ?? {}),
-          ...(tpFilled ? { breakevenTpFilled: true } : {}),
-        };
+        let state: ConditionalState = withCarriedTpFill(row.state, carried);
         const changes: string[] = [];
         if (g.changed) {
           const planned = planLegAmend({
@@ -1245,6 +1263,7 @@ export async function writePlatformLegs(args: {
           ratioPct: l.ratioPct,
           stageIndex: l.stageIndex,
           breakeven: args.req.breakeven,
+          ladder: args.req.breakevenMode === 'ladder',
         });
         if (
           row.groupId === args.groupId &&
@@ -1302,9 +1321,13 @@ export async function writePlatformLegs(args: {
         groupId: args.groupId,
         scope: args.scope,
         tpFilled,
+        ladderRungs: carried.ladderRungs,
         leaving,
         take: 'emptied',
         breakeven: args.req.legs.length ? args.req.breakeven : undefined,
+        ladder: args.req.legs.length
+          ? args.req.breakevenMode === 'ladder'
+          : undefined,
         removed: new Set(
           args.req.remove.flatMap((r) =>
             r.origin.carrier === 'platform' ? [r.origin.conditionalId] : [],
@@ -1344,6 +1367,7 @@ async function breakevenAheadOf(args: {
   scope: PositionScope;
   pos: PositionFrame;
   simulated: boolean;
+  ladderFilled?: readonly string[] | undefined;
 }): Promise<
   | (Awaited<ReturnType<typeof perpBreakevenAhead>> & {
       price: number | undefined;
@@ -1388,6 +1412,23 @@ async function breakevenAheadOf(args: {
       tickSize: args.pos.tickSize,
       heldRows,
       price,
+      ...(args.ladderFilled
+        ? {
+            ladderRungs: [
+              ...args.ladderFilled.map((p) => ({
+                price: Number(p),
+                filled: true,
+              })),
+              ...args.ops.flatMap((o) =>
+                o.leg.side === 'tp' &&
+                o.leg.kind === 'fixed' &&
+                o.leg.trigger !== undefined
+                  ? [{ price: Number(o.leg.trigger), filled: false }]
+                  : [],
+              ),
+            ],
+          }
+        : {}),
     });
     const r = { ...ahead, price };
     if (!worst || (r.refuse && !worst.refuse)) worst = r;
