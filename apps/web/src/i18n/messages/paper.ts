@@ -277,4 +277,12 @@ export const paper = {
     zh: '模拟交易重置时直接作废的持仓：没有成交，不计盈亏',
     en: 'Voided when paper trading was reset: no fill, no PnL',
   },
+  'paper-live-offer-up-to': {
+    zh: '可享受最高 {pct}% 手续费返现',
+    en: 'Get up to {pct}% of your fees back',
+  },
+  'paper-back-to-live-offer-tip': {
+    zh: '绑定交易所 API，经 Hoko 下单最高返现 {pct}% 手续费',
+    en: 'Connect your exchange API and get up to {pct}% of your fees back when you trade through Hoko',
+  },
 } as const satisfies Messages;

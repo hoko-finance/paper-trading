@@ -1,3 +1,4 @@
+import { PAPER_PUBLIC_OFFER } from '@/components/paper-public-offer';
 import type { WebEdition } from '@/edition-types';
 
 export const EDITION_ROUTES: WebEdition['EDITION_ROUTES'] = [];
@@ -25,4 +26,4 @@ export const ExchangeManageExtraRows: WebEdition['ExchangeManageExtraRows'] =
 
 export const EDITION_SERVICE_LINKS: WebEdition['EDITION_SERVICE_LINKS'] = null;
 
-export const PaperLiveOffer: WebEdition['PaperLiveOffer'] = null;
+export const PaperLiveOffer: WebEdition['PaperLiveOffer'] = PAPER_PUBLIC_OFFER;
