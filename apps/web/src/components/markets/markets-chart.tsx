@@ -192,7 +192,7 @@ function ensureTradeMenuAction(): void {
 const providerOf = (ex: MarketsExchange) => velaProviderName(ex, false);
 
 const FALLBACK_SYMBOL = 'BTC-USDT-PERP';
-const DEFAULT_GRID: ChartGrid = '4h';
+const DEFAULT_GRID: ChartGrid = '1';
 const DEFAULT_INTERVAL: ChartTimeframe = '5m';
 const DEFAULT_TIMEFRAME = toVelaTimeframe(DEFAULT_INTERVAL);
 const INITIAL_BARS = 300;
