@@ -124,10 +124,13 @@ bun run typecheck && bun test && bun run lint
 - `apps/web/src/lib/vela/` contains compiled output (`.js` + `.d.ts`).
 - **Charts: Vela open-source core only** (`@luxalgo/vela`, Apache-2.0).
   `@luxalgo/vela-pinets` is AGPL-3.0 and must never be added; paid Vela Pro
-  packages are not part of this repository; Vela's bundled market-data
-  providers (`@luxalgo/vela/providers/*`) may not be used — their data terms
-  forbid redistribution, so charts read candles from our own API
-  (`apps/web/src/lib/vela/provider.js`). The version is pinned exactly and
+  packages are not part of this repository. Vela's bundled market-data
+  providers (`@luxalgo/vela/providers/*`, Apache-2.0 like the rest of the
+  core; the browser reads the exchange's public API directly) feed only the
+  view-only Markets page's extra venues (`apps/web/src/lib/markets/venues.ts`);
+  trading charts read candles from our own API
+  (`apps/web/src/lib/vela/provider.js`) so they show the price of the venue
+  and environment the order goes to. The version is pinned exactly and
   `apps/web/public/licenses/vela/` must match the installed LICENSE / NOTICE;
   never hide the Vela attribution mark without an equivalent visible
   attribution on the same screen. `tests/vela-license.test.ts` enforces all of

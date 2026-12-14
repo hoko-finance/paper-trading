@@ -33,6 +33,9 @@ const files = SCAN_ROOTS.flatMap((r) => walk(join(REPO, r)))
 
 const inCloud = (file: string) => file.split(/[\\/]/).includes('cloud');
 
+const isMarketsVenues = (file: string) =>
+  file.replace(/\\/g, '/').endsWith('apps/web/src/lib/markets/venues.ts');
+
 function luxalgoViolation(spec: string, file: string): string | undefined {
   if (!spec.startsWith('@luxalgo/')) return undefined;
   const [, pkg = '', ...sub] = spec.split('/');
@@ -45,8 +48,8 @@ function luxalgoViolation(spec: string, file: string): string | undefined {
       : `${spec} 不是 Vela 开源核心（Pro 等付费包只能放在 cloud/ 里）`;
   }
   if (sub[0] === 'providers') {
-    if (inCloud(file)) return undefined;
-    return 'Vela 自带的行情源（Binance / Coinbase / Hyperliquid）条款禁止再分发，走 lib/vela/provider.ts';
+    if (inCloud(file) || isMarketsVenues(file)) return undefined;
+    return 'Vela 自带的行情源只给「行情」页的交易所列表（lib/markets/venues.ts）用；交易图表的 K 线必须是下单那个所、那个环境的价，走 lib/vela/provider.ts';
   }
   return undefined;
 }
@@ -95,11 +98,23 @@ describe('the check itself (validated against constructed source, so a broken sc
     expect(importViolations(src, 'apps/web/src/cloud/x.ts')).toHaveLength(0);
   });
 
-  test('a bundled market data source fails outside cloud/; subpaths of the open-source core pass', () => {
+  test('a bundled market data source fails outside the Markets venue list and cloud/; subpaths of the open-source core pass', () => {
     expect(
       importViolations(
         `import { BinanceProvider } from '@luxalgo/vela/providers/binance';`,
         'a.ts',
+      ),
+    ).toHaveLength(1);
+    expect(
+      importViolations(
+        `import { BinanceProvider } from '@luxalgo/vela/providers/binance';`,
+        'apps/web/src/lib/markets/venues.ts',
+      ),
+    ).toHaveLength(0);
+    expect(
+      importViolations(
+        `import { BinanceProvider } from '@luxalgo/vela/providers/binance';`,
+        'apps/web/src/lib/vela/perp-vela-chart.tsx',
       ),
     ).toHaveLength(1);
     expect(
