@@ -386,6 +386,7 @@ export function MarketsChart() {
     let disposed = false;
     let disposeState: (() => void) | null = null;
     let toldRejected = false;
+    let rejectedEarly = false;
     const offs: (() => void)[] = [];
     let backfillFailedAt = 0;
 
@@ -642,6 +643,10 @@ export function MarketsChart() {
       readActive();
       setSlot(mountTopbarSlot(box));
       setEndSlot(mountTopbarSyncSlot(box));
+      if (rejectedEarly && !toldRejected) {
+        toldRejected = true;
+        w.toast(t('markets-save-rejected'), 'info');
+      }
     };
 
     void (async () => {
@@ -649,8 +654,12 @@ export function MarketsChart() {
         scope,
         onFailure: (f) => {
           if (f !== 'rejected' || toldRejected) return;
+          if (!ws) {
+            rejectedEarly = true;
+            return;
+          }
           toldRejected = true;
-          ws?.toast(t('markets-save-rejected'), 'info');
+          ws.toast(t('markets-save-rejected'), 'info');
         },
       });
       if (disposed) {

@@ -9,7 +9,12 @@ export interface EmailAllowlist {
 const TTL_MS = 5 * 60_000;
 const MAX_ENTRIES = 1000;
 
-export function createEmailAllowlist(envVar: string): EmailAllowlist {
+export function createEmailAllowlist(
+  envVar: string,
+  fetchEmails: (
+    privyDid: string,
+  ) => Promise<string[] | null> = fetchPrivyEmails,
+): EmailAllowlist {
   let cachedRaw: string | undefined;
   let cachedEmails = new Set<string>();
   const cache = new Map<string, { allowed: boolean; expiresAt: number }>();
@@ -37,11 +42,11 @@ export function createEmailAllowlist(envVar: string): EmailAllowlist {
   async function isAllowed(privyDid: string): Promise<boolean> {
     if (devFallbacksEnabled && privyDid === devAuthDid) return true;
 
-    allowedEmails();
+    if (allowedEmails().size === 0) return false;
     const hit = cache.get(privyDid);
     if (hit && hit.expiresAt > Date.now()) return hit.allowed;
 
-    const emails = await fetchPrivyEmails(privyDid);
+    const emails = await fetchEmails(privyDid);
     if (emails === null) return false;
 
     const allowed = emails.some(isAllowedEmail);

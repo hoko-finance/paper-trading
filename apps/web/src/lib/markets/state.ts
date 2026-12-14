@@ -5,10 +5,19 @@ import {
   type KeyValueStore,
   scopedStore,
 } from '@/lib/vela/chart-persistence';
+import { stableJson } from '@/lib/vela/drawing-templates';
 
 const PENDING = `${MARKETS_STATE_KEY}:pending`;
 const DEBOUNCE_MS = 1500;
 const OPEN_TIMEOUT_MS = 4000;
+
+function docKey(doc: string): string {
+  try {
+    return stableJson(JSON.parse(doc));
+  } catch {
+    return doc;
+  }
+}
 
 export interface MarketsStateRemote {
   get(): Promise<unknown>;
@@ -100,6 +109,7 @@ export async function openMarketsState(opts: {
   }
 
   let latest: string | null = pushInitial ? initial : null;
+  let currentKey = initial === null ? null : docKey(initial);
   let cancelTimer: (() => void) | null = null;
   let disposed = false;
 
@@ -115,7 +125,12 @@ export async function openMarketsState(opts: {
       latest = null;
       return;
     }
-    void remote.put(value, keepalive).then(
+    const put = remote
+      .put(value, keepalive)
+      .catch((e: unknown) =>
+        keepalive ? remote.put(value, false) : Promise.reject(e),
+      );
+    void put.then(
       (res) => {
         if (res.ok) {
           if (latest === doc) {
@@ -148,7 +163,10 @@ export async function openMarketsState(opts: {
     storage: {
       get: () => initial,
       set: (_key, value) => {
-        if (disposed || value === initial) return;
+        if (disposed) return;
+        const key = docKey(value);
+        if (key === currentKey) return;
+        currentKey = key;
         initial = value;
         latest = value;
         write(MARKETS_STATE_KEY, value);

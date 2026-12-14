@@ -141,4 +141,59 @@ describe('markets workspace following the account', () => {
     const s = await openMarketsState({ scope: 'did:b', remote, store });
     expect(s.initial).toBeNull();
   });
+
+  test('rewriting the same document in another key order is not an edit', async () => {
+    const store = memStore();
+    const { remote, puts } = fakeRemote({ b: 2, a: { y: 1, x: [1, 2] } });
+    const timers = manualTimers();
+    const s = await openMarketsState({
+      scope: 'did:a',
+      remote,
+      store,
+      schedule: timers.schedule,
+    });
+    s.storage.set('k', '{"a":{"x":[1,2],"y":1},"b":2}');
+    timers.fire();
+    s.dispose();
+    await flushMicrotasks();
+    expect(puts).toEqual([]);
+    expect(store.m.has(PENDING_KEY)).toBe(false);
+    const again = await openMarketsState({
+      scope: 'did:a',
+      remote,
+      store,
+      schedule: timers.schedule,
+    });
+    again.storage.set('k', '{"a":{"x":[1,3],"y":1},"b":2}');
+    expect(store.m.get(PENDING_KEY)).toBe('1');
+    again.dispose();
+  });
+
+  test('a refused keepalive save is sent again without keepalive', async () => {
+    const store = memStore();
+    const sent: boolean[] = [];
+    const remote: MarketsStateRemote = {
+      get: async () => null,
+      put: async (_v, keepalive) => {
+        sent.push(keepalive);
+        if (keepalive) throw new TypeError('Failed to fetch');
+        return { ok: true, status: 200 };
+      },
+    };
+    const failures: string[] = [];
+    const s = await openMarketsState({
+      scope: 'did:a',
+      remote,
+      store,
+      schedule: manualTimers().schedule,
+      onFailure: (f) => failures.push(f),
+    });
+    s.storage.set('k', '{"big":true}');
+    s.flush();
+    await flushMicrotasks();
+    expect(sent).toEqual([true, false]);
+    expect(failures).toEqual([]);
+    expect(store.m.has(PENDING_KEY)).toBe(false);
+    s.dispose();
+  });
 });
