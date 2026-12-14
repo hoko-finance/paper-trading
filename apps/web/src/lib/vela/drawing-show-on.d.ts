@@ -1,5 +1,6 @@
 // Hoko — generated declarations; the source is not public. Elastic License 2.0, see LICENSE at the repository root.
-import type { ShowOnBand } from './drawing-menu-target';
+import { type ShowOnBand } from './drawing-menu-target';
+export declare const BAND_FROM_MS: Readonly<Record<ShowOnBand, number>>;
 export declare function defaultShowOn(barMs: number): ShowOnBand[] | undefined;
 export declare function velaTimeframeMs(vtf: string | undefined): number;
 export interface ShowOnCellChart {

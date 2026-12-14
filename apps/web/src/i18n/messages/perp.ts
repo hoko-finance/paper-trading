@@ -969,6 +969,46 @@ export const perp = {
   'perp-chart-drawing-menu-band-day': { zh: '日线', en: 'Daily' },
   'perp-chart-drawing-menu-band-week': { zh: '周线', en: 'Weekly' },
   'perp-chart-drawing-menu-band-month': { zh: '月线', en: 'Monthly' },
+  'perp-chart-drawing-menu-band-s-range': {
+    zh: '秒级周期（1–59 秒）',
+    en: 'Second charts (1–59s)',
+  },
+  'perp-chart-drawing-menu-band-1-range': {
+    zh: '1–4 分钟（如 1m、3m）',
+    en: '1–4 minutes (e.g. 1m, 3m)',
+  },
+  'perp-chart-drawing-menu-band-5-range': {
+    zh: '5–14 分钟（如 5m、10m）',
+    en: '5–14 minutes (e.g. 5m, 10m)',
+  },
+  'perp-chart-drawing-menu-band-15-range': {
+    zh: '15–59 分钟（如 15m、30m、45m）',
+    en: '15–59 minutes (e.g. 15m, 30m, 45m)',
+  },
+  'perp-chart-drawing-menu-band-60-range': {
+    zh: '1–3 小时（如 1H、2H、3H）',
+    en: '1–3 hours (e.g. 1H, 2H, 3H)',
+  },
+  'perp-chart-drawing-menu-band-240-range': {
+    zh: '4 小时到不满 1 天（如 4H、6H、12H）',
+    en: '4 hours to under a day (e.g. 4H, 6H, 12H)',
+  },
+  'perp-chart-drawing-menu-band-day-range': {
+    zh: '1–6 天（如 1D、2D、3D）',
+    en: '1–6 days (e.g. 1D, 2D, 3D)',
+  },
+  'perp-chart-drawing-menu-band-week-range': {
+    zh: '1–3 周（如 1W、2W）',
+    en: '1–3 weeks (e.g. 1W, 2W)',
+  },
+  'perp-chart-drawing-menu-band-month-range': {
+    zh: '4 周及以上（如 1M）',
+    en: '4 weeks and up (e.g. 1M)',
+  },
+  'perp-chart-drawing-menu-own-and-below': {
+    zh: '当前周期及以下',
+    en: 'This interval and below',
+  },
   'perp-chart-drawing-menu-clone': { zh: '克隆', en: 'Clone' },
   'perp-chart-drawing-menu-copy': { zh: '复制', en: 'Copy' },
   'perp-chart-drawing-menu-lock': { zh: '锁定', en: 'Lock' },

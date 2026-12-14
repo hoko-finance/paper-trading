@@ -47,6 +47,7 @@ export function InfoTip({
             tabIndex={-1}
             aria-label={label}
             onPointerDown={stop}
+            onPointerUp={stop}
             onClick={stop}
             className={triggerClass}
           >

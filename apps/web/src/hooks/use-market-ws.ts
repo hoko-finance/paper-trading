@@ -32,7 +32,7 @@ function channelEnv(channel: string): MarketEnv | undefined {
   return env === 'live' || env === 'demo' ? env : undefined;
 }
 
-class MarketWsClient {
+export class MarketWsClient {
   private ws?: WebSocket;
   private wanted = new Map<string, number>();
   private ready = false;
@@ -43,6 +43,8 @@ class MarketWsClient {
   private suspended = false;
   private hiddenTimer?: ReturnType<typeof setTimeout>;
   private awakeHolds = 0;
+  private awakeChannels = new Map<string, number>();
+  private slim = false;
   private visibilityHandler?: () => void;
   private pendingTickers = new Map<string, Keyed<Ticker>>();
   private pendingQuotes = new Map<string, Keyed<OptionQuote>>();
@@ -69,6 +71,7 @@ class MarketWsClient {
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = undefined;
     this.suspended = false;
+    this.slim = false;
     this.ready = false;
     this.ws?.close();
     this.ws = undefined;
@@ -87,6 +90,7 @@ class MarketWsClient {
       }
       if (this.hiddenTimer) clearTimeout(this.hiddenTimer);
       this.hiddenTimer = undefined;
+      if (this.slim) this.leaveSlim();
       if (!this.suspended) return;
       this.suspended = false;
       this.attempts = 0;
@@ -105,11 +109,19 @@ class MarketWsClient {
     this.visibilityHandler = undefined;
   }
 
-  keepAwake(): () => void {
+  keepAwake(channels: readonly string[] = []): () => void {
     this.awakeHolds += 1;
+    for (const c of channels) {
+      const n = this.awakeChannels.get(c) ?? 0;
+      this.awakeChannels.set(c, n + 1);
+      if (n === 0 && this.slim && this.ready && this.wanted.has(c)) {
+        this.send({ op: 'subscribe', channel: c });
+      }
+    }
     if (this.awakeHolds === 1 && this.suspended) {
       this.suspended = false;
       this.attempts = 0;
+      this.slim = true;
       if (this.starts > 0 && !this.ws) this.connect();
     }
     let released = false;
@@ -117,6 +129,17 @@ class MarketWsClient {
       if (released) return;
       released = true;
       this.awakeHolds -= 1;
+      for (const c of channels) {
+        const n = this.awakeChannels.get(c) ?? 0;
+        if (n > 1) {
+          this.awakeChannels.set(c, n - 1);
+          continue;
+        }
+        this.awakeChannels.delete(c);
+        if (this.slim && this.ready && this.wanted.has(c)) {
+          this.send({ op: 'unsubscribe', channel: c });
+        }
+      }
       if (
         this.awakeHolds === 0 &&
         this.starts > 0 &&
@@ -131,10 +154,42 @@ class MarketWsClient {
     };
   }
 
+  private live(channel: string): boolean {
+    return !this.slim || this.awakeChannels.has(channel);
+  }
+
+  private enterSlim(): void {
+    if (this.slim) return;
+    this.slim = true;
+    if (!this.ready) return;
+    for (const channel of this.wanted.keys()) {
+      if (!this.awakeChannels.has(channel)) {
+        this.send({ op: 'unsubscribe', channel });
+      }
+    }
+  }
+
+  private leaveSlim(): void {
+    this.slim = false;
+    if (!this.ready) return;
+    let market = false;
+    for (const channel of this.wanted.keys()) {
+      if (this.awakeChannels.has(channel)) continue;
+      this.send({ op: 'subscribe', channel });
+      if (channel.startsWith('md:')) market = true;
+    }
+    if (market) useMarketStore.getState().noteFeedResumed();
+  }
+
   private suspend(): void {
     this.hiddenTimer = undefined;
-    if (this.starts === 0 || this.awakeHolds > 0) return;
+    if (this.starts === 0) return;
+    if (this.awakeHolds > 0) {
+      this.enterSlim();
+      return;
+    }
     this.suspended = true;
+    this.slim = false;
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = undefined;
     this.ready = false;
@@ -161,7 +216,7 @@ class MarketWsClient {
   subscribe(channel: string): () => void {
     const count = this.wanted.get(channel) ?? 0;
     this.wanted.set(channel, count + 1);
-    if (count === 0 && this.ready) {
+    if (count === 0 && this.ready && this.live(channel)) {
       this.send({ op: 'subscribe', channel });
     }
     return () => {
@@ -169,7 +224,9 @@ class MarketWsClient {
       if (current === undefined) return;
       if (current <= 1) {
         this.wanted.delete(channel);
-        if (this.ready) this.send({ op: 'unsubscribe', channel });
+        if (this.ready && this.live(channel)) {
+          this.send({ op: 'unsubscribe', channel });
+        }
       } else {
         this.wanted.set(channel, current - 1);
       }
@@ -177,7 +234,9 @@ class MarketWsClient {
   }
 
   marketChannels(): string[] {
-    return [...this.wanted.keys()].filter((c) => c.startsWith('md:'));
+    return [...this.wanted.keys()].filter(
+      (c) => c.startsWith('md:') && this.live(c),
+    );
   }
 
   private connect(): void {
@@ -243,7 +302,7 @@ class MarketWsClient {
 
   private flushSubscriptions(): void {
     for (const channel of this.wanted.keys()) {
-      this.send({ op: 'subscribe', channel });
+      if (this.live(channel)) this.send({ op: 'subscribe', channel });
     }
   }
 

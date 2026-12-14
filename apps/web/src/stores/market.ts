@@ -28,6 +28,7 @@ interface MarketState {
     channels: string[];
   }) => void;
   setWsStatus: (s: MarketState['wsStatus']) => void;
+  noteFeedResumed: () => void;
 }
 
 export const useMarketStore = create<MarketState>((set) => ({
@@ -73,6 +74,10 @@ export const useMarketStore = create<MarketState>((set) => ({
       }
       return next;
     }),
+  noteFeedResumed: () =>
+    set((s) =>
+      s.wsStatus === 'connected' ? { wsConnectedAt: Date.now() } : {},
+    ),
   setWsStatus: (wsStatus) =>
     set((s) => {
       if (s.wsStatus === wsStatus) return {};

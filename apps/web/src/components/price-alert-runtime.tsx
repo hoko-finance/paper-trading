@@ -109,7 +109,7 @@ function useAwakeWhileWatching(userId: string | null): void {
   useEffect(() => {
     if (!userId || !watching) return;
     return holdInOneTab(`hoko-price-alert-awake:${userId}`, () =>
-      marketWs.keepAwake(),
+      marketWs.keepAwake(EVENT_CHANNELS),
     );
   }, [userId, watching]);
 }
