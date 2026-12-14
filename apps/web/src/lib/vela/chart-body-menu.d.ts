@@ -29,7 +29,7 @@ export declare function arrangeBodyMenu(items: readonly MenuItem[], layout: Body
 export interface BodyMenuHost {
     owns(chart: unknown): boolean;
     layout(chart: unknown): BodyMenuLayout;
-    removeDrawings(): void;
+    removeDrawings(chart: unknown): void;
     askRemoveIndicators(chart: unknown): void;
 }
 export declare function retainBodyMenu(host: BodyMenuHost): () => void;

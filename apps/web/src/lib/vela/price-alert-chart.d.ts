@@ -7,14 +7,16 @@ type ChartDrawing = AlertDrawing;
 export interface AlertEntryHost {
     owns(chart: unknown): boolean;
     openForDrawing(chart: unknown, drawingId: string): void;
-    openAtPrice(price: number): void;
-    tick(): string | undefined;
+    openAtPrice(price: number, chart: unknown): void;
+    tick(chart: unknown): string | undefined;
+    canAlert?(chart: unknown): boolean;
 }
 export declare const ALERT_ACTION_ID = "hoko-price-alert";
 export declare function alertActionShows(d: {
     type: string;
 }): boolean;
 export declare function retainAlertEntry(host: AlertEntryHost): () => void;
+export declare function retainAlertMenuHost(host: AlertEntryHost): () => void;
 export declare function ensureAlertMenuAction(): void;
 export declare const ALERT_MENU_ID = "hoko-add-alert";
 export declare function scaleOf(chart: {

@@ -32,6 +32,7 @@ import {
   PriceAlertDialog,
 } from '@/components/price-alert-dialog';
 import { useOpenAlertChart } from '@/components/price-alert-runtime';
+import { HOST } from '@/host-edition';
 import { type MessageKey, t } from '@/i18n';
 import { fmtDateSecond } from '@/lib/display-time';
 import { exchangeName } from '@/lib/exchanges';
@@ -146,6 +147,7 @@ export function PriceAlertPanelButton({
           tick={editTick}
           timeframe={timeframe}
           onClose={() => setEditing(null)}
+          pushChannels={HOST.pushChannels}
         />
       ) : null}
     </>

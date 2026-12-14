@@ -75,6 +75,7 @@ export const PAPER_HIDDEN_PATHS = [
 
 export const PAPER_NAV_PATHS = [
   '/',
+  '/markets',
   '/options',
   '/perps',
   '/assets',

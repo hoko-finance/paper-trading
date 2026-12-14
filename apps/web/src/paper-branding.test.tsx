@@ -216,6 +216,7 @@ describe('nav', () => {
   test('live: unchanged, edition entries included', () => {
     expect(paths(desktopNav(live))).toEqual([
       '/',
+      '/markets',
       '/options',
       '/perps',
       '/assets',
@@ -230,6 +231,7 @@ describe('nav', () => {
     ]);
     expect(desktopNav(live).map((i) => i.label)).toEqual([
       t('shell-dashboard'),
+      t('markets-nav'),
       t('shell-options'),
       t('shell-nav-perps'),
       t('shell-assets'),
@@ -237,9 +239,10 @@ describe('nav', () => {
     ]);
   });
 
-  test('paper: 工作台 / 期权 / 合约 / 资产 only (+ 账户 tab on phones)', () => {
+  test('paper: 工作台 / 行情 / 期权 / 合约 / 资产 only (+ 账户 tab on phones)', () => {
     expect(paths(desktopNav(paper))).toEqual([
       '/',
+      '/markets',
       '/options',
       '/perps',
       '/assets',
@@ -253,6 +256,7 @@ describe('nav', () => {
     ]);
     expect([...PAPER_NAV_PATHS]).toEqual([
       '/',
+      '/markets',
       '/options',
       '/perps',
       '/assets',

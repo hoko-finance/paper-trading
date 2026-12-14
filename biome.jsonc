@@ -500,7 +500,7 @@
       "includes": [
         "packages/telemetry/**",
         "packages/notifications/src/config.ts",
-        "apps/api/src/lib/simulated-access.ts"
+        "apps/api/src/lib/email-allowlist.ts"
       ],
       "linter": {
         "rules": {

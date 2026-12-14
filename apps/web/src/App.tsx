@@ -62,6 +62,7 @@ import {
 import { bindEntryLabel, exchangeName } from '@/lib/exchanges';
 import { LEGAL_URLS } from '@/lib/legal';
 import { LoadErrorProvider } from '@/lib/load-errors';
+import { MARKETS_PATH, useMarketsNavShown } from '@/lib/markets/nav';
 import { useUnreadNotificationCount } from '@/lib/notification-feed';
 import {
   releasePushOnLogout,
@@ -94,6 +95,9 @@ const OptionsNovicePage = lazy(() =>
 );
 const OptionsProPage = lazy(() =>
   import('@/pages/options-pro').then((m) => ({ default: m.OptionsProPage })),
+);
+const MarketsPage = lazy(() =>
+  import('@/pages/markets').then((m) => ({ default: m.MarketsPage })),
 );
 const PerpsPage = lazy(() =>
   import('@/pages/perps').then((m) => ({ default: m.PerpsPage })),
@@ -404,7 +408,10 @@ function TopBar() {
   useEffect(() => {
     if (autoHide.forced) setJustHid(true);
   }, [autoHide.forced]);
-  const navItems = DESKTOP_NAV.map((item) =>
+  const marketsShown = useMarketsNavShown();
+  const navItems = DESKTOP_NAV.filter(
+    (item) => marketsShown || item.to !== MARKETS_PATH,
+  ).map((item) =>
     item.to === '/options' ? { ...item, to: optionsPath } : item,
   );
   return (
@@ -894,6 +901,7 @@ export function App() {
                     element={hostRouteElement('/deposit', <DepositPage />)}
                   />
                   <Route path='/learn' element={<LearnPage />} />
+                  <Route path={MARKETS_PATH} element={<MarketsPage />} />
                   <Route
                     path='/notifications'
                     element={<NotificationsPage />}

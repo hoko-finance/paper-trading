@@ -112,7 +112,7 @@ export type WatchlistChangedResponse = z.infer<typeof watchlistChangedResponse>;
 
 const PERP_RE = '[A-Z0-9]+-[A-Z]+-PERP';
 const CHART_STATE_KEY_RE = new RegExp(
-  `^(?:indicators:v1|layers:v1|prefs:v1|confirm:v1|trade:v1|colors:v1|display:v1|layout:v1|sessions:v1|quicktrade:v1|tv-studies:v1|drawings:v1:(?:${exchangeId.options.join('|')}):(?:live|demo):${PERP_RE}|drawings:v2:(?:live|demo):${PERP_RE}|tv-drawings:v1:(?:live|demo):${PERP_RE})$`,
+  `^(?:indicators:v1|layers:v1|markets:v1|prefs:v1|confirm:v1|trade:v1|colors:v1|display:v1|layout:v1|sessions:v1|quicktrade:v1|tv-studies:v1|drawings:v1:(?:${exchangeId.options.join('|')}):(?:live|demo):${PERP_RE}|drawings:v2:(?:live|demo):${PERP_RE}|tv-drawings:v1:(?:live|demo):${PERP_RE})$`,
 );
 export const chartStateKey = z
   .string()
@@ -123,6 +123,8 @@ export type ChartStateKey = z.infer<typeof chartStateKey>;
 export const CHART_STATES_MAX = 500;
 export const CHART_STATE_MAX_BYTES = 256 * 1024;
 export const CHART_STATES_GET_MAX = 20;
+
+export const MARKETS_STATE_KEY = 'markets:v1';
 
 export const chartStateValue = z.unknown().refine((v) => {
   if (v === undefined) return false;

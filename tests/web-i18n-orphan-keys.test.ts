@@ -7,6 +7,7 @@ import { apiKey } from '../apps/web/src/i18n/messages/api-key';
 import { auth } from '../apps/web/src/i18n/messages/auth';
 import { EDITION_MESSAGE_MODULES } from '../apps/web/src/i18n/messages/edition';
 import { exchange } from '../apps/web/src/i18n/messages/exchange';
+import { markets } from '../apps/web/src/i18n/messages/markets';
 import { misc } from '../apps/web/src/i18n/messages/misc';
 import { notify } from '../apps/web/src/i18n/messages/notify';
 import { oauth } from '../apps/web/src/i18n/messages/oauth';
@@ -26,6 +27,7 @@ const MODULES: Record<string, Messages> = {
   'i18n/messages/api-key.ts': apiKey,
   'i18n/messages/auth.ts': auth,
   'i18n/messages/exchange.ts': exchange,
+  'i18n/messages/markets.ts': markets,
   'i18n/messages/misc.ts': misc,
   'i18n/messages/notify.ts': notify,
   'i18n/messages/oauth.ts': oauth,

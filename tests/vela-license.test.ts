@@ -45,6 +45,7 @@ function luxalgoViolation(spec: string, file: string): string | undefined {
       : `${spec} 不是 Vela 开源核心（Pro 等付费包只能放在 cloud/ 里）`;
   }
   if (sub[0] === 'providers') {
+    if (inCloud(file)) return undefined;
     return 'Vela 自带的行情源（Binance / Coinbase / Hyperliquid）条款禁止再分发，走 lib/vela/provider.ts';
   }
   return undefined;
@@ -94,13 +95,19 @@ describe('the check itself (validated against constructed source, so a broken sc
     expect(importViolations(src, 'apps/web/src/cloud/x.ts')).toHaveLength(0);
   });
 
-  test('a bundled market data source fails; subpaths of the open-source core pass', () => {
+  test('a bundled market data source fails outside cloud/; subpaths of the open-source core pass', () => {
     expect(
       importViolations(
         `import { BinanceProvider } from '@luxalgo/vela/providers/binance';`,
         'a.ts',
       ),
     ).toHaveLength(1);
+    expect(
+      importViolations(
+        `import { BinanceProvider } from '@luxalgo/vela/providers/binance';`,
+        'apps/web/src/cloud/components/x.tsx',
+      ),
+    ).toHaveLength(0);
     expect(
       importViolations(
         `import { Vela } from '@luxalgo/vela';\nimport { VelaWorkspace } from '@luxalgo/vela/workspace';\nimport type { X } from "@luxalgo/vela/plugin";`,

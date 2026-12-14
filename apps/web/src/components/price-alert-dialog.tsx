@@ -30,7 +30,6 @@ import {
   ModalSheet,
 } from '@/components/modal-sheet';
 import { TimeZoneList } from '@/components/time-zone-list';
-import { HOST } from '@/host-edition';
 import { type MessageKey, t } from '@/i18n';
 import {
   displayTimeZone,
@@ -412,9 +411,11 @@ function ChannelRow({
 function ChannelsField({
   value,
   onChange,
+  pushChannels,
 }: {
   value: PriceAlertChannels;
   onChange: (v: PriceAlertChannels) => void;
+  pushChannels: boolean;
 }) {
   const [push, subscribe] = usePushState();
   const [asking, setAsking] = useState(false);
@@ -438,7 +439,7 @@ function ChannelsField({
         checked
         disabled
       />
-      {HOST.pushChannels ? (
+      {pushChannels ? (
         <>
           <ChannelRow
             icon={<MonitorSmartphone className='size-4' />}
@@ -515,11 +516,13 @@ export function PriceAlertDialog({
   tick,
   timeframe,
   onClose,
+  pushChannels,
 }: {
   request: AlertDialogRequest;
   tick: string | undefined;
   timeframe?: string | undefined;
   onClose: () => void;
+  pushChannels: boolean;
 }) {
   const uid = useId();
   const existing = usePriceAlertsStore((s) =>
@@ -918,6 +921,7 @@ export function PriceAlertDialog({
             <ChannelsField
               value={form.channels}
               onChange={(channels) => set({ channels })}
+              pushChannels={pushChannels}
             />
           </Field>
 

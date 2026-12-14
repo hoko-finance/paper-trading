@@ -99,10 +99,12 @@ export function TimeframePicker({
   value,
   onChange,
   dropdown = true,
+  defaultControl = true,
 }: {
   value: ChartTimeframe;
   onChange: (tf: ChartTimeframe) => void;
   dropdown?: boolean;
+  defaultControl?: boolean;
 }) {
   const pinned = usePinnedTimeframes();
   const togglePin = useUiStore((s) => s.togglePinnedTimeframe);
@@ -124,7 +126,12 @@ export function TimeframePicker({
 
   const groups = useMemo(() => {
     const all = new Map<string, TimeframeSpec>();
-    for (const tf of [...PRESETS, ...pinned, defaultTf, value]) {
+    for (const tf of [
+      ...PRESETS,
+      ...pinned,
+      ...(defaultControl ? [defaultTf] : []),
+      value,
+    ]) {
       const spec = timeframeSpec(tf);
       if (spec) all.set(spec.tf, spec);
     }
@@ -134,7 +141,7 @@ export function TimeframePicker({
         .filter((s) => g.units.includes(s.unit))
         .sort(byDuration),
     })).filter((g) => g.items.length > 0);
-  }, [pinned, defaultTf, value]);
+  }, [pinned, defaultTf, value, defaultControl]);
   const flat = useMemo(
     () => [...(typed ? [typed] : []), ...groups.flatMap((g) => g.items)],
     [typed, groups],
@@ -323,25 +330,27 @@ export function TimeframePicker({
                             />
                           </button>
                         </ActionHint>
-                        <ActionHint text={defaultHint}>
-                          <button
-                            type='button'
-                            onClick={() => {
-                              if (!isDefault) setDefault(spec.tf);
-                            }}
-                            aria-label={defaultHint}
-                            aria-pressed={isDefault}
-                            data-default={isDefault ? '' : undefined}
-                            className={cn(
-                              'absolute top-0.5 left-0.5 rounded p-0.5 text-muted-foreground hover:text-foreground',
-                              isDefault
-                                ? 'text-foreground'
-                                : 'opacity-0 pointer-coarse:opacity-60 group-hover:opacity-100',
-                            )}
-                          >
-                            <House size={9} />
-                          </button>
-                        </ActionHint>
+                        {defaultControl ? (
+                          <ActionHint text={defaultHint}>
+                            <button
+                              type='button'
+                              onClick={() => {
+                                if (!isDefault) setDefault(spec.tf);
+                              }}
+                              aria-label={defaultHint}
+                              aria-pressed={isDefault}
+                              data-default={isDefault ? '' : undefined}
+                              className={cn(
+                                'absolute top-0.5 left-0.5 rounded p-0.5 text-muted-foreground hover:text-foreground',
+                                isDefault
+                                  ? 'text-foreground'
+                                  : 'opacity-0 pointer-coarse:opacity-60 group-hover:opacity-100',
+                              )}
+                            >
+                              <House size={9} />
+                            </button>
+                          </ActionHint>
+                        ) : null}
                       </div>
                     );
                   })}

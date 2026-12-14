@@ -48,7 +48,12 @@ function open(request: AlertDialogRequest) {
   const r = render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <PriceAlertDialog request={request} tick='0.1' onClose={onClose} />
+        <PriceAlertDialog
+          request={request}
+          tick='0.1'
+          onClose={onClose}
+          pushChannels
+        />
       </MemoryRouter>
     </QueryClientProvider>,
   );

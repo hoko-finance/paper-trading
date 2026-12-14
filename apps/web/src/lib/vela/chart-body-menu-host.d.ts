@@ -24,7 +24,7 @@ export declare function bodyMenuToggles(state: {
 }): Omit<BodyMenuToggle, 'run'>[];
 export declare function ChartBodyMenu({ ws, visibility, refocus, quickTrade, hasFills, }: {
     ws: VelaWorkspace;
-    visibility: ChartVisibility;
+    visibility: ChartVisibility | ((chart: unknown) => ChartVisibility | undefined);
     refocus: () => void;
     quickTrade: () => boolean;
     hasFills: () => boolean | undefined;
