@@ -5,6 +5,7 @@ import { toast } from 'react-toastify';
 import { marketWs, useMarketChannels } from '@/hooks/use-market-ws';
 import { t } from '@/i18n';
 import { useAuth } from '@/lib/auth';
+import { holdInOneTab } from '@/lib/one-tab-hold';
 import { PERP_TRADE_EXCHANGES, usePerpExchangeChoice } from '@/lib/perp-orders';
 import { usePerpSymbolBridge } from '@/lib/perp-symbol-bridge';
 import {
@@ -18,10 +19,12 @@ import {
   type FiredPriceAlert,
   firedFromEvent,
   logEntryOf,
+  watchingAlerts,
 } from '@/lib/price-alerts/runtime';
 import {
   applyFiredAlert,
   setPriceAlertsTransport,
+  usePriceAlertsStore,
   usePriceAlertsUser,
 } from '@/lib/price-alerts/store';
 import { httpPriceAlertsTransport } from '@/lib/price-alerts/transport';
@@ -101,10 +104,21 @@ function showAlertToast(
   });
 }
 
+function useAwakeWhileWatching(userId: string | null): void {
+  const watching = usePriceAlertsStore((s) => watchingAlerts(s, userId));
+  useEffect(() => {
+    if (!userId || !watching) return;
+    return holdInOneTab(`hoko-price-alert-awake:${userId}`, () =>
+      marketWs.keepAwake(),
+    );
+  }, [userId, watching]);
+}
+
 export function PriceAlertRuntime() {
   const userId = useAlertUserId();
   usePriceAlertsUser(userId);
   useMarketChannels(userId ? EVENT_CHANNELS : NO_CHANNELS);
+  useAwakeWhileWatching(userId);
 
   const openChart = useOpenAlertChart();
   const openRef = useRef(openChart);

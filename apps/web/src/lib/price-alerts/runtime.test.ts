@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { type PriceAlert, priceAlert } from '@hoko/schemas';
-import { firedFromEvent, logEntryOf, priceAlertSupported } from './runtime';
+import {
+  firedFromEvent,
+  logEntryOf,
+  priceAlertSupported,
+  watchingAlerts,
+} from './runtime';
 import { T0 } from './test-fixtures';
 
 const alert: PriceAlert = priceAlert.parse({
@@ -77,4 +82,30 @@ test('logEntryOf: the log line for a pushed firing', () => {
 test('priceAlertSupported: the exchanges engine has a ticker feed for', () => {
   expect(priceAlertSupported({ exchange: 'bitget' })).toBe(true);
   expect(priceAlertSupported({ exchange: 'deribit' })).toBe(false);
+});
+
+describe('watchingAlerts: a hidden tab keeps its socket only while something can fire', () => {
+  const of = (status: PriceAlert['status']) => ({ ...alert, status });
+  test('an active alert of this user: keep it', () => {
+    expect(
+      watchingAlerts(
+        { userId: 'u', alerts: [of('paused'), of('active')] },
+        'u',
+      ),
+    ).toBe(true);
+  });
+  test('nothing that can fire: let the socket go', () => {
+    expect(
+      watchingAlerts(
+        { userId: 'u', alerts: [of('paused'), of('triggered'), of('expired')] },
+        'u',
+      ),
+    ).toBe(false);
+    expect(watchingAlerts({ userId: 'u', alerts: [] }, 'u')).toBe(false);
+  });
+  test('signed out, or the list still belongs to the previous user', () => {
+    const s = { userId: 'u', alerts: [of('active')] };
+    expect(watchingAlerts(s, null)).toBe(false);
+    expect(watchingAlerts(s, 'v')).toBe(false);
+  });
 });

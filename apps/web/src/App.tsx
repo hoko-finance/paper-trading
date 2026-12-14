@@ -67,8 +67,12 @@ import {
   releasePushOnLogout,
   useSyncNotificationPreferences,
 } from '@/lib/notifications';
-import { useSoundUnlock } from '@/lib/sounds';
-import { identifyUser, resetTelemetryIdentity } from '@/lib/telemetry';
+import { setSoundFailureReporter, useSoundUnlock } from '@/lib/sounds';
+import {
+  identifyUser,
+  resetTelemetryIdentity,
+  trackBlocker,
+} from '@/lib/telemetry';
 import { useTpslSoundEvents } from '@/lib/tpsl-sound';
 import { useTradePrefsSync } from '@/lib/trade-prefs';
 import { RegisterRedirectPage } from '@/pages/register-redirect';
@@ -784,6 +788,8 @@ function useTelemetryIdentity(): void {
     else if (!authenticated) resetTelemetryIdentity();
   }, [authenticated, did]);
 }
+
+setSoundFailureReporter((r) => trackBlocker('sound_play_failed', { ...r }));
 
 export function App() {
   useApplyTheme();

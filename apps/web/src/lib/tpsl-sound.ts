@@ -5,7 +5,7 @@ import {
 } from '@hoko/schemas';
 import { useEffect } from 'react';
 import { marketWs, useMarketChannels } from '@/hooks/use-market-ws';
-import { playSound, type SoundName } from '@/lib/sounds';
+import { playSound, type SoundName, soundsReady } from '@/lib/sounds';
 import { tpslSoundNow, useTpslSound } from '@/lib/trade-prefs';
 
 export function tpslSoundOf(
@@ -28,9 +28,12 @@ const PLAYED_KEY = 'hoko:tpsl-sound:played';
 const PLAYED_MAX = 50;
 const HOLD_MS = 3_000;
 
+const NOT_READY_DEFER_MS = 250;
+
 interface Env {
   storage?: Pick<Storage, 'getItem' | 'setItem'> | undefined;
   locks?: Pick<LockManager, 'request'> | undefined;
+  ready?: (() => boolean) | undefined;
 }
 
 function browserEnv(): Env {
@@ -42,7 +45,7 @@ function browserEnv(): Env {
   try {
     storage = g.localStorage;
   } catch {}
-  return { storage, locks: g.navigator?.locks };
+  return { storage, locks: g.navigator?.locks, ready: soundsReady };
 }
 
 function playedIds(env: Env): string[] {
@@ -75,20 +78,28 @@ export function playOnce(
   const attempt = () => {
     if (claim(id, env)) play();
   };
-  if (!env.locks) {
-    attempt();
-    return Promise.resolve();
-  }
-  return env.locks
-    .request(`hoko-tpsl-sound:${id}`, { ifAvailable: true }, async (lock) => {
-      if (!lock) return;
+  const race = (): Promise<void> => {
+    if (!env.locks) {
       attempt();
-      await new Promise((r) => setTimeout(r, HOLD_MS));
-    })
-    .then(
-      () => {},
-      () => attempt(),
+      return Promise.resolve();
+    }
+    return env.locks
+      .request(`hoko-tpsl-sound:${id}`, { ifAvailable: true }, async (lock) => {
+        if (!lock) return;
+        attempt();
+        await new Promise((r) => setTimeout(r, HOLD_MS));
+      })
+      .then(
+        () => {},
+        () => attempt(),
+      );
+  };
+  if (env.ready && !env.ready()) {
+    return new Promise<void>((r) => setTimeout(r, NOT_READY_DEFER_MS)).then(
+      race,
     );
+  }
+  return race();
 }
 
 export function onAccountEvent(data: unknown, env?: Env): void {

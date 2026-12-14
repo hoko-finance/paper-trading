@@ -54,3 +54,14 @@ export function logEntryOf(
     late: e.late,
   };
 }
+
+export function watchingAlerts(
+  s: { userId: string | null; alerts: readonly Pick<PriceAlert, 'status'>[] },
+  userId: string | null,
+): boolean {
+  return (
+    userId !== null &&
+    s.userId === userId &&
+    s.alerts.some((a) => a.status === 'active')
+  );
+}

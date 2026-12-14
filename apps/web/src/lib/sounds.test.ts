@@ -4,7 +4,11 @@ import {
   playAlertSound,
   playSound,
   resetSoundsForTest,
+  type SoundFailureReport,
+  setSoundFailureReporter,
   silentModeSettable,
+  soundStatus,
+  soundsReady,
   unlockSounds,
 } from './sounds';
 import {
@@ -27,6 +31,7 @@ let started: string[];
 let fetched: string[];
 let failDecode: boolean;
 let fetchStatus: number;
+let reports: SoundFailureReport[];
 
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
@@ -39,7 +44,9 @@ beforeEach(() => {
   fetched = [];
   failDecode = false;
   fetchStatus = 200;
+  reports = [];
   resetSoundsForTest();
+  setSoundFailureReporter((r) => reports.push(r));
   updateTradePrefs(() => EMPTY_TRADE_PREFS);
   g.fetch = (async (url: string) => {
     fetched.push(url);
@@ -84,6 +91,7 @@ beforeEach(() => {
 afterEach(() => {
   g.AudioContext = savedCtx;
   g.fetch = savedFetch;
+  setSoundFailureReporter(undefined);
   resetSoundsForTest();
   updateTradePrefs(() => EMPTY_TRADE_PREFS);
 });
@@ -139,11 +147,55 @@ describe('failures are silent', () => {
     expect(() => playSound('fill')).not.toThrow();
     await settle();
     expect(started).toEqual([]);
+    expect(fetched).toHaveLength(2);
+    expect(fetched[1]).toStartWith('/sounds/fill.mp3?fresh=');
     failDecode = false;
     playSound('fill');
     await settle();
-    expect(fetched).toHaveLength(2);
+    expect(fetched).toHaveLength(3);
     expect(started).toEqual(['/sounds/fill.mp3']);
+    expect(soundStatus().failures.map((f) => f.stage)).toEqual([
+      'decode',
+      'decode',
+    ]);
+    expect(reports[0]).toEqual({
+      stage: 'decode',
+      sound: 'fill',
+      reason: 'Error',
+    });
+  });
+
+  test('a cached copy that is not the mp3 is fetched again past the cache, and plays', async () => {
+    const inits: (RequestInit | undefined)[] = [];
+    g.fetch = (async (url: string, init?: RequestInit) => {
+      fetched.push(url);
+      inits.push(init);
+      const fresh = url.includes('?fresh=');
+      return new Response(
+        new TextEncoder().encode(fresh ? '/sounds/alert.mp3' : '<html>'),
+        {
+          headers: { 'content-type': fresh ? 'audio/mpeg' : 'text/html' },
+        },
+      );
+    }) as unknown as typeof fetch;
+    playSound('alert');
+    await settle();
+    await settle();
+    expect(fetched).toHaveLength(2);
+    expect(inits[1]?.cache).toBe('no-store');
+    expect(started).toEqual(['/sounds/alert.mp3']);
+    expect(reports.map((r) => r.stage)).toEqual(['not_audio']);
+    playSound('alert');
+    expect(started).toHaveLength(2);
+    expect(fetched).toHaveLength(2);
+  });
+
+  test('a network failure is not retried (the network is what failed)', async () => {
+    fetchStatus = 404;
+    playSound('alert');
+    await settle();
+    expect(fetched).toEqual(['/sounds/alert.mp3']);
+    expect(reports.map((r) => r.stage)).toEqual(['fetch']);
   });
 
   test('a missing file (404) or a network error plays nothing', async () => {
@@ -218,6 +270,108 @@ describe('the sound toggles are independent', () => {
     await settle();
     expect(created).toBe(0);
     expect(fetched).toEqual([]);
+  });
+});
+
+describe('a context that stops working is replaced on the next gesture', () => {
+  let resumeWorks: boolean;
+  let clock: number;
+  let audioClock: number;
+  let nowSpy: ReturnType<typeof spyOn>;
+  let instances: { state: string }[];
+
+  beforeEach(() => {
+    resumeWorks = true;
+    instances = [];
+    clock = 10_000;
+    audioClock = 0;
+    nowSpy = spyOn(Date, 'now').mockImplementation(() => clock);
+    g.AudioContext = class {
+      state = 'suspended';
+      destination = {};
+      get currentTime() {
+        return audioClock;
+      }
+      constructor() {
+        created++;
+        instances.push(this);
+      }
+      close() {
+        closed++;
+        this.state = 'closed';
+        return Promise.resolve();
+      }
+      resume() {
+        resumed++;
+        if (resumeWorks) this.state = 'running';
+        return Promise.resolve();
+      }
+      async decodeAudioData(data: ArrayBuffer) {
+        return { name: new TextDecoder().decode(data) };
+      }
+      createBufferSource() {
+        const src = {
+          buffer: null as { name: string } | null,
+          connect: (n: unknown) => n,
+          start() {
+            started.push(src.buffer?.name ?? '?');
+          },
+        };
+        return src;
+      }
+    };
+  });
+
+  afterEach(() => nowSpy.mockRestore());
+
+  test('a resume that never takes: the next gesture makes a new context', () => {
+    resumeWorks = false;
+    unlockSounds();
+    expect(created).toBe(1);
+    expect(soundsReady()).toBe(false);
+    clock += 5;
+    unlockSounds();
+    expect(created).toBe(1);
+    clock += 2_000;
+    resumeWorks = true;
+    unlockSounds();
+    expect(closed).toBe(1);
+    expect(created).toBe(2);
+    expect(soundsReady()).toBe(true);
+    expect(reports.map((r) => r.stage)).toEqual(['stuck']);
+  });
+
+  test('"running" with a clock that stopped: replaced; a clock that moves: kept', () => {
+    unlockSounds();
+    clock += 3_000;
+    audioClock += 3;
+    unlockSounds();
+    expect(created).toBe(1);
+    clock += 3_000;
+    unlockSounds();
+    expect(closed).toBe(1);
+    expect(created).toBe(2);
+    expect(reports.map((r) => r.stage)).toEqual(['stalled']);
+  });
+
+  test('two gestures close together never judge the clock', () => {
+    unlockSounds();
+    clock += 500;
+    unlockSounds();
+    expect(created).toBe(1);
+  });
+
+  test('a closed context: a play replaces it, keeping the decoded sounds', async () => {
+    unlockSounds();
+    await settle();
+    expect(soundStatus().state).toBe('running');
+    const live = instances.at(-1);
+    if (live) live.state = 'closed';
+    const fetchedBefore = fetched.length;
+    playAlertSound();
+    expect(created).toBe(2);
+    expect(fetched.length).toBe(fetchedBefore);
+    expect(started).toEqual(['/sounds/alert.mp3']);
   });
 });
 

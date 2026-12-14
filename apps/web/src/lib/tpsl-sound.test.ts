@@ -97,6 +97,34 @@ describe('one tab per event', () => {
     });
     expect(plays).toBe(1);
   });
+
+  test('a tab that can play wins over one that cannot, even when its frame comes later', async () => {
+    const storage = sharedStorage();
+    const locks = fakeLocks();
+    const who: string[] = [];
+    const cold = playOnce('e-5', () => who.push('cold'), {
+      storage,
+      locks,
+      ready: () => false,
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    const warm = playOnce('e-5', () => who.push('warm'), {
+      storage,
+      locks,
+      ready: () => true,
+    });
+    await Promise.all([cold, warm]);
+    expect(who).toEqual(['warm']);
+  }, 10_000);
+
+  test('no tab can play: the waiting one still plays, just later', async () => {
+    let plays = 0;
+    await playOnce('e-6', () => plays++, {
+      storage: sharedStorage(),
+      ready: () => false,
+    });
+    expect(plays).toBe(1);
+  });
 });
 
 describe('pushed frames', () => {
