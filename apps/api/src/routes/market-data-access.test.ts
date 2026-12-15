@@ -55,6 +55,7 @@ describe('market-data access gate', () => {
       'GET /symbols',
       'PUT /credentials',
       'PUT /routing',
+      'PUT /yahoo',
     ]);
     for (const [key, handlers] of byRoute) {
       expect({ key, first: handlers[0] === requireAuth }).toEqual({

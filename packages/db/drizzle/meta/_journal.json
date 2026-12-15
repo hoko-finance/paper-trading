@@ -169,6 +169,13 @@
       "when": 1797331831447,
       "tag": "0023_market_data_entitlements",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797341992536,
+      "tag": "0024_market_data_yahoo",
+      "breakpoints": true
     }
   ]
 }

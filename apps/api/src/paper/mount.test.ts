@@ -52,7 +52,7 @@ describe('paper mode: exchange-accounts', () => {
   });
 });
 
-describe('paper mode: market-data keys (#2282)', () => {
+describe('paper mode: market-data keys (#2317)', () => {
   const app = paperApp();
   test.each([
     ['GET', '/market-data/settings'],
@@ -61,14 +61,14 @@ describe('paper mode: market-data keys (#2282)', () => {
     ['DELETE', '/market-data/credentials/alpaca'],
     ['GET', '/market-data/symbols?class=stock'],
     ['GET', '/market-data/bars?class=stock&ticker=AAPL&interval=1D'],
-  ])('%s %s is 404, as if not mounted', async (method, path) => {
+  ])('%s %s reaches the router', async (method, path) => {
     const res = await app.request(path, {
       method,
       headers: { 'content-type': 'application/json' },
       ...(method === 'PUT' ? { body: '{}' } : {}),
     });
-    expect(res.status).toBe(404);
-    expect(await res.text()).toBe('404 Not Found');
+    const body = await res.text();
+    expect(res.status === 404 && body === '404 Not Found').toBe(false);
   });
 });
 

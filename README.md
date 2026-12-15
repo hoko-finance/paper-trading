@@ -19,6 +19,13 @@ This edition contains **no live trading code**: no exchange API keys, no
 request signing, no order placement on an exchange. It only reads public
 market data.
 
+The Markets page can also chart US stocks, ETFs, forex, futures and indices.
+That part is optional and uses **your own** market-data key (Alpaca or
+Massive, both have a free tier): add it under Settings › Market data
+sources. The key is stored encrypted in your deployment's database, is sent
+only to that vendor, and the data is shown to you alone. Alpaca's key is a
+brokerage account key — use a paper-account key there.
+
 Hoko Paper Trading is **source-available**, not open source: the code is
 public under the [Elastic License 2.0](LICENSE), which restricts offering it
 as a service to others (see below).
@@ -212,7 +219,8 @@ docker/     images and the nginx gateway used by docker-compose.yml
 ```
 
 Data lives in PostgreSQL 18 and Redis 8. Market data comes from the
-exchanges' public APIs; nothing is sent to Hoko.
+exchanges' public APIs (and, if you add a key, from Alpaca / Massive with
+that key); nothing is sent to Hoko.
 
 ## Development
 

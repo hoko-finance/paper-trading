@@ -86,6 +86,7 @@ services:
     environment:
       HOKO_AUTH_MODE: ${HOKO_AUTH_MODE:-local}
       HOKO_PRIVY_APP_ID: ${HOKO_PRIVY_APP_ID:-}
+      HOKO_BRANDFETCH_CLIENT_ID: ${HOKO_BRANDFETCH_CLIENT_ID:-}
     depends_on:
       redis:
         condition: service_healthy

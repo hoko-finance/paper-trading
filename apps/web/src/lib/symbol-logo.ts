@@ -1,14 +1,13 @@
 import { coinIconUrl } from './coin-icon';
 import { isTradFiBase } from './coin-names';
+import { resolveBrandfetchClientId } from './runtime-config';
 import { coreFlagUrl, type GlyphId, glyphUrl } from './symbol-glyphs/glyphs';
 
 const CDN = 'https://cdn.brandfetch.io';
 
 const SIZE_PX = 64;
 
-const CLIENT_ID = (
-  (import.meta.env?.VITE_BRANDFETCH_CLIENT_ID as string | undefined) ?? ''
-).trim();
+const CLIENT_ID = resolveBrandfetchClientId();
 
 export type LogoSource =
   | { ticker: string }

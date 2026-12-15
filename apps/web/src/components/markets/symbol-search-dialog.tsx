@@ -139,14 +139,10 @@ function matchRank(row: SymbolSearchRow, q: string): number {
   return 2;
 }
 
-export function cycleTab(
-  tab: SymbolSearchTab,
-  back: boolean,
-  tabs: readonly SymbolSearchTab[] = TABS,
-): SymbolSearchTab {
-  const i = tabs.indexOf(tab);
-  const n = tabs.length;
-  return tabs[(i + (back ? n - 1 : 1)) % n] ?? 'all';
+export function cycleTab(tab: SymbolSearchTab, back: boolean): SymbolSearchTab {
+  const i = TABS.indexOf(tab);
+  const n = TABS.length;
+  return TABS[(i + (back ? n - 1 : 1)) % n] ?? 'all';
 }
 
 export interface SymbolSearchProps {
@@ -156,7 +152,6 @@ export interface SymbolSearchProps {
   onSelect: (row: SymbolSearchRow) => void;
   detailOf?: (row: SymbolSearchRow) => SymbolSearchDetail | undefined;
   lockedCategories?: Partial<Record<SymbolCategory, LockedCategory>>;
-  categories?: readonly SymbolCategory[];
   onOpenKeySettings?: () => void;
   onToggleWatch?: (row: SymbolSearchRow) => void;
   canWatch?: (row: SymbolSearchRow) => boolean;
@@ -224,7 +219,6 @@ export function SymbolSearchPanel({
   onSelect,
   detailOf,
   lockedCategories = {},
-  categories = SYMBOL_CATEGORIES,
   onOpenKeySettings,
   onToggleWatch,
   canWatch,
@@ -236,7 +230,6 @@ export function SymbolSearchPanel({
 }: SymbolSearchProps & { onClose: () => void }) {
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<SymbolSearchTab>('all');
-  const tabs: readonly SymbolSearchTab[] = ['all', ...categories];
   const [venue, setVenue] = useState(ALL_VENUES);
   const [highlighted, setHighlighted] = useState('');
   const coarse = useMediaQuery('(pointer: coarse)');
@@ -319,7 +312,7 @@ export function SymbolSearchPanel({
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== 'Tab' || e.altKey || e.metaKey || e.ctrlKey) return;
     e.preventDefault();
-    setTab((tb) => cycleTab(tb, e.shiftKey, tabs));
+    setTab((tb) => cycleTab(tb, e.shiftKey));
     setHighlighted('');
   };
 
@@ -355,7 +348,7 @@ export function SymbolSearchPanel({
         </div>
         <div className='flex items-center gap-2 border-border border-y px-2 py-1.5'>
           <div className='scrollbar-none flex min-w-0 flex-1 items-center gap-1 overflow-x-auto text-[11px]'>
-            {tabs.map((item) => (
+            {TABS.map((item) => (
               <button
                 key={item}
                 type='button'

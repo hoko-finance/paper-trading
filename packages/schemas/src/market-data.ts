@@ -9,6 +9,14 @@ export const marketDataProvider = z.enum(['alpaca', 'massive']);
 export type MarketDataProvider = z.infer<typeof marketDataProvider>;
 export const MARKET_DATA_PROVIDERS = marketDataProvider.options;
 
+export const marketDataSource = z.enum(['alpaca', 'massive', 'yahoo']);
+export type MarketDataSource = z.infer<typeof marketDataSource>;
+export const MARKET_DATA_SOURCES = marketDataSource.options;
+
+export function isKeyedSource(s: MarketDataSource): s is MarketDataProvider {
+  return s !== 'yahoo';
+}
+
 const keyField = z
   .string()
   .trim()
@@ -27,22 +35,22 @@ export type MarketDataAssetClass = z.infer<typeof marketDataAssetClass>;
 export const MARKET_DATA_ASSET_CLASSES = marketDataAssetClass.options;
 
 export const MARKET_DATA_COVERAGE: Readonly<
-  Record<MarketDataAssetClass, readonly MarketDataProvider[]>
+  Record<MarketDataAssetClass, readonly MarketDataSource[]>
 > = {
-  stock: ['alpaca', 'massive'],
-  etf: ['alpaca', 'massive'],
-  forex: ['massive'],
-  futures: ['massive'],
-  index: ['massive'],
+  stock: ['alpaca', 'massive', 'yahoo'],
+  etf: ['alpaca', 'massive', 'yahoo'],
+  forex: ['massive', 'yahoo'],
+  futures: ['massive', 'yahoo'],
+  index: ['massive', 'yahoo'],
 };
 
 export const marketDataRouting = z
-  .partialRecord(marketDataAssetClass, marketDataProvider)
+  .partialRecord(marketDataAssetClass, marketDataSource)
   .refine(
     (r) =>
       Object.entries(r).every(([cls, p]) =>
         MARKET_DATA_COVERAGE[cls as MarketDataAssetClass].includes(
-          p as MarketDataProvider,
+          p as MarketDataSource,
         ),
       ),
     { message: 'provider_not_covering_class' },
@@ -90,25 +98,34 @@ export function partlyEntitled(
 export function resolveMarketDataSource(
   cls: MarketDataAssetClass,
   routing: MarketDataRouting,
-  configured: ReadonlySet<MarketDataProvider>,
+  configured: ReadonlySet<MarketDataSource>,
   entitlements: Partial<
     Record<MarketDataProvider, MarketDataEntitlements>
   > = {},
-): MarketDataProvider | null {
-  const usable = (p: MarketDataProvider) =>
-    configured.has(p) && entitlements[p]?.[cls] !== false;
+): MarketDataSource | null {
+  const usable = (p: MarketDataSource) =>
+    configured.has(p) &&
+    (!isKeyedSource(p) || entitlements[p]?.[cls] !== false);
   const chosen = routing[cls];
   if (chosen && usable(chosen)) return chosen;
   return MARKET_DATA_COVERAGE[cls].find(usable) ?? null;
 }
 
-export function marketDataClassBlock(
-  cls: MarketDataAssetClass,
-  settings: Pick<MarketDataSettings, 'providers' | 'routing'>,
-): 'no_key' | 'plan' | null {
-  const configured = new Set(
+export function configuredSources(
+  settings: Pick<MarketDataSettings, 'providers' | 'yahoo'>,
+): Set<MarketDataSource> {
+  const out = new Set<MarketDataSource>(
     settings.providers.filter((p) => p.configured).map((p) => p.provider),
   );
+  if (settings.yahoo?.enabled) out.add('yahoo');
+  return out;
+}
+
+export function marketDataClassBlock(
+  cls: MarketDataAssetClass,
+  settings: Pick<MarketDataSettings, 'providers' | 'routing' | 'yahoo'>,
+): 'no_key' | 'plan' | null {
+  const configured = configuredSources(settings);
   const entitlements = Object.fromEntries(
     settings.providers.map((p) => [p.provider, p.entitlements]),
   );
@@ -121,7 +138,7 @@ export function marketDataClassBlock(
 
 export const MARKET_DATA_FINEST: Readonly<
   Record<
-    MarketDataProvider,
+    MarketDataSource,
     Partial<Record<MarketDataAssetClass, CandleInterval>>
   >
 > = {
@@ -133,17 +150,24 @@ export const MARKET_DATA_FINEST: Readonly<
     futures: '1m',
     index: '1m',
   },
+  yahoo: {
+    stock: '1m',
+    etf: '1m',
+    forex: '1m',
+    futures: '1m',
+    index: '1m',
+  },
 };
 
 export function finestIntervalOf(
-  provider: MarketDataProvider,
+  provider: MarketDataSource,
   cls: MarketDataAssetClass,
 ): CandleInterval | null {
   return MARKET_DATA_FINEST[provider][cls] ?? null;
 }
 
 export function servesInterval(
-  provider: MarketDataProvider,
+  provider: MarketDataSource,
   cls: MarketDataAssetClass,
   interval: CandleInterval,
 ): boolean {
@@ -195,9 +219,15 @@ export type MarketDataCredentialError = z.infer<
   typeof marketDataCredentialError
 >;
 
+export const marketDataYahooSettings = z.object({ enabled: z.boolean() });
+export type MarketDataYahooSettings = z.infer<typeof marketDataYahooSettings>;
+
+export const putMarketDataYahoo = z.strictObject({ enabled: z.boolean() });
+
 export const marketDataSettings = z.object({
   providers: z.array(marketDataCredentialStatus),
   routing: marketDataRouting,
+  yahoo: marketDataYahooSettings,
 });
 export type MarketDataSettings = z.infer<typeof marketDataSettings>;
 
@@ -210,7 +240,7 @@ export const marketDataSymbol = z.object({
 export type MarketDataSymbolRow = z.infer<typeof marketDataSymbol>;
 
 export const marketDataSymbols = z.object({
-  source: marketDataProvider,
+  source: marketDataSource,
   finest: candleInterval,
   symbols: z.array(marketDataSymbol),
 });

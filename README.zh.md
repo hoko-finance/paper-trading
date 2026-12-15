@@ -14,6 +14,11 @@
 本版本**不含任何实盘交易代码**：没有交易所 API Key、没有请求签名、不会在交易所下单，
 只读公开行情。
 
+「行情」页还可以看美股、ETF、外汇、期货与指数。这部分是可选的，用的是**你自己的**行情数据源
+Key（Alpaca 或 Massive，都有免费档）：在「设置 › 行情数据源」里填。Key 加密保存在你这套部署的
+数据库里，只会发给对应的数据源，数据只显示给你本人。Alpaca 的 Key 就是券商账户的 Key，请填它的
+模拟账户（Paper）Key。
+
 Hoko Paper Trading 是**源码公开（source-available）**，不是开源软件：代码以
 [Elastic License 2.0](LICENSE) 公开，该许可限制把它作为服务提供给他人（见下文）。
 
@@ -179,7 +184,8 @@ packages/   共享代码：模拟撮合规则、模拟盘存储、公开行情�
 docker/     docker-compose.yml 用到的镜像与 nginx 网关
 ```
 
-数据存在 PostgreSQL 18 与 Redis 8。行情来自各交易所的公开 API，不会向 Hoko 发送任何数据。
+数据存在 PostgreSQL 18 与 Redis 8。行情来自各交易所的公开 API（填了 Key 的话，还有用这把 Key 取的
+Alpaca / Massive 数据），不会向 Hoko 发送任何数据。
 
 ## 开发
 

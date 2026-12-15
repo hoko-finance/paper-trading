@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  configuredSources,
   MARKET_DATA_ASSET_CLASSES,
   MARKET_DATA_COVERAGE,
   type MarketDataProvider,
@@ -19,7 +20,50 @@ describe('market-data coverage and routing (#2282)', () => {
       expect(MARKET_DATA_COVERAGE[cls].length).toBeGreaterThan(0);
     }
     expect(MARKET_DATA_COVERAGE.stock[0]).toBe('alpaca');
-    expect(MARKET_DATA_COVERAGE.forex).toEqual(['massive']);
+    expect(MARKET_DATA_COVERAGE.forex).toEqual(['massive', 'yahoo']);
+  });
+
+  test('Yahoo (#2318) covers every class, always last: a key comes first', () => {
+    for (const cls of MARKET_DATA_ASSET_CLASSES) {
+      expect(MARKET_DATA_COVERAGE[cls].at(-1)).toBe('yahoo');
+    }
+  });
+
+  test('Yahoo switched on: serves what no key does, and the routed classes', () => {
+    const on = configuredSources({
+      providers: [
+        {
+          provider: 'massive',
+          configured: true,
+          keyHint: 'MMMM',
+          verifiedAt: '2026-12-15T00:00:00.000Z',
+          entitlements: { index: false },
+        },
+      ],
+      yahoo: { enabled: true },
+    });
+    const ent = { massive: { index: false } };
+    expect(resolveMarketDataSource('index', {}, on, ent)).toBe('yahoo');
+    expect(resolveMarketDataSource('forex', {}, on, ent)).toBe('massive');
+    expect(resolveMarketDataSource('forex', { forex: 'yahoo' }, on, ent)).toBe(
+      'yahoo',
+    );
+    const off = configuredSources({
+      providers: [
+        {
+          provider: 'massive',
+          configured: true,
+          keyHint: 'MMMM',
+          verifiedAt: '2026-12-15T00:00:00.000Z',
+          entitlements: {},
+        },
+      ],
+      yahoo: { enabled: false },
+    });
+    expect(resolveMarketDataSource('forex', { forex: 'yahoo' }, off)).toBe(
+      'massive',
+    );
+    expect(marketDataRouting.safeParse({ index: 'yahoo' }).success).toBe(true);
   });
 
   test('routing refuses a source that cannot serve the class', () => {
@@ -75,6 +119,7 @@ describe('market-data coverage and routing (#2282)', () => {
     });
     const settings = {
       routing: {},
+      yahoo: { enabled: false },
       providers: [
         status('alpaca', false),
         status('massive', true, { index: false }),
@@ -85,9 +130,13 @@ describe('market-data coverage and routing (#2282)', () => {
     expect(
       marketDataClassBlock('index', {
         routing: {},
+        yahoo: { enabled: false },
         providers: [status('alpaca', false), status('massive', false)],
       }),
     ).toBe('no_key');
+    expect(
+      marketDataClassBlock('index', { ...settings, yahoo: { enabled: true } }),
+    ).toBeNull();
   });
 
   test('credentials: trimmed, pasted whitespace and quotes refused, no extra fields', () => {

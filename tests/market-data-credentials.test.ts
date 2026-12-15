@@ -83,8 +83,27 @@ describe.skipIf(!DB_UP)('market-data credentials (#2282)', () => {
         },
       ],
       routing: {},
+      yahoo: { enabled: false },
     });
     expect(await lib.loadMarketDataCredentials(USER, 'alpaca')).toBeNull();
+  });
+
+  test('Yahoo switch (#2318): off by default, on and off again, routing kept', async () => {
+    await lib.saveMarketDataRouting(USER, { index: 'yahoo' });
+    expect((await lib.readMarketDataSettings(USER)).yahoo).toEqual({
+      enabled: false,
+    });
+    await lib.saveMarketDataYahoo(USER, true);
+    const on = await lib.readMarketDataSettings(USER);
+    expect(on.yahoo).toEqual({ enabled: true });
+    expect(on.routing).toEqual({ index: 'yahoo' });
+    await lib.saveMarketDataRouting(USER, { forex: 'yahoo' });
+    expect((await lib.readMarketDataSettings(USER)).yahoo.enabled).toBe(true);
+    await lib.saveMarketDataYahoo(USER, false);
+    const off = await lib.readMarketDataSettings(USER);
+    expect(off.yahoo).toEqual({ enabled: false });
+    expect(off.routing).toEqual({ forex: 'yahoo' });
+    await lib.saveMarketDataRouting(USER, {});
   });
 
   test('save → settings show the hint only; load returns the plaintext', async () => {

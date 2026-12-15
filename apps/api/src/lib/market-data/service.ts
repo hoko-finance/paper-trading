@@ -1,8 +1,11 @@
 import {
   type CandleInterval,
+  configuredSources,
   finestIntervalOf,
+  isKeyedSource,
   type MarketDataAssetClass,
   type MarketDataProvider,
+  type MarketDataSource,
   PER_TICKER_CLASSES,
   resolveMarketDataSource,
   servesInterval,
@@ -35,6 +38,13 @@ import {
   type MarketDataQuote,
   type MarketDataSymbol,
 } from './types';
+import {
+  yahooBars,
+  yahooForexSymbols,
+  yahooNamed,
+  yahooQuote,
+  yahooSearch,
+} from './yahoo';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -49,6 +59,9 @@ const TTL = {
   massiveQuote: 10 * MIN,
   frontContract: 6 * HOUR,
   history: HOUR,
+  yahooNewest: MIN,
+  yahooQuote: 30_000,
+  yahooSearch: 24 * HOUR,
 } as const;
 
 const MAX_SYMBOLS = 50;
@@ -85,7 +98,7 @@ const ETF_LEADERS = [
 ];
 
 interface SourceAt {
-  source: MarketDataProvider;
+  source: MarketDataSource;
   cls: MarketDataAssetClass;
   ticker?: string;
   known: boolean | undefined;
@@ -98,9 +111,7 @@ export async function sourceOf(
   ticker?: string,
 ): Promise<SourceAt> {
   const settings = await readMarketDataSettings(userId);
-  const configured = new Set(
-    settings.providers.filter((p) => p.configured).map((p) => p.provider),
-  );
+  const configured = configuredSources(settings);
   const entitlements = Object.fromEntries(
     settings.providers.map((p) => [p.provider, p.entitlements]),
   );
@@ -111,6 +122,9 @@ export async function sourceOf(
     entitlements,
   );
   if (!source) throw new MarketDataError('no_source', cls);
+  if (!isKeyedSource(source)) {
+    return { source, cls, known: undefined, keyAsOf: null };
+  }
   const perTicker = ticker !== undefined && PER_TICKER_CLASSES.includes(cls);
   return {
     source,
@@ -127,12 +141,12 @@ export async function sourceOf(
 export async function sourceFor(
   userId: string,
   cls: MarketDataAssetClass,
-): Promise<MarketDataProvider> {
+): Promise<MarketDataSource> {
   return (await sourceOf(userId, cls)).source;
 }
 
 export function refusalSpeaksForClass(
-  source: MarketDataProvider,
+  source: MarketDataSource,
   req: Pick<BarsRequest, 'interval' | 'before'>,
 ): boolean {
   return (
@@ -146,15 +160,15 @@ async function noting<T>(
   classRefusal: boolean,
   call: () => Promise<T>,
 ): Promise<T> {
-  const { keyAsOf } = at;
+  const { keyAsOf, source } = at;
   const write = async (included: boolean) => {
-    if (keyAsOf === null) return;
+    if (keyAsOf === null || !isKeyedSource(source)) return;
     const asOf = new Date(keyAsOf);
     await (at.ticker === undefined
-      ? noteMarketDataEntitlement(userId, at.source, at.cls, included, asOf)
+      ? noteMarketDataEntitlement(userId, source, at.cls, included, asOf)
       : noteMarketDataTickerEntitlement(
           userId,
-          at.source,
+          source,
           at.cls,
           at.ticker,
           included,
@@ -238,7 +252,7 @@ export async function searchSymbols(
   cls: MarketDataAssetClass,
   query: string,
 ): Promise<{
-  source: MarketDataProvider;
+  source: MarketDataSource;
   finest: CandleInterval;
   symbols: MarketDataSymbol[];
 }> {
@@ -251,13 +265,14 @@ export async function searchSymbols(
 
 async function symbolsFrom(
   userId: string,
-  source: MarketDataProvider,
+  source: MarketDataSource,
   cls: MarketDataAssetClass,
   q: string,
 ): Promise<MarketDataSymbol[]> {
   if (cls === 'futures' || cls === 'index') {
     return rankSymbols(massiveStaticSymbols(cls), q);
   }
+  if (source === 'yahoo') return yahooSymbolsFor(cls, q);
   if (source === 'alpaca') {
     const all = await cachedPerUser(
       `${userId}:alpaca:list`,
@@ -293,6 +308,25 @@ async function symbolsFrom(
   return rankSymbols(rows, q);
 }
 
+async function yahooSymbolsFor(
+  cls: 'stock' | 'etf' | 'forex',
+  q: string,
+): Promise<MarketDataSymbol[]> {
+  if (cls === 'forex') return rankSymbols(yahooForexSymbols(), q);
+  if (!q) {
+    const leaders = cls === 'etf' ? ETF_LEADERS : STOCK_LEADERS;
+    return cachedPerUser(`yahoo:leaders:${cls}`, TTL.yahooSearch, () =>
+      yahooNamed(cls, leaders),
+    );
+  }
+  const rows = await cachedPerUser(
+    `yahoo:search:${cls}:${q.toUpperCase()}`,
+    TTL.yahooSearch,
+    () => yahooSearch(cls, q),
+  );
+  return rankSymbols(rows, q);
+}
+
 export async function bars(
   userId: string,
   cls: MarketDataAssetClass,
@@ -306,8 +340,15 @@ export async function bars(
   if (!servesInterval(source, cls, req.interval)) {
     throw new MarketDataError('interval_not_served', req.interval);
   }
-  const classRefusal = refusalSpeaksForClass(source, req);
   const page = req.before === undefined ? 'new' : String(req.before);
+  if (source === 'yahoo') {
+    return cachedPerUser(
+      `yahoo:bars:${cls}:${req.ticker}:${req.interval}:${req.limit}:${page}`,
+      req.before === undefined ? TTL.yahooNewest : TTL.history,
+      () => yahooBars(cls, req),
+    );
+  }
+  const classRefusal = refusalSpeaksForClass(source, req);
   const key = `${userId}:${source}:bars:${cls}:${req.ticker}:${req.interval}:${req.limit}:${page}`;
 
   if (source === 'alpaca') {
@@ -355,6 +396,11 @@ export async function quote(
   ticker: string,
 ): Promise<MarketDataQuote | null> {
   const source = await sourceFor(userId, cls);
+  if (source === 'yahoo') {
+    return cachedPerUser(`yahoo:quote:${cls}:${ticker}`, TTL.yahooQuote, () =>
+      yahooQuote(cls, ticker),
+    );
+  }
   if (source === 'alpaca') {
     const [q] = await cachedPerUser(
       `${userId}:alpaca:quote:${ticker}`,

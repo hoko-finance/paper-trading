@@ -32,7 +32,6 @@ export interface HostSurface {
   paper: boolean;
   binding: boolean;
   pushChannels: boolean;
-  marketDataKeys: boolean;
   hiddenPaths: ReadonlySet<string>;
   navPaths: ReadonlySet<string> | null;
   perpsOnly: boolean;
@@ -123,7 +122,6 @@ export function hostSurface(
       paper,
       binding: true,
       pushChannels: true,
-      marketDataKeys: true,
       hiddenPaths: new Set(),
       navPaths: null,
       perpsOnly: false,
@@ -152,7 +150,6 @@ export function hostSurface(
     paper,
     binding: false,
     pushChannels: false,
-    marketDataKeys: false,
     hiddenPaths: new Set([
       ...PAPER_HIDDEN_PATHS,
       ...edition.EDITION_ROUTES.map((r) => r.path),

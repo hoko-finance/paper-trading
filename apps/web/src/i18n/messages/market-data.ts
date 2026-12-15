@@ -34,6 +34,29 @@ export const marketData = {
     en: 'No {chosen} key: using {actual}',
   },
   'market-data-route-none': { zh: '未配置 Key', en: 'No key set' },
+  'market-data-route-yahoo-off': {
+    zh: 'Yahoo 未开启，暂用 {actual}',
+    en: 'Yahoo is off: using {actual}',
+  },
+  'market-data-yahoo-unofficial': { zh: '非官方', en: 'Unofficial' },
+  'market-data-yahoo-no-key': { zh: '无需 Key', en: 'no key' },
+  'market-data-yahoo-note': {
+    zh: '覆盖股票、ETF、外汇、期货与指数，含当日盘中数据；分钟线只回溯约 30 天。开启后可在下表把它选为某类的数据源，没有可用 Key 的类别也会改用它。',
+    en: "Covers stocks, ETFs, forex, futures and indices, including today's intraday data; minute bars go back about 30 days. Once on, you can pick it for a class below, and classes without a usable key use it.",
+  },
+  'market-data-yahoo-warning': {
+    zh: '这是 Yahoo Finance 网页自己使用的非官方接口，不是 Yahoo 授权的数据服务：按 Yahoo 的条款只限个人使用，不得转给他人；接口可能延迟、限流或随时失效，数据准确性与可用性没有保证。开启后由 Hoko 的服务器代你请求。',
+    en: "These are Yahoo Finance's own unofficial endpoints, not a data service Yahoo licenses: under Yahoo's terms the data is for personal use only and must not be passed on; the endpoints may lag, rate-limit or stop at any time, and accuracy and availability aren't guaranteed. Once on, Hoko's server fetches it for you.",
+  },
+  'market-data-yahoo-terms': { zh: 'Yahoo 服务条款', en: "Yahoo's terms" },
+  'market-data-yahoo-toggle': {
+    zh: '启用 Yahoo Finance 作数据源',
+    en: 'Use Yahoo Finance as a data source',
+  },
+  'market-data-yahoo-failed': {
+    zh: 'Yahoo Finance 开关没保存上，请重试',
+    en: "Couldn't save the Yahoo Finance switch. Try again",
+  },
   'market-data-route-plan-lacks': {
     zh: '你的 {provider} 套餐不含',
     en: 'Not in your {provider} plan',

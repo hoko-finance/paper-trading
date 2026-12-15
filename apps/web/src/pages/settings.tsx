@@ -139,8 +139,7 @@ export function SettingsPage() {
 }
 
 function MarketDataKeys() {
-  const access = useMarketsAccess({ enabled: HOST.marketDataKeys });
-  return HOST.marketDataKeys && access === true ? <MarketDataSection /> : null;
+  return useMarketsAccess() === true ? <MarketDataSection /> : null;
 }
 
 function TimeZoneRow() {

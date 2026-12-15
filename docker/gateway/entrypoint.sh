@@ -70,6 +70,13 @@ esac
 case "$app_id" in
   *[!A-Za-z0-9_-]*) fail 'HOKO_PRIVY_APP_ID has unexpected characters' ;;
 esac
+# Optional: the Markets page's logos come from Brandfetch with it, from our
+# own icons without (apps/web/src/lib/symbol-logo.ts). Public by design: it
+# is part of every logo URL. Same character rule, same reason
+brandfetch_id=${HOKO_BRANDFETCH_CLIENT_ID:-}
+case "$brandfetch_id" in
+  *[!A-Za-z0-9_-]*) fail 'HOKO_BRANDFETCH_CLIENT_ID has unexpected characters' ;;
+esac
 
 mkdir -p "$state"
 ln -sf "/etc/nginx/conf.d/forwarding/$mode.conf" "$state/forwarding.conf"
@@ -92,8 +99,8 @@ if [ ! -s "$state/upstream.conf" ]; then
   fi
 fi
 # apps/web/src/lib/runtime-config.ts; served with no-store (default.conf)
-printf 'window.__HOKO_CONFIG__ = { privyAppId: "%s" };\n' "$app_id" \
-  > "$state/config.js"
+printf 'window.__HOKO_CONFIG__ = { privyAppId: "%s", brandfetchClientId: "%s" };\n' \
+  "$app_id" "$brandfetch_id" > "$state/config.js"
 
 if [ "${HOKO_WEB_RELEASES:-}" = 1 ]; then
   publish_web

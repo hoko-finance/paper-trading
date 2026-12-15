@@ -18,11 +18,9 @@ mock.module('../../lib/privy-token', () => ({
 }));
 
 const { t } = await import('@/i18n');
-const { hostSurface } = await import('@/host-edition');
 const { MarketsSymbolSearch, marketDataSearchSurface } = await import(
   './markets-symbol-search'
 );
-const { SymbolSearchPanel } = await import('./symbol-search-dialog');
 
 setupDom();
 
@@ -51,7 +49,7 @@ afterAll(() => {
   globalThis.fetch = realFetch;
 });
 
-async function openSearch(paper: boolean): Promise<string[]> {
+async function openSearch(): Promise<string[]> {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, networkMode: 'always' } },
   });
@@ -65,7 +63,6 @@ async function openSearch(paper: boolean): Promise<string[]> {
           venueName={(v) => v}
           sourceOf={() => undefined}
           onPick={() => {}}
-          host={hostSurface(paper)}
         />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -81,26 +78,18 @@ async function openSearch(paper: boolean): Promise<string[]> {
   return asked.filter((u) => u.includes('/market-data'));
 }
 
-describe('market-data in the symbol search, by host', () => {
-  test('paper: opening the search sends no /market-data request', async () => {
-    expect(await openSearch(true)).toEqual([]);
-  });
-
-  test('live: opening the search reads the key settings', async () => {
-    const urls = await openSearch(false);
+describe('market-data in the symbol search', () => {
+  test('opening the search reads the key settings', async () => {
+    const urls = await openSearch();
     expect(urls.some((u) => u.endsWith('/market-data/settings'))).toBe(true);
   });
 
-  test('paper: no market-data classes, nothing locked, crypto the only category', () => {
-    expect(marketDataSearchSurface(false, undefined)).toEqual({
-      dataClasses: [],
-      lockedCategories: {},
-      categories: ['crypto'],
+  test('without a key: every class locked behind its key', () => {
+    const s = marketDataSearchSurface({
+      providers: [],
+      routing: {},
+      yahoo: { enabled: false },
     });
-  });
-
-  test('live without a key: every class locked behind its key, all categories', () => {
-    const s = marketDataSearchSurface(true, { providers: [], routing: {} });
     expect(s.dataClasses).toEqual([]);
     expect(Object.keys(s.lockedCategories).sort()).toEqual([
       'etf',
@@ -109,12 +98,12 @@ describe('market-data in the symbol search, by host', () => {
       'index',
       'stock',
     ]);
-    expect(s.categories).toContain('stock');
   });
 
   test('a Massive plan without indices (#2311): indices locked for the plan, the rest open', () => {
-    const s = marketDataSearchSurface(true, {
+    const s = marketDataSearchSurface({
       routing: {},
+      yahoo: { enabled: false },
       providers: [
         {
           provider: 'alpaca',
@@ -141,26 +130,7 @@ describe('market-data in the symbol search, by host', () => {
     expect(s.dataClasses).not.toContain('index');
   });
 
-  test('live, settings not answered yet: nothing locked (no flash of key panels)', () => {
-    expect(marketDataSearchSurface(true, undefined).lockedCategories).toEqual(
-      {},
-    );
-  });
-
-  test('the panel offers only the categories it is given', () => {
-    const { container } = render(
-      <SymbolSearchPanel
-        onClose={() => {}}
-        rows={[]}
-        venues={[]}
-        onSelect={() => {}}
-        categories={['crypto']}
-      />,
-    );
-    const body = within(container);
-    expect(body.queryByText(t('markets-search-tab-stock'))).toBeNull();
-    expect(body.queryByText(t('markets-search-tab-forex'))).toBeNull();
-    expect(body.getByText(t('markets-search-tab-crypto'))).toBeTruthy();
-    expect(body.getByText(t('markets-search-tab-all'))).toBeTruthy();
+  test('settings not answered yet: nothing locked (no flash of key panels)', () => {
+    expect(marketDataSearchSurface(undefined).lockedCategories).toEqual({});
   });
 });

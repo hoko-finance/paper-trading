@@ -15,6 +15,7 @@ import type {
 } from '@hoko/schemas';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, waitFor, within } from '@testing-library/react';
+import { SECRET_MASK } from '../lib/secret-input';
 import { setupDom, typeInto } from '../test/dom';
 
 mock.module('../lib/privy-token', () => ({
@@ -27,9 +28,8 @@ Object.assign(globalThis, {
   __TELEMETRY_DISABLED__: '1',
 });
 
-const { MarketDataSection, routeState, keyRequest } = await import(
-  './market-data-section'
-);
+const { MarketDataSection, routeState, keyRequest, YAHOO_TERMS_URL } =
+  await import('./market-data-section');
 const { t } = await import('../i18n');
 
 setupDom();
@@ -38,6 +38,7 @@ let configured: Partial<Record<MarketDataProvider, string>> = {};
 let routing: MarketDataRouting = {};
 let plans: Partial<Record<MarketDataProvider, MarketDataEntitlements>> = {};
 let putAnswer: 200 | 422 | 502 = 200;
+let yahooOn = false;
 const calls: { method: string; url: string; body?: unknown }[] = [];
 
 const settings = (): MarketDataSettings => ({
@@ -49,6 +50,7 @@ const settings = (): MarketDataSettings => ({
     entitlements: plans[provider] ?? {},
   })),
   routing,
+  yahoo: { enabled: yahooOn },
 });
 
 const realFetch = globalThis.fetch;
@@ -82,6 +84,10 @@ beforeAll(() => {
         delete configured[url.split('/').pop() as MarketDataProvider];
         return json(200, settings());
       }
+      if (url.endsWith('/market-data/yahoo') && method === 'PUT') {
+        yahooOn = body.enabled;
+        return json(200, settings());
+      }
       if (url.endsWith('/market-data/routing') && method === 'PUT') {
         routing = body;
         return json(200, settings());
@@ -100,6 +106,7 @@ beforeEach(() => {
   routing = {};
   plans = {};
   putAnswer = 200;
+  yahooOn = false;
   calls.length = 0;
 });
 
@@ -267,6 +274,19 @@ describe('MarketDataSection', () => {
       'secretvalue2284',
     );
     expect(save().disabled).toBe(false);
+    const fields = [
+      body.getByLabelText(t('market-data-alpaca-key-id')),
+      body.getByLabelText(t('market-data-alpaca-secret')),
+    ] as HTMLInputElement[];
+    expect(fields.map((f) => f.type)).toEqual(['text', 'text']);
+    expect(fields.map((f) => f.getAttribute('data-1p-ignore'))).toEqual([
+      'true',
+      'true',
+    ]);
+    expect(fields.map((f) => f.className.includes(SECRET_MASK))).toEqual([
+      false,
+      true,
+    ]);
     fireEvent.click(save());
     await waitFor(() =>
       expect(
@@ -356,7 +376,7 @@ describe('MarketDataSection', () => {
     expect(calls.some((c) => c.method === 'DELETE')).toBe(true);
   });
 
-  test('coverage: pick Massive for stocks; single-source classes have no choice', async () => {
+  test('coverage: pick Massive for stocks; a class Alpaca lacks is marked so', async () => {
     configured = { alpaca: 'AAAA', massive: 'MMMM' };
     const { section } = open();
     await waitFor(() =>
@@ -376,19 +396,84 @@ describe('MarketDataSection', () => {
     );
     const forex = within(section.getByTestId('market-data-route-forex'));
     expect(
-      (
-        forex.getByRole('radio', {
-          name: t('market-data-pick-source', {
-            provider: 'Massive',
-            cls: t('market-data-class-forex'),
-          }),
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
+      forex.getByRole('radio', {
+        name: t('market-data-pick-source', {
+          provider: 'Yahoo Finance',
+          cls: t('market-data-class-forex'),
+        }),
+      }),
+    ).toBeTruthy();
     expect(
       forex.getByRole('img', {
         name: t('market-data-not-covered', { provider: 'Alpaca' }),
       }),
     ).toBeTruthy();
+  });
+});
+
+describe('Yahoo Finance switch (#2318)', () => {
+  test('the warning sits behind the ⓘ; turning it on serves every class without a key', async () => {
+    const { section } = open();
+    await waitFor(() =>
+      expect(note(section, 'index')).toBe(t('market-data-route-none')),
+    );
+    const row = within(section.getByTestId('market-data-provider-yahoo'));
+    expect(
+      row.getByRole('button', { name: t('order-about-field') }),
+    ).toBeTruthy();
+    expect(
+      row
+        .getByRole('link', { name: t('market-data-yahoo-terms') })
+        .getAttribute('href'),
+    ).toBe(YAHOO_TERMS_URL);
+    const toggle = section.getByRole('switch', {
+      name: t('market-data-yahoo-toggle'),
+    });
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(calls.find((c) => c.url.endsWith('/yahoo'))?.body).toEqual({
+        enabled: true,
+      }),
+    );
+    for (const [cls, first] of [
+      ['stock', 'Alpaca'],
+      ['etf', 'Alpaca'],
+      ['forex', 'Massive'],
+      ['futures', 'Massive'],
+      ['index', 'Massive'],
+    ] as const) {
+      await waitFor(() =>
+        expect(note(section, cls)).toBe(
+          t('market-data-route-fallback', {
+            chosen: first,
+            actual: 'Yahoo Finance',
+          }),
+        ),
+      );
+    }
+  });
+
+  test('Yahoo picked but off: says so and falls back to the key', () => {
+    expect(
+      routeState('index', { index: 'yahoo' }, new Set(['massive'])),
+    ).toMatchObject({
+      chosen: 'yahoo',
+      actual: 'massive',
+      note: t('market-data-route-yahoo-off', { actual: 'Massive' }),
+      tone: 'warn',
+    });
+  });
+
+  test("Yahoo serving indices doesn't carry Massive's plan note", () => {
+    expect(
+      routeState('index', { index: 'yahoo' }, new Set(['massive', 'yahoo']), {
+        massive: { index: undefined },
+      }),
+    ).toMatchObject({
+      actual: 'yahoo',
+      note: t('market-data-route-in-use'),
+      tone: 'ok',
+    });
   });
 });

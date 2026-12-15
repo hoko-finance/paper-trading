@@ -1,10 +1,12 @@
 import { sessionSpecOfBase } from '@hoko/market-hours';
 import {
   type ExchangeId,
+  isKeyedSource,
   MARKET_DATA_ASSET_CLASSES,
   MARKET_DATA_COVERAGE,
   type MarketDataAssetClass,
   type MarketDataSettings,
+  type MarketDataSource,
   type MarketDataSymbolRow,
   marketDataClassBlock,
   type PerpContract,
@@ -15,7 +17,6 @@ import { useQueries } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDebounced } from '@/hooks/use-debounced';
-import { HOST, type HostSurface } from '@/host-edition';
 import { t } from '@/i18n';
 import { api, queryInit } from '@/lib/api';
 import { coinName, isTradFiBase } from '@/lib/coin-names';
@@ -33,6 +34,7 @@ import type { ShortcutOverrides } from '@/lib/vela/shortcut-overrides';
 import { useSymbolSearchRequest } from '@/lib/vela/symbol-search-request';
 import { EMPTY_WATCHLIST, type Watchlist } from '@/lib/watchlist-groups';
 import { useUiStore } from '@/stores/ui';
+import { PROVIDER_NAME } from '../market-data-section';
 import {
   perpContractsQuery,
   watchedContractsQuery,
@@ -42,8 +44,6 @@ import { MarketsSymbolButton } from './markets-topbar-controls';
 import {
   type LockedCategory,
   type SessionState,
-  SYMBOL_CATEGORIES,
-  type SymbolCategory,
   type SymbolKind,
   type SymbolSearchDetail,
   SymbolSearchDialog,
@@ -330,16 +330,11 @@ export function isPageSymbolSearchKey(
 }
 
 export function marketDataSearchSurface(
-  keys: boolean,
   settings: MarketDataSettings | undefined,
 ): {
   dataClasses: MarketDataAssetClass[];
   lockedCategories: Partial<Record<MarketDataAssetClass, LockedCategory>>;
-  categories: readonly SymbolCategory[];
 } {
-  if (!keys) {
-    return { dataClasses: [], lockedCategories: {}, categories: ['crypto'] };
-  }
   const block = (c: MarketDataAssetClass) =>
     settings ? marketDataClassBlock(c, settings) : 'no_key';
   const dataClasses = MARKET_DATA_ASSET_CLASSES.filter(
@@ -350,7 +345,7 @@ export function marketDataSearchSurface(
       .filter((p) => p.configured)
       .map((p) => p.provider),
   );
-  const nameOf = (p: string) => (p === 'alpaca' ? 'Alpaca' : 'Massive');
+  const nameOf = (p: MarketDataSource) => PROVIDER_NAME[p];
   const lockedCategories: Partial<
     Record<MarketDataAssetClass, LockedCategory>
   > = settings
@@ -359,14 +354,15 @@ export function marketDataSearchSurface(
           (c) => {
             const reason = block(c) === 'plan' ? 'plan' : 'no_key';
             const providers = MARKET_DATA_COVERAGE[c].filter(
-              (p) => reason === 'no_key' || configured.has(p),
+              (p) =>
+                isKeyedSource(p) && (reason === 'no_key' || configured.has(p)),
             );
             return [c, { provider: providers.map(nameOf).join(' / '), reason }];
           },
         ),
       )
     : {};
-  return { dataClasses, lockedCategories, categories: SYMBOL_CATEGORIES };
+  return { dataClasses, lockedCategories };
 }
 
 export function MarketsSymbolSearch({
@@ -377,7 +373,6 @@ export function MarketsSymbolSearch({
   sourceOf,
   onPick,
   onClosed,
-  host = HOST,
 }: {
   active: { exchange: string; symbol: string };
   ownVenues: readonly ExchangeId[];
@@ -386,7 +381,6 @@ export function MarketsSymbolSearch({
   sourceOf: (venue: ExchangeId) => VenueSymbolSource | undefined;
   onPick: (venue: string, symbol: string) => void;
   onClosed?: () => void;
-  host?: Pick<HostSurface, 'marketDataKeys'>;
 }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -437,14 +431,13 @@ export function MarketsSymbolSearch({
     })),
   });
 
-  const settingsQ = useMarketDataSettings(open && host.marketDataKeys);
+  const settingsQ = useMarketDataSettings(open);
   const settings =
     settingsQ.data ??
-    (settingsQ.isError ? { providers: [], routing: {} } : undefined);
-  const { dataClasses, lockedCategories, categories } = marketDataSearchSurface(
-    host.marketDataKeys,
-    settings,
-  );
+    (settingsQ.isError
+      ? { providers: [], routing: {}, yahoo: { enabled: false } }
+      : undefined);
+  const { dataClasses, lockedCategories } = marketDataSearchSurface(settings);
   const dataQs = useQueries({
     queries: dataClasses.map((cls) => ({
       queryKey: ['markets-search-data-symbols', cls, debounced],
@@ -537,7 +530,6 @@ export function MarketsSymbolSearch({
           alternatives: alternativesOf(row, rows),
         })}
         lockedCategories={lockedCategories}
-        categories={categories}
         onOpenKeySettings={() => void navigate('/settings')}
         onToggleWatch={(row) => {
           const symbol = watchSymbolOf(row);

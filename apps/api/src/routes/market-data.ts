@@ -9,6 +9,7 @@ import {
   marketDataSettings,
   marketDataSymbols,
   putMarketDataCredentials,
+  putMarketDataYahoo,
 } from '@hoko/schemas';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context, MiddlewareHandler } from 'hono';
@@ -19,6 +20,7 @@ import {
   readMarketDataSettings,
   saveMarketDataCredentials,
   saveMarketDataRouting,
+  saveMarketDataYahoo,
 } from '../lib/market-data/credentials';
 import { probeEntitlements } from '../lib/market-data/entitlements';
 import { spendMassiveCall } from '../lib/market-data/quota';
@@ -177,6 +179,33 @@ const putRoutingRoute = createRoute({
   },
 });
 
+const putYahooRoute = createRoute({
+  method: 'put',
+  path: '/yahoo',
+  middleware: [
+    requireAuth,
+    marketDataAccess,
+    saveRateLimit,
+    smallBody,
+  ] as const,
+  request: {
+    body: { content: { 'application/json': { schema: putMarketDataYahoo } } },
+  },
+  responses: {
+    200: settingsResponse,
+    400: validationErrorResponse,
+    403: notAllowedResponse,
+    413: {
+      description: '请求体超过 16KB',
+      content: {
+        'application/json': {
+          schema: z.object({ error: z.literal('payload_too_large') }),
+        },
+      },
+    },
+  },
+});
+
 const failureResponse = (description: string) => ({
   description,
   content: {
@@ -185,7 +214,9 @@ const failureResponse = (description: string) => ({
 });
 const dataFailures = {
   404: failureResponse('not_found：数据源没有这个标的'),
-  409: failureResponse('no_source：用户没有覆盖这个类别的 Key（去设置填）'),
+  409: failureResponse(
+    'no_source：用户没有覆盖这个类别的 Key，也没开 Yahoo（去设置填或开）',
+  ),
   422: failureResponse(
     'credentials_invalid：数据源拒绝了已存的 Key；plan_not_entitled：这把 Key 的套餐不含这类数据（Massive 免费档无指数）；interval_not_served：比该数据源最细的周期还细',
   ),
@@ -239,7 +270,7 @@ const barsRoute = createRoute({
   responses: {
     200: {
       description:
-        'K 线（升序，与 /perps/candles 同形状）。Alpaca 最新一页截到约 15 分钟前；Massive 免费档外汇 / 期货只到前一日收盘。空数组 = 到头',
+        'K 线（升序，与 /perps/candles 同形状）。Alpaca 最新一页截到约 15 分钟前；Massive 免费档外汇 / 期货只到前一日收盘；Yahoo 的分钟线只回溯约 30 天。空数组 = 到头',
       content: { 'application/json': { schema: z.array(candle) } },
     },
     400: validationErrorResponse,
@@ -327,6 +358,13 @@ export const marketDataRoutes = new OpenAPIHono<AuthEnv>({
   .openapi(putRoutingRoute, async (c) => {
     const user = await ensureUser(c.get('privyDid'));
     await saveMarketDataRouting(user.id, c.req.valid('json'));
+    forgetUser(user.id);
+    c.header('Cache-Control', 'no-store');
+    return c.json(await readMarketDataSettings(user.id), 200);
+  })
+  .openapi(putYahooRoute, async (c) => {
+    const user = await ensureUser(c.get('privyDid'));
+    await saveMarketDataYahoo(user.id, c.req.valid('json').enabled);
     forgetUser(user.id);
     c.header('Cache-Control', 'no-store');
     return c.json(await readMarketDataSettings(user.id), 200);

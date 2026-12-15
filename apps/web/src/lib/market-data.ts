@@ -82,3 +82,19 @@ export function useSetMarketDataRouting() {
     },
   });
 }
+
+export function useSetMarketDataYahoo() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: ['market_data_yahoo'],
+    retry: 0,
+    mutationFn: async (enabled: boolean) => {
+      const res = await md().yahoo.$put({ json: { enabled } });
+      if (res.status !== 200) throw new Error(t('market-data-yahoo-failed'));
+      return (await res.json()) as MarketDataSettings;
+    },
+    onSuccess: (settings) => {
+      qc.setQueryData(MARKET_DATA_SETTINGS_KEY, settings);
+    },
+  });
+}

@@ -94,7 +94,8 @@ gateway_fingerprint_built() {
 
 # Compose's own record of the gateway's definition (environment, ports,
 # volumes) against the definition now; differs after HOKO_AUTH_MODE,
-# HOKO_PRIVY_APP_ID, HOKO_BIND, HOKO_PORT or the compose file changed
+# HOKO_PRIVY_APP_ID, HOKO_BRANDFETCH_CLIENT_ID, HOKO_BIND, HOKO_PORT or the
+# compose file changed
 gateway_definition_changed() {
   running=$(docker inspect --format '{{ index .Config.Labels "com.docker.compose.config-hash" }}' \
     "$(gateway_id)" 2>/dev/null || true)

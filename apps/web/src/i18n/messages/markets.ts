@@ -105,8 +105,8 @@ export const markets = {
     en: '{category} need your own {provider} key',
   },
   'markets-search-needs-key-why': {
-    zh: '免费档只许个人使用，所以由你在设置里填自己的 Key，行情经你的账户取。',
-    en: 'The free tier is for personal use only, so you add your own key in Settings and the data is fetched under your account.',
+    zh: '免费档只许个人使用，所以由你在设置里填自己的 Key，行情经你的账户取。也可以在设置里开启 Yahoo Finance（非官方接口，无需 Key）。',
+    en: 'The free tier is for personal use only, so you add your own key in Settings and the data is fetched under your account. You can also turn on Yahoo Finance there (unofficial endpoints, no key).',
   },
   'markets-search-plan-lacks': {
     zh: '你的 {provider} 套餐不含{category}行情',

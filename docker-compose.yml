@@ -122,6 +122,7 @@ services:
     environment:
       HOKO_AUTH_MODE: ${HOKO_AUTH_MODE:-local}
       HOKO_PRIVY_APP_ID: ${HOKO_PRIVY_APP_ID:-}
+      HOKO_BRANDFETCH_CLIENT_ID: ${HOKO_BRANDFETCH_CLIENT_ID:-}
       # Serve the frontend from the web volume, where update.sh publishes
       # each new build as a release (`publish-web`) while this container keeps
       # running; older releases stay for clients holding an older index.html

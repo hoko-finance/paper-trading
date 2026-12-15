@@ -50,7 +50,10 @@ export async function readMarketDataSettings(
       })
       .from(t)
       .where(eq(t.userId, userId)),
-    db.select({ routing: s.routing }).from(s).where(eq(s.userId, userId)),
+    db
+      .select({ routing: s.routing, yahooEnabled: s.yahooEnabled })
+      .from(s)
+      .where(eq(s.userId, userId)),
   ]);
   const byProvider = new Map(rows.map((r) => [r.provider, r]));
   const routing = marketDataRouting.safeParse(settings?.routing ?? {});
@@ -67,6 +70,7 @@ export async function readMarketDataSettings(
       };
     }),
     routing: routing.success ? routing.data : {},
+    yahoo: { enabled: settings?.yahooEnabled ?? false },
   };
 }
 
@@ -210,6 +214,20 @@ export async function saveMarketDataRouting(
     .onConflictDoUpdate({
       target: s.userId,
       set: { routing, updatedAt: now },
+    });
+}
+
+export async function saveMarketDataYahoo(
+  userId: string,
+  enabled: boolean,
+  now = new Date(),
+): Promise<void> {
+  await db
+    .insert(s)
+    .values({ userId, yahooEnabled: enabled, updatedAt: now })
+    .onConflictDoUpdate({
+      target: s.userId,
+      set: { yahooEnabled: enabled, updatedAt: now },
     });
 }
 

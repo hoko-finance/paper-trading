@@ -5,6 +5,7 @@ import type {
 } from '@hoko/schemas';
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   jsonb,
   text,
@@ -58,6 +59,7 @@ export const marketDataSettings = hoko.table('market_data_settings', {
     .primaryKey()
     .references(() => users.id, { onDelete: 'cascade' }),
   routing: jsonb('routing').$type<MarketDataRouting>().notNull().default({}),
+  yahooEnabled: boolean('yahoo_enabled').notNull().default(false),
   updatedAt: timestamp('updated_at', { withTimezone: true })
     .notNull()
     .defaultNow(),

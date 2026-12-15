@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { resolvePrivyAppId } from './runtime-config';
+import { resolveBrandfetchClientId, resolvePrivyAppId } from './runtime-config';
 
 describe('resolvePrivyAppId', () => {
   test('runtime config wins over the build-time value', () => {
@@ -22,6 +22,19 @@ describe('resolvePrivyAppId', () => {
 
   test('nothing configured anywhere = undefined', () => {
     expect(resolvePrivyAppId({}, '')).toBeUndefined();
+  });
+});
+
+describe('resolveBrandfetchClientId (#2323)', () => {
+  test('runtime config wins; empty means none; absent falls back to the build', () => {
+    expect(
+      resolveBrandfetchClientId({ brandfetchClientId: 'rt-id' }, 'build-id'),
+    ).toBe('rt-id');
+    expect(
+      resolveBrandfetchClientId({ brandfetchClientId: ' ' }, 'build-id'),
+    ).toBe('');
+    expect(resolveBrandfetchClientId({}, ' build-id ')).toBe('build-id');
+    expect(resolveBrandfetchClientId({}, '')).toBe('');
   });
 });
 

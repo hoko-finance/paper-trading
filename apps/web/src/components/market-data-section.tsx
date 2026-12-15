@@ -1,23 +1,34 @@
 import {
   alpacaCredentials,
+  configuredSources,
+  isKeyedSource,
   MARKET_DATA_ASSET_CLASSES,
   MARKET_DATA_COVERAGE,
-  MARKET_DATA_PROVIDERS,
+  MARKET_DATA_SOURCES,
   type MarketDataAssetClass,
   type MarketDataCredentialStatus,
   type MarketDataEntitlements,
   type MarketDataProvider,
   type MarketDataRouting,
+  type MarketDataSource,
   massiveCredentials,
   type PutMarketDataCredentials,
   partlyEntitled,
   resolveMarketDataSource,
 } from '@hoko/schemas';
-import { Button, cn, Input, ToggleGroup, ToggleGroupItem } from '@hoko/ui';
+import {
+  Button,
+  cn,
+  Input,
+  Switch,
+  ToggleGroup,
+  ToggleGroupItem,
+} from '@hoko/ui';
 import { Check, Database, ExternalLink, X } from 'lucide-react';
 import { useId, useState } from 'react';
 import { toast } from 'react-toastify';
 import { MODAL_BODY, ModalSheet } from '@/components/modal-sheet';
+import { InfoTip } from '@/components/stat-row';
 import { type MessageKey, t } from '@/i18n';
 import { fmtDate } from '@/lib/display-time';
 import { LoadErrorLine } from '@/lib/load-errors';
@@ -26,12 +37,18 @@ import {
   useMarketDataSettings,
   useSaveMarketDataKey,
   useSetMarketDataRouting,
+  useSetMarketDataYahoo,
 } from '@/lib/market-data';
+import { SECRET_INPUT_ATTRS, SECRET_MASK } from '@/lib/secret-input';
 
-export const PROVIDER_NAME: Record<MarketDataProvider, string> = {
+export const PROVIDER_NAME: Record<MarketDataSource, string> = {
   alpaca: 'Alpaca',
   massive: 'Massive',
+  yahoo: 'Yahoo Finance',
 };
+
+export const YAHOO_TERMS_URL =
+  'https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html';
 
 export const PROVIDER_SIGNUP: Record<MarketDataProvider, string> = {
   alpaca: 'https://alpaca.markets/data',
@@ -54,18 +71,18 @@ export const CLASS_LABEL = {
 export function routeState(
   cls: MarketDataAssetClass,
   routing: MarketDataRouting,
-  configured: ReadonlySet<MarketDataProvider>,
+  configured: ReadonlySet<MarketDataSource>,
   entitlements: Partial<
     Record<MarketDataProvider, MarketDataEntitlements>
   > = {},
 ): {
-  chosen: MarketDataProvider;
-  actual: MarketDataProvider | null;
+  chosen: MarketDataSource;
+  actual: MarketDataSource | null;
   note: string;
   tone: 'ok' | 'warn' | 'none';
 } {
   const coverage = MARKET_DATA_COVERAGE[cls];
-  const chosen = routing[cls] ?? (coverage[0] as MarketDataProvider);
+  const chosen = routing[cls] ?? (coverage[0] as MarketDataSource);
   const actual = resolveMarketDataSource(
     cls,
     routing,
@@ -94,7 +111,9 @@ export function routeState(
       note: t(
         planLacks
           ? 'market-data-route-plan-fallback'
-          : 'market-data-route-fallback',
+          : chosen === 'yahoo'
+            ? 'market-data-route-yahoo-off'
+            : 'market-data-route-fallback',
         {
           chosen: PROVIDER_NAME[chosen],
           actual: PROVIDER_NAME[actual],
@@ -102,6 +121,9 @@ export function routeState(
       ),
       tone: 'warn',
     };
+  }
+  if (!isKeyedSource(actual)) {
+    return { chosen, actual, note: t('market-data-route-in-use'), tone: 'ok' };
   }
   if (partlyEntitled(entitlements[actual], cls)) {
     return {
@@ -120,14 +142,15 @@ export function routeState(
 export function MarketDataSection() {
   const settings = useMarketDataSettings();
   const setRouting = useSetMarketDataRouting();
+  const setYahoo = useSetMarketDataYahoo();
   const remove = useDeleteMarketDataKey();
   const [editing, setEditing] = useState<MarketDataProvider | null>(null);
   const [deleting, setDeleting] = useState<MarketDataProvider | null>(null);
 
   const data = settings.data;
-  const configured = new Set(
-    (data?.providers ?? []).filter((p) => p.configured).map((p) => p.provider),
-  );
+  const configured = data
+    ? configuredSources(data)
+    : new Set<MarketDataSource>();
   const routing = data?.routing ?? {};
   const entitlements = Object.fromEntries(
     (data?.providers ?? []).map((p) => [p.provider, p.entitlements]),
@@ -141,7 +164,7 @@ export function MarketDataSection() {
       return;
     }
     setRouting.mutate(
-      { ...routing, [cls]: provider as MarketDataProvider },
+      { ...routing, [cls]: provider as MarketDataSource },
       { onError: (e) => toast.error(e.message) },
     );
   };
@@ -178,6 +201,15 @@ export function MarketDataSection() {
               onDelete={() => setDeleting(p.provider)}
             />
           ))}
+          <YahooRow
+            enabled={data.yahoo?.enabled ?? false}
+            busy={setYahoo.isPending}
+            onChange={(enabled) =>
+              setYahoo.mutate(enabled, {
+                onError: (e) => toast.error(e.message),
+              })
+            }
+          />
           <CoverageTable
             routing={routing}
             configured={configured}
@@ -290,8 +322,59 @@ function ProviderRow({
   );
 }
 
+function YahooRow({
+  enabled,
+  busy,
+  onChange,
+}: {
+  enabled: boolean;
+  busy: boolean;
+  onChange: (enabled: boolean) => void;
+}) {
+  const id = useId();
+  return (
+    <div
+      data-testid='market-data-provider-yahoo'
+      className='flex items-start gap-3 border-border border-t px-4 py-3'
+    >
+      <div className='min-w-0 flex-1'>
+        <div className='flex flex-wrap items-center gap-x-2 gap-y-0.5'>
+          <label htmlFor={id} className='font-medium text-sm'>
+            {PROVIDER_NAME.yahoo}
+          </label>
+          <span className='flex items-center text-faint text-xs'>
+            {t('market-data-yahoo-unofficial')}
+            <InfoTip text={t('market-data-yahoo-warning')} adjacent />·{' '}
+            {t('market-data-yahoo-no-key')}
+          </span>
+        </div>
+        <div className='mt-1 text-[11px] text-faint leading-relaxed'>
+          {t('market-data-yahoo-note')}{' '}
+          <a
+            href={YAHOO_TERMS_URL}
+            target='_blank'
+            rel='noreferrer noopener'
+            className='inline-flex items-center gap-0.5 text-primary underline-offset-2 hover:underline'
+          >
+            {t('market-data-yahoo-terms')}
+            <ExternalLink size={11} />
+          </a>
+        </div>
+      </div>
+      <Switch
+        id={id}
+        checked={enabled}
+        disabled={busy}
+        onCheckedChange={onChange}
+        aria-label={t('market-data-yahoo-toggle')}
+        className='mt-0.5 shrink-0'
+      />
+    </div>
+  );
+}
+
 const GRID =
-  'grid grid-cols-[minmax(3rem,auto)_4.5rem_4.5rem_minmax(0,1fr)] items-center gap-x-2';
+  'grid grid-cols-[minmax(3rem,auto)_2.75rem_2.75rem_2.75rem_minmax(0,1fr)] items-center gap-x-2 sm:grid-cols-[minmax(3rem,auto)_4.5rem_4.5rem_4.5rem_minmax(0,1fr)]';
 
 function CoverageTable({
   routing,
@@ -301,7 +384,7 @@ function CoverageTable({
   onPick,
 }: {
   routing: MarketDataRouting;
-  configured: ReadonlySet<MarketDataProvider>;
+  configured: ReadonlySet<MarketDataSource>;
   entitlements: Partial<Record<MarketDataProvider, MarketDataEntitlements>>;
   busy: boolean;
   onPick: (cls: MarketDataAssetClass, provider: string) => void;
@@ -313,9 +396,9 @@ function CoverageTable({
       </div>
       <div className={cn(GRID, 'pb-1 text-[11px] text-faint')}>
         <span>{t('market-data-class')}</span>
-        {MARKET_DATA_PROVIDERS.map((p) => (
+        {MARKET_DATA_SOURCES.map((p) => (
           <span key={p} className='text-center'>
-            {PROVIDER_NAME[p]}
+            {p === 'yahoo' ? 'Yahoo' : PROVIDER_NAME[p]}
           </span>
         ))}
         <span />
@@ -338,8 +421,10 @@ function CoverageTable({
               onValueChange={(v) => onPick(cls, v)}
               className='contents'
             >
-              {MARKET_DATA_PROVIDERS.map((p) =>
-                coverage.includes(p) && entitlements[p]?.[cls] === false ? (
+              {MARKET_DATA_SOURCES.map((p) =>
+                coverage.includes(p) &&
+                isKeyedSource(p) &&
+                entitlements[p]?.[cls] === false ? (
                   <span
                     key={p}
                     role='img'
@@ -390,15 +475,28 @@ function CoverageTable({
               )}
             </ToggleGroup>
             <span
-              data-testid={`market-data-route-note-${cls}`}
               className={cn(
-                'text-right text-[11px] leading-tight',
+                'flex justify-end text-right text-[11px] leading-tight',
                 state.tone === 'ok' && 'text-muted-foreground',
                 state.tone === 'warn' && 'text-warning',
                 state.tone === 'none' && 'text-faint',
               )}
             >
-              {state.note}
+              <span
+                data-testid={`market-data-route-note-${cls}`}
+                className={cn(state.tone !== 'ok' && 'hidden sm:inline')}
+              >
+                {state.note}
+              </span>
+              {state.tone !== 'ok' ? (
+                <span
+                  data-testid={`market-data-route-note-compact-${cls}`}
+                  className='flex items-center sm:hidden'
+                >
+                  —
+                  <InfoTip text={state.note} adjacent />
+                </span>
+              ) : null}
             </span>
           </div>
         );
@@ -496,15 +594,13 @@ function KeyDialog({
               <Input
                 id={`${uid}-${f.name}`}
                 name={f.name}
-                type={f.secret ? 'password' : 'text'}
+                {...SECRET_INPUT_ATTRS}
                 value={value}
                 onChange={(e) =>
                   setValues((v) => ({ ...v, [f.name]: e.target.value }))
                 }
-                autoComplete='off'
-                spellCheck={false}
                 aria-invalid={bad || undefined}
-                className='font-mono'
+                className={cn('font-mono', f.secret && SECRET_MASK)}
               />
               {bad ? (
                 <div className='mt-1 text-[11px] text-destructive'>
