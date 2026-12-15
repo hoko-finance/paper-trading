@@ -1,8 +1,11 @@
 // Hoko — generated declarations; the source is not public. Elastic License 2.0, see LICENSE at the repository root.
+import { type OrderLayerGeometry } from './order-layer';
 import { type PickOrder, type PickSizeText, type PriceBand } from './pick-orders';
 import { type TouchPickSource } from './touch-pick';
-export declare function AxisPlusButton({ chartKey, refPrice, tick, sizeText, band, touchSource, onPick, onDrawHline, onAddAlert, }: {
+export declare function AxisPlusButton({ chartKey, refPrice, tick, sizeText, band, touchSource, onPick, onDrawHline, onAddAlert, geometryOf, orders, }: {
     chartKey: string;
+    geometryOf?: (chartKey: string) => OrderLayerGeometry | undefined;
+    orders?: boolean;
     refPrice: () => number | undefined;
     tick: string | undefined;
     sizeText?: PickSizeText;

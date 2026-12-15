@@ -11,6 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { t } from '@/i18n';
+import { useSymbolSearchRequest } from '@/lib/vela/symbol-search-request';
 
 export interface VenueSymbolSource {
   listSymbols?(): Promise<
@@ -45,14 +46,17 @@ export function VenueSymbolPicker({
   source,
   ticker,
   onSelect,
+  searchShortcut = false,
 }: {
   venue: string;
   source: VenueSymbolSource | undefined;
   ticker: string;
   onSelect: (ticker: string) => void;
+  searchShortcut?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  useSymbolSearchRequest(() => setOpen(true), searchShortcut);
   const listQ = useQuery({
     queryKey: ['markets-venue-symbols', venue],
     queryFn: async () => venuePerps((await source?.listSymbols?.()) ?? []),

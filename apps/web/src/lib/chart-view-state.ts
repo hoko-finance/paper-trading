@@ -72,7 +72,7 @@ function writeMapEntry(
   writeRaw(key, Object.keys(map).length ? JSON.stringify(map) : null, store);
 }
 
-export type ChartScope = 'perp' | 'option';
+export type ChartScope = 'perp' | 'option' | 'markets';
 
 export function cellViewKey(scope: ChartScope, cellId: string): string {
   return `${scope}:${cellId}`;
@@ -110,16 +110,24 @@ export function writeMaximizedPane(
   writeMapEntry(PANE_KEY, key, paneId ?? undefined, store);
 }
 
-export function readMaximizedCell(store = defaultStorage()): string | null {
-  const v = readRaw(CELL_KEY, store);
+export type GridScope = 'perp' | 'markets';
+const cellKeyOf = (scope: GridScope) =>
+  scope === 'perp' ? CELL_KEY : `hoko-vela-cell-maximized:${scope}:v1`;
+
+export function readMaximizedCell(
+  store = defaultStorage(),
+  scope: GridScope = 'perp',
+): string | null {
+  const v = readRaw(cellKeyOf(scope), store);
   return v ? v : null;
 }
 
 export function writeMaximizedCell(
   id: string | null,
   store = defaultStorage(),
+  scope: GridScope = 'perp',
 ): void {
-  writeRaw(CELL_KEY, id, store);
+  writeRaw(cellKeyOf(scope), id, store);
 }
 
 export function readChartExpanded(store = defaultStorage()): boolean {

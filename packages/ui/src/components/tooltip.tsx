@@ -13,6 +13,7 @@ import { cn } from '../lib/utils';
 
 type TapHandlers = {
   onTriggerPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
+  onTriggerPointerLeave: () => void;
   onTriggerClick: () => void;
 };
 
@@ -56,9 +57,12 @@ export function Tooltip({
     [openProp, onOpenChange],
   );
 
+  const pressedClosed = useRef(false);
+
   const handleOpenChange = useCallback(
     (next: boolean) => {
       if (!next && Date.now() < ignoreCloseUntil.current) return;
+      if (next && pressedClosed.current) return;
       setOpen(next);
     },
     [setOpen],
@@ -71,6 +75,13 @@ export function Tooltip({
           type: event.pointerType,
           wasOpen: openRef.current,
         };
+        if (event.pointerType !== 'touch') {
+          pressedClosed.current = true;
+          if (openRef.current) setOpen(false);
+        }
+      },
+      onTriggerPointerLeave: () => {
+        pressedClosed.current = false;
       },
       onTriggerClick: () => {
         if (lastPointer.current.type === 'mouse') return;
@@ -106,6 +117,7 @@ function isKeyboardFocus(el: Element): boolean {
 
 export function TooltipTrigger({
   onPointerDown,
+  onPointerLeave,
   onClick,
   onFocus,
   ...props
@@ -117,6 +129,10 @@ export function TooltipTrigger({
       onPointerDown={(event) => {
         onPointerDown?.(event);
         tap?.onTriggerPointerDown(event);
+      }}
+      onPointerLeave={(event) => {
+        onPointerLeave?.(event);
+        tap?.onTriggerPointerLeave();
       }}
       onClick={(event) => {
         onClick?.(event);

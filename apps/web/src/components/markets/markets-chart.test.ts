@@ -19,6 +19,11 @@ describe('markets windows ⇄ the perps page', () => {
       exchange: 'bitget',
       symbol: 'ETH-USDT-PERP',
     });
+    expect(parseMarketsSymbol('okx_sess:AAPL-USDT-PERP')).toEqual({
+      exchange: 'okx',
+      symbol: 'AAPL-USDT-PERP',
+    });
+    expect(parseMarketsSymbol('okx_demo_sess:BTC-USDT-PERP')).toBeNull();
     expect(parseMarketsSymbol('okx_demo:BTC-USDT-PERP')).toBeNull();
     expect(parseMarketsSymbol('deribit:BTC-PERPETUAL')).toBeNull();
     expect(parseMarketsSymbol('BTC-USDT-PERP')).toBeNull();

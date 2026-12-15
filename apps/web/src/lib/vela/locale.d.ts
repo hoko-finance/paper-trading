@@ -9,5 +9,6 @@ export declare function velaMessages(): {
     readonly 'widget.contextMenu.removeDrawings': string;
     readonly 'widget.contextMenu.removeIndicators': string;
     readonly 'widget.contextMenu.settings': string;
+    readonly 'workspace.keys.fullscreen': string;
 };
 export declare function velaFormatters(locale?: string): Partial<VelaFormatters>;

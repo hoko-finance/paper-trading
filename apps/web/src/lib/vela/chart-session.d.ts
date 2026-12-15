@@ -28,7 +28,7 @@ export interface SessionCell {
 }
 export declare function cellModeOf(cell: Pick<SessionCell, 'chart'>): SessionMode;
 export interface SessionHookOptions {
-    source: string;
+    source: string | ((cell: SessionCell) => string);
     depthOf(cell: SessionCell, mode: SessionMode): number | undefined;
     onSwitched(cell: SessionCell, mode: SessionMode): void;
     locked?(cell: SessionCell): boolean;

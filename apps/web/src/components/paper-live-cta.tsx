@@ -65,7 +65,7 @@ function LiveLink() {
       href={liveBindingUrl()}
       className={cn(
         buttonVariants({ size: 'sm' }),
-        'shrink-0 gap-1 self-start md:self-auto',
+        'pointer-coarse:min-h-0 shrink-0 gap-1 self-start md:self-auto',
       )}
     >
       {t('paper-live-cta-action')}

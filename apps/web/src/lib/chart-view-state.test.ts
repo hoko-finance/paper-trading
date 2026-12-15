@@ -56,6 +56,16 @@ describe('chart view state (#1763)', () => {
     expect(s.data.size).toBe(0);
   });
 
+  test('the Markets grid keeps its own maximized window (#2273)', () => {
+    const s = memory();
+    writeMaximizedCell('c3', s);
+    writeMaximizedCell('m2', s, 'markets');
+    expect(readMaximizedCell(s)).toBe('c3');
+    expect(readMaximizedCell(s, 'markets')).toBe('m2');
+    writeMaximizedCell(null, s, 'markets');
+    expect(readMaximizedCell(s)).toBe('c3');
+  });
+
   test('cell maximize and chart expand round-trip', () => {
     const s = memory();
     writeMaximizedCell('c3', s);

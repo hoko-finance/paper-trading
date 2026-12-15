@@ -1,4 +1,11 @@
 import {
+  hasDistinctRth,
+  isRthDaily,
+  rthSpecFor,
+  type TradFiSession,
+} from '@hoko/market-hours';
+import {
+  type AssetClass,
   displaySymbol,
   type ExchangeId,
   isCandleInterval,
@@ -13,25 +20,30 @@ import {
 } from '@hoko/ui';
 import type { DataProvider } from '@luxalgo/vela';
 import { registerIcon } from '@luxalgo/vela';
-import { registerWidgetAction } from '@luxalgo/vela/plugin';
+import { msg, registerWidgetAction } from '@luxalgo/vela/plugin';
 import {
   type CellSeed,
   type ChartCell,
   decodeState,
   VelaWorkspace,
 } from '@luxalgo/vela/workspace';
-import { ArrowDownUp } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowDownUp, Settings2 } from 'lucide-react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { ActionHint } from '@/components/hint';
 import { ChartLayoutSelect } from '@/components/perp-chart-layout-select';
+import {
+  useChartLayersSync,
+  useChartPrefsSync,
+} from '@/components/perp-chart-settings';
 import { PerpSymbolPicker } from '@/components/perp-symbol-picker';
 import { TimeframePicker } from '@/components/perp-timeframe-picker';
 import {
   type AlertDialogRequest,
   PriceAlertDialog,
 } from '@/components/price-alert-dialog';
+import { TradeSettingsDialog } from '@/components/trade-settings-dialog';
 import { subscribeCandles } from '@/hooks/use-market-ws';
 import { HOST } from '@/host-edition';
 import { t } from '@/i18n';
@@ -43,6 +55,7 @@ import {
   type ThemeColors,
   useChartColors,
 } from '@/lib/chart-theme';
+import { cellViewKey } from '@/lib/chart-view-state';
 import { coinIconUrl, perpBaseOf } from '@/lib/coin-icon';
 import { displayTimeZone } from '@/lib/display-time';
 import { exchangeName } from '@/lib/exchanges';
@@ -51,33 +64,109 @@ import { openMarketsState } from '@/lib/markets/state';
 import { EXTRA_VENUES } from '@/lib/markets/venues';
 import { PERP_TRADE_EXCHANGES } from '@/lib/perp-orders';
 import { alertEnvOf, alertPriceAt } from '@/lib/price-alerts/chart';
+import { useDraftRisk, useLossFill } from '@/lib/trade-prefs';
+import { tradFiSessionOf } from '@/lib/trading-sessions';
+import { AxisPlusButton } from '@/lib/vela/axis-plus-button';
 import {
   applyCandleColorsAll,
   bindVelaCandleColors,
   type VelaCandleColorSync,
 } from '@/lib/vela/candle-colors';
 import { attachCellControlTips } from '@/lib/vela/cell-control-tips';
+import {
+  cellControlsOf,
+  createCellControlsReveal,
+} from '@/lib/vela/cell-controls-touch';
 import { ChartBodyMenu } from '@/lib/vela/chart-body-menu-host';
 import { type ChartGrid, isChartGrid } from '@/lib/vela/chart-grids';
-import { bindShortcutPrefs, installOptionKeyFix } from '@/lib/vela/chart-keys';
+import {
+  bindShortcutPrefs,
+  bindTemplateActions,
+  installOptionKeyFix,
+  registerTvKeys,
+  registerUnboundActions,
+  VELA_KEY,
+  watchStyleMenuRemovals,
+} from '@/lib/vela/chart-keys';
 import type { LayoutSync } from '@/lib/vela/chart-layout-sync';
+import {
+  cellModeOf,
+  hookCellSession,
+  isSessionSymbol,
+  type SessionMode,
+  sessionSource,
+  switchCellMode,
+  tickerOfSymbol,
+  velaSessionOf,
+} from '@/lib/vela/chart-session';
+import { ChartSessionMenu } from '@/lib/vela/chart-session-menu';
+import { ChartShortcuts } from '@/lib/vela/chart-shortcuts';
 import { ensureChartStudies } from '@/lib/vela/chart-studies';
 import { ChartVisibility } from '@/lib/vela/chart-visibility';
 import { ensureContinuousDashes } from '@/lib/vela/dash-continuity';
 import { liftDialogHintTips } from '@/lib/vela/dialog-hint-tips';
+import { attachDpopTouchTips } from '@/lib/vela/dpop-touch-tips';
+import { DrawingContextMenu } from '@/lib/vela/drawing-context-menu';
+import {
+  favoritesBarCollapsed,
+  favoritesBarShown,
+  mergeFavoriteOrder,
+} from '@/lib/vela/drawing-favorites';
+import {
+  DrawingFavoritesBar,
+  knownDrawingTypes,
+} from '@/lib/vela/drawing-favorites-bar';
 import { enhanceDrawingSettings } from '@/lib/vela/drawing-settings-size';
-import { HistoryPaging } from '@/lib/vela/history-paging';
+import { attachDefaultShowOn } from '@/lib/vela/drawing-show-on';
+import {
+  DrawingTemplateMenu,
+  inVelaOrder,
+} from '@/lib/vela/drawing-template-menu';
+import { DrawingToolbarExtras } from '@/lib/vela/drawing-toolbar-extras';
+import {
+  HIDE_KEY_ID,
+  registerHideKey,
+  runLastHide,
+} from '@/lib/vela/hide-menu';
+import {
+  deepenDepth,
+  HistoryPaging,
+  PAGE_RETRY_MS,
+} from '@/lib/vela/history-paging';
+import { ensureIndicatorCopyAction } from '@/lib/vela/indicator-copy';
+import { IndicatorCopyMenu } from '@/lib/vela/indicator-copy-menu';
+import { IndicatorDialog } from '@/lib/vela/indicator-dialog';
+import {
+  onIndicatorOverride,
+  retainIndicatorOverride,
+} from '@/lib/vela/indicator-override';
 import {
   foldIndicatorPicker,
   hiddenLibraryTitles,
 } from '@/lib/vela/indicator-picker-fold';
+import { stackIndicators } from '@/lib/vela/indicator-stacking';
+import { foldIndicatorLegend } from '@/lib/vela/legend-fold';
 import { velaFormatters, velaLocale, velaMessages } from '@/lib/vela/locale';
 import { ensureMaLineStyles } from '@/lib/vela/ma-line-style';
+import { attachMarketBadge } from '@/lib/vela/market-badge';
+import {
+  rememberMaximizedCell,
+  rememberMaximizedPane,
+} from '@/lib/vela/maximize-memory';
 import {
   ensureChartTradeActions,
   setHlineHandler,
 } from '@/lib/vela/order-interaction';
 import { truncPriceToTick } from '@/lib/vela/order-lines';
+import {
+  ensurePlotGeometryLayer,
+  PLOT_GEOMETRY_ATTR,
+  plotGeometryIn,
+} from '@/lib/vela/plot-geometry';
+import {
+  bindPositionDefaults,
+  positionDefaultProps,
+} from '@/lib/vela/position-defaults';
 import { ensurePositionRewardRisk } from '@/lib/vela/position-rr';
 import {
   ensureAlertMenuAction,
@@ -90,7 +179,15 @@ import {
   VELA_TIMEFRAMES,
   velaProviderName,
 } from '@/lib/vela/provider';
+import { attachRthChrome } from '@/lib/vela/rth-chrome';
 import { ensureServerClock } from '@/lib/vela/server-clock';
+import { sessionLoadDepth } from '@/lib/vela/session-depth';
+import {
+  attachSessionShading,
+  type SessionShadingHandle,
+} from '@/lib/vela/session-shading';
+import { attachShiftMeasure } from '@/lib/vela/shift-measure';
+import { ShortcutsDialog } from '@/lib/vela/shortcuts-dialog';
 import {
   applyLayoutSync,
   registerChartLayouts,
@@ -98,19 +195,32 @@ import {
   velaLayoutId,
 } from '@/lib/vela/split-layout';
 import { installStrokeHeal } from '@/lib/vela/stroke-heal';
+import { requestSymbolSearch } from '@/lib/vela/symbol-search-request';
 import { velaTheme } from '@/lib/vela/theme';
 import {
   approxTimeframeMs,
   type ChartTimeframe,
   fromVelaTf,
   loadDepth,
+  NATIVE_TIMEFRAMES,
   TIMEFRAME_REJECTION_MESSAGE,
   timeframeSpec,
 } from '@/lib/vela/timeframes';
+import { mountToolbarSlot, type ToolbarSlot } from '@/lib/vela/toolbar-slot';
 import { mountTopbarSlot, mountTopbarSyncSlot } from '@/lib/vela/topbar-slot';
-import { mountWatermarkBrand } from '@/lib/vela/watermark';
+import { attachTouchDblclickGuard } from '@/lib/vela/touch-dblclick-guard';
+import { attachTouchEditGuard } from '@/lib/vela/touch-edit-guard';
+import { barsToFill, shortOfView } from '@/lib/vela/view-bars';
+import { bindSymbolWatermark, mountWatermarkBrand } from '@/lib/vela/watermark';
 import { useDisplayTimeZoneChoice } from '@/stores/display-prefs';
 import { FRESH_MS } from '@/stores/market';
+import {
+  resolveDrawingFavorites,
+  resolvePerpChartLayers,
+  usePerpChartLayers,
+  usePerpDrawingFavorites,
+  useUiStore,
+} from '@/stores/ui';
 import { VenueSymbolPicker, venueBase } from './venue-picker';
 
 const STORAGE_KEY = 'hoko-markets:v1';
@@ -208,12 +318,18 @@ const DEFAULT_CELLS: Record<string, CellSeed> = Object.fromEntries(
   ]),
 );
 
+const SESSION_SUFFIX = sessionSource('');
+
 export function parseMarketsSymbol(
   s: string | undefined,
 ): { exchange: MarketsExchange; symbol: string } | null {
   const m = /^([A-Za-z0-9_.]+):(.+)$/.exec(s ?? '');
-  if (!m?.[1] || !m[2] || !isMarketsExchange(m[1])) return null;
-  return { exchange: m[1], symbol: m[2] };
+  if (!m?.[1] || !m[2]) return null;
+  const venue = m[1].endsWith(SESSION_SUFFIX)
+    ? m[1].slice(0, -SESSION_SUFFIX.length)
+    : m[1];
+  if (!isMarketsExchange(venue)) return null;
+  return { exchange: venue, symbol: m[2] };
 }
 
 export function savedSymbols(raw: string | null): string[] {
@@ -228,11 +344,16 @@ interface ActiveMarket {
   symbol: string;
 }
 
+interface ContractFacts {
+  tick: string;
+  session: TradFiSession | null;
+}
+
 async function fetchTicks(
   exchange: MarketsExchange,
   symbols: readonly string[],
-): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
+): Promise<Map<string, ContractFacts>> {
+  const out = new Map<string, ContractFacts>();
   if (symbols.length === 0) return out;
   try {
     const res = await api.perps.instruments.$get(
@@ -246,7 +367,15 @@ async function fetchTicks(
       queryInit(undefined),
     );
     if (!res.ok) return out;
-    for (const row of await res.json()) out.set(row.ref.symbol, row.tickSize);
+    for (const row of await res.json()) {
+      out.set(row.ref.symbol, {
+        tick: row.tickSize,
+        session: tradFiSessionOf({
+          assetClass: row.assetClass as AssetClass | undefined,
+          base: row.base,
+        }),
+      });
+    }
   } catch {}
   return out;
 }
@@ -257,13 +386,16 @@ function switchInterval(
     setMarket(m: { timeframe?: string; bars?: number }): Promise<unknown>;
   },
   tf: ChartTimeframe,
+  depthOf: (spec: NonNullable<ReturnType<typeof timeframeSpec>>) => number = (
+    spec,
+  ) => loadDepth(spec, INITIAL_BARS),
 ): void {
   const vtf = toVelaTimeframe(tf);
   if (chart.market.timeframe === vtf) return;
   const spec = timeframeSpec(tf);
   void chart.setMarket({
     timeframe: vtf,
-    bars: spec ? loadDepth(spec, INITIAL_BARS) : INITIAL_BARS,
+    bars: spec ? depthOf(spec) : INITIAL_BARS,
   });
 }
 
@@ -277,11 +409,12 @@ function createMarketsProvider(
     onInitialError: (symbol: string) => void;
     onBackfillError: () => void;
   },
+  name = providerOf(exchange),
 ): HokoVelaProvider {
   const channelOf = (s: string, iv: string) =>
     isCandleInterval(iv) ? candleChannel(exchange, 'live', s, iv) : undefined;
   return createHokoVelaProvider({
-    name: providerOf(exchange),
+    name,
     displayName: exchangeName(exchange),
     fetchCandles: async ({ symbol, interval, limit, before }) => {
       if (!isCandleInterval(interval))
@@ -292,6 +425,24 @@ function createMarketsProvider(
             exchange,
             symbol,
             interval,
+            limit: String(limit),
+            simulated: 'false',
+            ...(before === undefined ? {} : { before: String(before) }),
+          },
+        },
+        queryInit(undefined),
+      );
+      if (!res.ok) {
+        throw new CandlesHttpError((await res.json()).error, res.status);
+      }
+      return res.json();
+    },
+    fetchRthDaily: async ({ symbol, limit, before }) => {
+      const res = await api.perps.candles['rth-daily'].$get(
+        {
+          query: {
+            exchange,
+            symbol,
             limit: String(limit),
             simulated: 'false',
             ...(before === undefined ? {} : { before: String(before) }),
@@ -329,6 +480,20 @@ export function MarketsChart() {
   const providersRef = useRef<Map<MarketsExchange, HokoVelaProvider>>(
     new Map(),
   );
+  const sessionProvidersRef = useRef<Map<MarketsExchange, HokoVelaProvider>>(
+    new Map(),
+  );
+  const shadingRef = useRef<Map<string, SessionShadingHandle>>(new Map());
+  const [, bumpSession] = useReducer((n: number) => n + 1, 0);
+  const cellHosts = useRef(new Map<string, () => HTMLElement | null>());
+  const cellHostOf = (id: string) => {
+    let get = cellHosts.current.get(id);
+    if (!get) {
+      get = () => wsRef.current?.cell(id)?.host ?? null;
+      cellHosts.current.set(id, get);
+    }
+    return get;
+  };
   const velaProvidersRef = useRef<Map<ExchangeId, DataProvider>>(new Map());
   const tickedRef = useRef<Map<MarketsExchange, Map<string, string>>>(
     new Map(),
@@ -355,6 +520,60 @@ export function MarketsChart() {
   });
   const latestColors = useRef<ThemeColors>(colors);
   latestColors.current = colors;
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [cellIds, setCellIds] = useState<readonly string[]>([]);
+  const [toolbarSlot, setToolbarSlot] = useState<ToolbarSlot | null>(null);
+  const [indicatorCell, setIndicatorCell] = useState<ChartCell | null>(null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [hideShortcut, setHideShortcut] = useState<string | undefined>();
+  const drawingFavorites = usePerpDrawingFavorites();
+  const drawingTemplates = useUiStore((s) => s.perpDrawingTemplates);
+  const favoritesBarPos = useUiStore((s) => s.perpDrawingFavoritesBarPos);
+  const setFavoritesBarPos = useUiStore((s) => s.setPerpDrawingFavoritesBarPos);
+  const favoritesBarOn = useUiStore((s) =>
+    favoritesBarShown(s.perpDrawingFavoritesBarShown),
+  );
+  const favoritesBarFolded = useUiStore((s) =>
+    favoritesBarCollapsed(s.perpDrawingFavoritesBarCollapsed),
+  );
+  const setFavoritesBarFolded = useUiStore(
+    (s) => s.setPerpDrawingFavoritesBarCollapsed,
+  );
+  useChartPrefsSync();
+  useChartLayersSync();
+  const symbolWatermark = usePerpChartLayers().symbolWatermark;
+  const symbolWatermarkRef = useRef(new Map<string, (on: boolean) => void>());
+  const shortcuts = useRef(new ChartShortcuts()).current;
+  const [settingsOpen, setSettingsOpen] = useState<'gear' | 'shortcuts' | null>(
+    null,
+  );
+  useEffect(
+    () => shortcuts.setOpener(() => setSettingsOpen('shortcuts')),
+    [shortcuts],
+  );
+  const indicatorsAbove = useUiStore(
+    (s) => s.perpIndicatorsAboveCandles === true,
+  );
+  const lossFill = useLossFill();
+  const draftRisk = useDraftRisk();
+  const positionDefaults = positionDefaultProps(
+    lossFill,
+    draftRisk.lossAmount,
+    undefined,
+  );
+  const positionDefaultsRef = useRef(positionDefaults);
+  positionDefaultsRef.current = positionDefaults;
+  const positionBindRef = useRef<ReturnType<
+    typeof bindPositionDefaults
+  > | null>(null);
+  const posBalance = positionDefaults?.accountBalance;
+  const posRisk = positionDefaults?.riskPercent;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the two numbers are the change signal; the binding reads the ref
+  useEffect(() => {
+    positionBindRef.current?.refresh();
+  }, [posBalance, posRisk]);
+  const openAlertRef = useRef<(raw: number, chart: unknown) => void>(() => {});
+  const changeIntervalRef = useRef<(tf: ChartTimeframe) => void>(() => {});
 
   const ensureTicks = async (
     exchange: MarketsExchange,
@@ -367,14 +586,48 @@ export function MarketsChart() {
       tickedRef.current.set(exchange, known);
     }
     const missing = symbols.filter((s) => !known.has(s));
-    const ticks = await fetchTicks(exchange, missing);
+    const facts = await fetchTicks(exchange, missing);
     const provider = providersRef.current.get(exchange);
-    for (const [s, tick] of ticks) {
-      provider?.setTick(s, tick);
-      known.set(s, tick);
+    const twin = sessionProvidersRef.current.get(exchange);
+    const ticks = new Map<string, string>();
+    for (const [s, f] of facts) {
+      provider?.setTick(s, f.tick);
+      twin?.setTick(s, f.tick);
+      twin?.setSession(s, f.session);
+      known.set(s, f.tick);
+      ticks.set(s, f.tick);
+    }
+    if (facts.size > 0) {
+      for (const h of shadingRef.current.values()) h.refresh();
+      bumpSession();
     }
     return ticks;
   };
+
+  const twinOfSymbol = (sym: string | undefined) => {
+    const m = parseMarketsSymbol(sym);
+    return m ? sessionProvidersRef.current.get(m.exchange) : undefined;
+  };
+  const clockOfSymbol = (sym: string): TradFiSession | null =>
+    twinOfSymbol(sym)?.sessionOf(tickerOfSymbol(sym)) ?? null;
+  const specOfSymbol = (sym: string): TradFiSession | null =>
+    isSessionSymbol(sym) ? clockOfSymbol(sym) : null;
+  const depthOfChart =
+    (
+      c: Parameters<typeof barsToFill>[0] & {
+        market: { symbol?: string; session?: string };
+      },
+    ) =>
+    (spec: NonNullable<ReturnType<typeof timeframeSpec>>) => {
+      const mode = cellModeOf({ chart: c } as Parameters<typeof cellModeOf>[0]);
+      return sessionLoadDepth(
+        spec,
+        mode === 'none' ? null : specOfSymbol(c.market.symbol ?? ''),
+        velaSessionOf(mode),
+        INITIAL_BARS,
+        barsToFill(c),
+      );
+    };
 
   const scope = useAuth().did ?? 'local';
 
@@ -389,26 +642,31 @@ export function MarketsChart() {
     let rejectedEarly = false;
     const offs: (() => void)[] = [];
     let backfillFailedAt = 0;
+    let cellReveal: ReturnType<typeof createCellControlsReveal> | undefined;
+    let crosshair: { chart: unknown; price: number } | undefined;
 
     const velaProviders = new Map<ExchangeId, DataProvider>(
       EXTRA_VENUES.map((v) => [v.id, v.create()]),
     );
     velaProvidersRef.current = velaProviders;
+    const providerHooks = {
+      onInitialError: (symbol: string) =>
+        ws?.toast(t('markets-load-failed', { symbol }), 'info'),
+      onBackfillError: () => {
+        backfillFailedAt = Date.now();
+      },
+    };
     for (const ex of OWN_VENUES) {
-      providersRef.current.set(
+      providersRef.current.set(ex, createMarketsProvider(ex, providerHooks));
+      sessionProvidersRef.current.set(
         ex,
-        createMarketsProvider(ex, {
-          onInitialError: (symbol) =>
-            ws?.toast(t('markets-load-failed', { symbol }), 'info'),
-          onBackfillError: () => {
-            backfillFailedAt = Date.now();
-          },
-        }),
+        createMarketsProvider(ex, providerHooks, sessionSource(providerOf(ex))),
       );
     }
 
     const readActive = () => {
       if (!ws) return;
+      setActiveId(ws.active.id);
       const parsed = parseMarketsSymbol(ws.active.symbol);
       if (parsed) {
         setActive((cur) =>
@@ -478,46 +736,228 @@ export function MarketsChart() {
       mountWatermarkBrand(cell.host, () =>
         (cell as unknown as { watermark?: { fit(): void } }).watermark?.fit(),
       );
+      const setSymbolWatermark = bindSymbolWatermark(cell, box, (on) =>
+        useUiStore.getState().setPerpChartLayer('symbolWatermark', on),
+      );
+      setSymbolWatermark(
+        resolvePerpChartLayers(useUiStore.getState().perpChartLayers)
+          .symbolWatermark,
+      );
+      symbolWatermarkRef.current.set(cell.id, setSymbolWatermark);
+      own.push(() => {
+        if (symbolWatermarkRef.current.get(cell.id) === setSymbolWatermark)
+          symbolWatermarkRef.current.delete(cell.id);
+      });
 
       const paging = new HistoryPaging();
       const marketKey = () =>
-        `${c.market.symbol ?? ''}|${c.market.timeframe ?? ''}`;
+        `${c.market.symbol ?? ''}|${c.market.timeframe ?? ''}|${c.market.session ?? ''}`;
       const maybeLoadOlder = (from: number) => {
         const parsed = fromVelaTf(c.market.timeframe ?? '');
         if (!parsed.ok) return;
         if (!paging.begin(from, approxTimeframeMs(parsed.spec), Date.now()))
           return;
-        void c.setMarket({ bars: paging.loaded + PAGE_BARS });
+        const page = sessionLoadDepth(
+          parsed.spec,
+          specOfSymbol(c.market.symbol ?? ''),
+          c.market.session,
+          PAGE_BARS,
+          barsToFill(c),
+        );
+        void c.setMarket({
+          bars: deepenDepth(paging.loaded, page, c.market.bars),
+        });
+      };
+      let retryTimer: ReturnType<typeof setTimeout> | undefined;
+      own.push(() => clearTimeout(retryTimer));
+      let screenKey = '';
+      let framing = false;
+      const frameShortScreen = (
+        e: { reason: string; barsLoaded: number },
+        key: string,
+      ): boolean => {
+        if (key === screenKey) return false;
+        screenKey = key;
+        if (e.reason === 'aborted') return false;
+        if (Date.now() - backfillFailedAt < PAGE_RETRY_MS) return false;
+        const parsed = fromVelaTf(c.market.timeframe ?? '');
+        if (!parsed.ok || isRthDaily(parsed.spec)) return false;
+        if (
+          !rthSpecFor(
+            specOfSymbol(c.market.symbol ?? ''),
+            c.market.session,
+            parsed.spec,
+          )
+        )
+          return false;
+        if (!shortOfView(c, e.barsLoaded)) return false;
+        framing = true;
+        try {
+          c.setVisibleRangePreset('ALL');
+        } finally {
+          framing = false;
+        }
+        return true;
       };
       own.push(
         c.on('history:complete', (e) => {
-          const more = paging.complete(
-            e,
-            marketKey(),
-            Date.now(),
-            backfillFailedAt,
-          );
-          if (!more) return;
+          const key = marketKey();
+          const more = paging.complete(e, key, Date.now(), backfillFailedAt);
+          const framed = frameShortScreen(e, key);
+          if (!more) {
+            const wait = paging.retryIn(Date.now());
+            if (wait === null) return;
+            clearTimeout(retryTimer);
+            retryTimer = setTimeout(() => {
+              const now = c.getVisibleRange();
+              if (now) maybeLoadOlder(now.from);
+            }, wait);
+            return;
+          }
+          if (framed) return;
           setTimeout(() => {
             const r = c.getVisibleRange();
             if (r) maybeLoadOlder(r.from);
           }, 0);
         }),
-        c.on('viewport:changed', ({ from }) => maybeLoadOlder(from)),
+        c.on('viewport:changed', ({ from }) => {
+          if (!framing) maybeLoadOlder(from);
+        }),
         c.on('market:changed', () => {
           const vtf = c.market.timeframe;
           const tf = vtf === undefined ? undefined : fromVelaTf(vtf);
           if (tf && !tf.ok) {
             const back = goodTf.get(cell.id) ?? DEFAULT_INTERVAL;
-            switchInterval(c, back);
+            switchInterval(c, back, depthOfChart(c));
             ws?.toast(t(TIMEFRAME_REJECTION_MESSAGE[tf.reason]), 'info');
             return;
           }
           if (tf?.ok) goodTf.set(cell.id, tf.spec.tf);
           paging.marketChanged(marketKey());
           if (ws?.active.id === cell.id) readActive();
+          bumpSession();
         }),
       );
+      own.push(
+        hookCellSession(cell, {
+          source: (cl) => {
+            const m = parseMarketsSymbol(cl.chart.market.symbol);
+            return m ? providerOf(m.exchange) : '';
+          },
+          depthOf: (_cl, mode) => {
+            const parsed = fromVelaTf(c.market.timeframe ?? '');
+            return parsed.ok
+              ? sessionLoadDepth(
+                  parsed.spec,
+                  mode === 'none' ? null : clockOfSymbol(c.market.symbol ?? ''),
+                  velaSessionOf(mode),
+                  INITIAL_BARS,
+                  barsToFill(c),
+                )
+              : undefined;
+          },
+          onSwitched: () => bumpSession(),
+          locked: (cl) => {
+            const m = parseMarketsSymbol(cl.chart.market.symbol);
+            return !m || !isOwnVenue(m.exchange);
+          },
+        }),
+        attachMarketBadge(cell, { clockOf: clockOfSymbol }),
+      );
+      {
+        let gone = false;
+        let detach: (() => void) | undefined;
+        void c.ready().then(() => {
+          if (gone) return;
+          detach = attachRthChrome(cell, {
+            specOf: specOfSymbol,
+            clockOf: clockOfSymbol,
+            latestOf: (ticker) =>
+              twinOfSymbol(c.market.symbol)?.latestTick(ticker),
+            onLatest: (fn) => {
+              const unsubs = [...sessionProvidersRef.current.values()].map(
+                (p) => p.onLatestTick(fn),
+              );
+              return () => {
+                for (const off of unsubs) off();
+              };
+            },
+            tick: () => tickOfChart(c),
+          });
+        });
+        own.push(() => {
+          gone = true;
+          detach?.();
+        });
+      }
+      const shading = attachSessionShading(cell, {
+        specOf: specOfSymbol,
+        shades: () => useUiStore.getState().perpSessionShades,
+        onShadeChange: (key, color) =>
+          useUiStore.getState().setPerpSessionShade(key, color),
+      });
+      shadingRef.current.set(cell.id, shading);
+      own.push(() => {
+        shading.dispose();
+        if (shadingRef.current.get(cell.id) === shading)
+          shadingRef.current.delete(cell.id);
+      });
+
+      foldIndicatorLegend(cell, { key: cellViewKey('markets', cell.id) });
+      own.push(rememberMaximizedPane(c, cellViewKey('markets', cell.id)));
+      c.drawings.setFavorites(
+        knownDrawingTypes(useUiStore.getState().perpDrawingFavorites),
+      );
+      c.drawings.setToolTemplates(
+        inVelaOrder(useUiStore.getState().perpDrawingTemplates),
+      );
+      own.push(
+        c.on('drawing:favorites', ({ favorites }) => {
+          const st = useUiStore.getState();
+          st.setPerpDrawingFavorites(
+            mergeFavoriteOrder(
+              resolveDrawingFavorites(st.perpDrawingFavorites),
+              favorites,
+            ),
+          );
+        }),
+        c.on('drawing:templates', () =>
+          useUiStore
+            .getState()
+            .setPerpDrawingTemplates(c.drawings.toolTemplates()),
+        ),
+        c.on('drawing:created', () => {
+          const tool = c.drawings.getTool();
+          if (
+            (tool === 'freehand' || tool === 'highlighter') &&
+            !c.drawings.getStayMode()
+          ) {
+            queueMicrotask(() => {
+              if (c.drawings.getTool() === tool) c.drawings.setTool(null);
+            });
+          }
+        }),
+        attachDefaultShowOn(c, { syncBusy: () => false, peers: () => [] }),
+        attachShiftMeasure(cell.host, c.drawings, c.renderer, (cb) =>
+          c.on('drawing:mode', ({ mode }) => cb(mode)),
+        ),
+        c.on('indicator:added', () => {
+          if (useUiStore.getState().perpIndicatorsAboveCandles === true) {
+            stackIndicators(c, true, NO_INTERNAL);
+          }
+        }),
+        c.renderer.onCrosshairMove((e) => {
+          if (e.paneKind === 'price' && e.price != null && e.price > 0)
+            crosshair = { chart: c, price: e.price };
+          else if (crosshair?.chart === c) crosshair = undefined;
+        }),
+        () => {
+          if (crosshair?.chart === c) crosshair = undefined;
+        },
+      );
+      const controls = cellControlsOf(cell);
+      if (cellReveal && controls)
+        own.push(cellReveal.attachCell(cell.host, controls));
       cellOffs.set(cell.id, own);
     };
     const detachCell = (id: string) => {
@@ -531,12 +971,18 @@ export function MarketsChart() {
       ensureTradeMenuAction();
       ensureChartTradeActions();
       ensureAlertMenuAction();
+      ensureIndicatorCopyAction();
+      offs.push(retainIndicatorOverride());
+      ensurePlotGeometryLayer();
       ws = new VelaWorkspace(box, {
         layout: velaLayoutId(DEFAULT_GRID),
         cells: DEFAULT_CELLS,
         providers: Object.fromEntries([
           ...[...providersRef.current].map(
             ([ex, p]) => [providerOf(ex), () => p] as const,
+          ),
+          ...[...sessionProvidersRef.current].map(
+            ([ex, p]) => [sessionSource(providerOf(ex)), () => p] as const,
           ),
           ...[...velaProviders].map(
             ([ex, p]) => [providerOf(ex), () => p] as const,
@@ -571,7 +1017,37 @@ export function MarketsChart() {
       ensurePositionRewardRisk();
       ensureServerClock();
 
+      cellReveal = createCellControlsReveal(window, {
+        enabled: () => w.layout.cells.length > 1,
+      });
+      offs.push(() => cellReveal?.dispose());
       for (const cell of w.cells()) attachCell(cell);
+      setCellIds(w.cells().map((c) => c.id));
+      const openAlertAt = (raw: number, chart: unknown) => {
+        const m = marketOfChart(chart);
+        if (!m || !isOwnVenue(m.exchange)) return;
+        const tick = tickOfChart(chart);
+        const price = alertPriceAt(raw, tick);
+        if (price === undefined) return;
+        const tf = fromVelaTf(
+          (chart as { market?: { timeframe?: string } }).market?.timeframe ??
+            '',
+        );
+        setAlertRequest({
+          request: {
+            mode: 'create',
+            scope: {
+              exchange: m.exchange,
+              env: alertEnvOf(false),
+              symbol: m.symbol,
+            },
+            target: { kind: 'price', price },
+          },
+          tick,
+          timeframe: tf.ok ? tf.spec.tf : undefined,
+        });
+      };
+      openAlertRef.current = openAlertAt;
       offs.push(
         retainAlertMenuHost({
           owns: (chart) => w.cells().some((cell) => cell.chart === chart),
@@ -580,40 +1056,92 @@ export function MarketsChart() {
             return !!m && isOwnVenue(m.exchange);
           },
           tick: tickOfChart,
-          openAtPrice: (raw, chart) => {
-            const m = marketOfChart(chart);
-            if (!m || !isOwnVenue(m.exchange)) return;
-            const tick = tickOfChart(chart);
-            const price = alertPriceAt(raw, tick);
-            if (price === undefined) return;
-            const tf = fromVelaTf(
-              (chart as { market?: { timeframe?: string } }).market
-                ?.timeframe ?? '',
-            );
-            setAlertRequest({
-              request: {
-                mode: 'create',
-                scope: {
-                  exchange: m.exchange,
-                  env: alertEnvOf(false),
-                  symbol: m.symbol,
-                },
-                target: { kind: 'price', price },
-              },
-              tick,
-              timeframe: tf.ok ? tf.spec.tf : undefined,
-            });
-          },
+          openAtPrice: openAlertAt,
           openForDrawing: () => {},
         }),
       );
       setWsState(w);
       offs.push(
+        onIndicatorOverride({
+          owns: (c) => w.cells().some((cell) => cell.chart === c),
+          open: (c) => {
+            const cell = w.cells().find((x) => x.chart === c);
+            if (!cell) return;
+            for (const x of w.cells()) x.chart.renderer.closeDialogs();
+            setIndicatorCell(cell);
+          },
+        }),
+        () => setIndicatorCell(null),
+      );
+      setToolbarSlot(mountToolbarSlot(box));
+      const cellMaximize = rememberMaximizedCell(w, undefined, 'markets');
+      offs.push(cellMaximize.dispose);
+      cellMaximize.restore();
+      const posDefaults = bindPositionDefaults(
+        w as unknown as Parameters<typeof bindPositionDefaults>[0],
+        () => positionDefaultsRef.current,
+      );
+      positionBindRef.current = posDefaults;
+      offs.push(() => {
+        posDefaults.dispose();
+        if (positionBindRef.current === posDefaults)
+          positionBindRef.current = null;
+      });
+      const addAlertByKey = () => {
+        const chart = crosshair?.chart ?? w.active.chart;
+        const m = marketOfChart(chart);
+        if (!m || !isOwnVenue(m.exchange)) {
+          w.toast(t('markets-alert-venue-unsupported'), 'info');
+          return;
+        }
+        if (!crosshair) {
+          w.toast(t('price-alert-key-no-price'), 'info');
+          return;
+        }
+        openAlertAt(crosshair.price, chart);
+      };
+      offs.push(
+        registerHideKey(w.keymap, () => {
+          const v = visibilitiesRef.current.get(w.active.chart);
+          if (v) runLastHide(v, false);
+        }),
+        registerTvKeys(w, {
+          onSymbolSearch: requestSymbolSearch,
+          onAddAlert: addAlertByKey,
+        }),
+        registerUnboundActions(w, {
+          timeframes: NATIVE_TIMEFRAMES,
+          onTimeframe: (tf) => changeIntervalRef.current(tf as ChartTimeframe),
+        }),
+        bindTemplateActions(w, w.i18n),
+        watchStyleMenuRemovals(),
+        w.keymap.register({
+          id: VELA_KEY.help,
+          keys: '?',
+          label: msg(
+            'workspace.keys.showShortcuts',
+            'Show this shortcuts panel',
+          ),
+          category: msg('workspace.keys.category.help', 'Help'),
+          run: () => {
+            if (!shortcuts.openInSettings()) setShortcutsOpen(true);
+          },
+        }),
+        shortcuts.attach(w.keymap, {
+          i18n: w.i18n,
+          refocus: () => w.root.focus({ preventScroll: true }),
+        }),
+      );
+      offs.push(
         w.on('cell:created', ({ id }) => {
           const cell = w.cell(id);
           if (cell) attachCell(cell);
+          setCellIds(w.cells().map((c) => c.id));
         }),
-        w.on('cell:destroyed', ({ id }) => detachCell(id)),
+        w.on('cell:destroyed', ({ id }) => {
+          detachCell(id);
+          setCellIds(w.cells().map((c) => c.id));
+        }),
         w.on('cell:active', () => readActive()),
         w.on('layout:changed', ({ layout }) => {
           const id = layout.replace(/^hoko-/, '');
@@ -621,8 +1149,15 @@ export function MarketsChart() {
         }),
         installOptionKeyFix(w.keymap, w.root),
         installStrokeHeal(w.root),
-        bindShortcutPrefs(w),
+        bindShortcutPrefs(w, () =>
+          setHideShortcut(
+            w.keymap.bindings().find((b) => b.id === HIDE_KEY_ID)?.display[0],
+          ),
+        ),
         attachCellControlTips(box),
+        attachTouchDblclickGuard(box),
+        attachTouchEditGuard(box),
+        attachDpopTouchTips(box),
         enhanceDrawingSettings(box),
         liftDialogHintTips(box),
         foldIndicatorPicker(
@@ -698,7 +1233,11 @@ export function MarketsChart() {
       wsRef.current = null;
       setSlot(null);
       setEndSlot(null);
+      setToolbarSlot(null);
+      setCellIds([]);
+      setActiveId(null);
       providersRef.current.clear();
+      sessionProvidersRef.current.clear();
       velaProvidersRef.current.clear();
       tickedRef.current.clear();
     };
@@ -712,6 +1251,26 @@ export function MarketsChart() {
     );
   }, [colors]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: cellIds is the "a window (re)appeared" signal; every window is set from wsRef
+  useEffect(() => {
+    for (const cell of wsRef.current?.cells() ?? [])
+      cell.chart.drawings.setFavorites(knownDrawingTypes(drawingFavorites));
+  }, [cellIds, drawingFavorites]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: as above
+  useEffect(() => {
+    for (const cell of wsRef.current?.cells() ?? [])
+      cell.chart.drawings.setToolTemplates(inVelaOrder(drawingTemplates));
+  }, [cellIds, drawingTemplates]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: as above
+  useEffect(() => {
+    for (const cell of wsRef.current?.cells() ?? [])
+      stackIndicators(cell.chart, indicatorsAbove, NO_INTERNAL);
+  }, [cellIds, indicatorsAbove]);
+
+  useEffect(() => {
+    for (const set of symbolWatermarkRef.current.values()) set(symbolWatermark);
+  }, [symbolWatermark]);
+
   const zoneChoice = useDisplayTimeZoneChoice();
   useEffect(() => {
     void zoneChoice;
@@ -722,9 +1281,15 @@ export function MarketsChart() {
     const ws = wsRef.current;
     if (!ws) return;
     const cell = ws.active;
+    const mode: SessionMode = cellModeOf(cell);
     await ensureTicks(exchange, [symbol]);
     if (wsRef.current !== ws) return;
-    const next = `${providerOf(exchange)}:${symbol}`;
+    const own = providerOf(exchange);
+    const hours = isOwnVenue(exchange)
+      ? (sessionProvidersRef.current.get(exchange)?.sessionOf(symbol) ?? null)
+      : null;
+    const keep = mode !== 'none' && hours !== null && hasDistinctRth(hours);
+    const next = `${keep ? sessionSource(own) : own}:${symbol}`;
     if (cell.symbol !== next) cell.setSymbol(next);
     setActive({ exchange, symbol });
   };
@@ -758,9 +1323,10 @@ export function MarketsChart() {
   const changeInterval = (tf: ChartTimeframe) => {
     const ws = wsRef.current;
     if (!ws) return;
-    switchInterval(ws.active.chart, tf);
+    switchInterval(ws.active.chart, tf, depthOfChart(ws.active.chart));
     setInterval_(tf);
   };
+  changeIntervalRef.current = changeInterval;
 
   const changeGrid = (g: ChartGrid) => {
     const ws = wsRef.current;
@@ -776,10 +1342,17 @@ export function MarketsChart() {
     setSync(v);
   };
 
+  const activeCell = wsState && activeId ? wsState.cell(activeId) : undefined;
+  const activeVisibility = activeCell
+    ? visibilitiesRef.current.get(activeCell.chart)
+    : undefined;
+  const box = boxRef.current;
+
   return (
     <>
       <div
         ref={boxRef}
+        {...{ [PLOT_GEOMETRY_ATTR]: '' }}
         className={cn(
           'absolute inset-0',
           '[&_.hoko-vela-topbar-sync]:mr-1 [&_.hoko-vela-topbar-sync]:flex [&_.hoko-vela-topbar-sync]:items-center',
@@ -795,6 +1368,142 @@ export function MarketsChart() {
           refocus={refocus}
           quickTrade={noTrade}
           hasFills={noFills}
+        />
+      ) : null}
+      {toolbarSlot && activeVisibility
+        ? createPortal(
+            <DrawingToolbarExtras
+              key={activeId}
+              visibility={activeVisibility}
+              refocus={refocus}
+              hideShortcut={hideShortcut}
+              trading={false}
+            />,
+            toolbarSlot.el,
+          )
+        : null}
+      {activeCell && favoritesBarOn ? (
+        <DrawingFavoritesBar
+          key={activeId}
+          chart={activeCell.chart}
+          favorites={drawingFavorites}
+          pos={favoritesBarPos}
+          onMove={setFavoritesBarPos}
+          onReorder={(order) =>
+            useUiStore.getState().setPerpDrawingFavorites(order)
+          }
+          collapsed={favoritesBarFolded}
+          onCollapsedChange={setFavoritesBarFolded}
+        />
+      ) : null}
+      {wsState && box ? <IndicatorCopyMenu ws={wsState} box={box} /> : null}
+      {wsState && box
+        ? cellIds.map((id) => {
+            const cell = wsState.cell(id);
+            return cell ? (
+              <DrawingTemplateMenu
+                key={id}
+                chart={cell.chart}
+                box={box}
+                templates={drawingTemplates}
+                i18n={wsState.i18n}
+                keymap={wsState.keymap}
+              />
+            ) : null;
+          })
+        : null}
+      {wsState && box ? (
+        <DrawingContextMenu
+          ws={wsState}
+          box={box}
+          templates={drawingTemplates}
+          keymap={wsState.keymap}
+          i18n={wsState.i18n}
+          refocus={refocus}
+        />
+      ) : null}
+      {wsState
+        ? cellIds.map((id) => {
+            const cell = wsState.cell(id);
+            if (!cell) return null;
+            const sym = cell.chart.market.symbol ?? '';
+            const m = parseMarketsSymbol(sym);
+            const hours =
+              m && isOwnVenue(m.exchange) ? clockOfSymbol(sym) : null;
+            if (!hours || !hasDistinctRth(hours)) return null;
+            return (
+              <ChartSessionMenu
+                key={id}
+                variant='corner'
+                futures={hours.futures === true}
+                value={cellModeOf(cell)}
+                cellHost={cellHostOf(id)}
+                onChange={(v) => {
+                  const c = wsRef.current?.cell(id);
+                  if (c) switchCellMode(c, v);
+                  refocus();
+                }}
+              />
+            );
+          })
+        : null}
+      {wsState
+        ? cellIds.map((id) => {
+            const cell = wsState.cell(id);
+            if (!cell) return null;
+            const m = parseMarketsSymbol(cell.chart.market.symbol);
+            const tick = m
+              ? tickedRef.current.get(m.exchange)?.get(m.symbol)
+              : undefined;
+            return (
+              <AxisPlusButton
+                key={id}
+                chartKey={id}
+                geometryOf={(key) => plotGeometryIn(cellHostOf(key)())}
+                orders={false}
+                refPrice={() => undefined}
+                tick={tick}
+                touchSource={cell.chart.renderer}
+                onPick={() => {}}
+                onDrawHline={(price) => {
+                  const c = wsRef.current?.cell(id)?.chart;
+                  const time = c?.getVisibleRange()?.to;
+                  if (!c || time === undefined || !(price > 0)) return;
+                  c.drawings.add('hline', {
+                    anchors: [
+                      {
+                        time,
+                        price: Number(truncPriceToTick(price, tick) ?? price),
+                      },
+                    ],
+                  });
+                }}
+                {...(m && isOwnVenue(m.exchange)
+                  ? {
+                      onAddAlert: (price: number) => {
+                        const c = wsRef.current?.cell(id)?.chart;
+                        if (c) openAlertRef.current(price, c);
+                      },
+                    }
+                  : {})}
+              />
+            );
+          })
+        : null}
+      {shortcutsOpen && wsState ? (
+        <ShortcutsDialog
+          keymap={wsState.keymap}
+          i18n={wsState.i18n}
+          onClose={() => {
+            setShortcutsOpen(false);
+            refocus();
+          }}
+        />
+      ) : null}
+      {indicatorCell ? (
+        <IndicatorDialog
+          cell={indicatorCell}
+          onClose={() => setIndicatorCell(null)}
         />
       ) : null}
       {alertRequest ? (
@@ -819,7 +1528,7 @@ export function MarketsChart() {
                   >
                     <SelectTrigger
                       aria-label={t('markets-exchange')}
-                      className='h-7 w-auto gap-1 px-2 text-xs'
+                      className='h-7 pointer-coarse:min-h-7 w-auto gap-1 px-2 text-xs'
                     >
                       <SelectValue />
                     </SelectTrigger>
@@ -840,6 +1549,7 @@ export function MarketsChart() {
                     simulated={false}
                     symbol={active.symbol}
                     onSelect={(s) => void showOnActive(active.exchange, s)}
+                    searchShortcut
                   />
                 ) : (
                   <VenueSymbolPicker
@@ -847,6 +1557,7 @@ export function MarketsChart() {
                     source={velaProvidersRef.current.get(active.exchange)}
                     ticker={active.symbol}
                     onSelect={(s) => void showOnActive(active.exchange, s)}
+                    searchShortcut
                   />
                 )}
               </span>
@@ -865,26 +1576,56 @@ export function MarketsChart() {
             slot,
           )
         : null}
-      {endSlot && isOwnVenue(active.exchange)
+      {endSlot
         ? createPortal(
-            <ActionHint
-              text={t('markets-trade-hint', {
-                exchange: exchangeName(active.exchange),
-                symbol: displaySymbol(active.symbol),
-              })}
-            >
-              <button
-                type='button'
-                onClick={() => goTrade(active)}
-                className='flex h-7 shrink-0 items-center gap-1 rounded-md border border-border px-2 text-foreground text-xs hover:bg-accent'
-              >
-                <ArrowDownUp className='size-3.5' />
-                {t('markets-trade')}
-              </button>
-            </ActionHint>,
+            <>
+              {isOwnVenue(active.exchange) ? (
+                <ActionHint
+                  text={t('markets-trade-hint', {
+                    exchange: exchangeName(active.exchange),
+                    symbol: displaySymbol(active.symbol),
+                  })}
+                >
+                  <button
+                    type='button'
+                    onClick={() => goTrade(active)}
+                    className='flex h-7 shrink-0 items-center gap-1 rounded-md border border-border px-2 text-foreground text-xs hover:bg-accent'
+                  >
+                    <ArrowDownUp className='size-3.5' />
+                    {t('markets-trade')}
+                  </button>
+                </ActionHint>
+              ) : null}
+              <ActionHint text={t('perp-chart-settings')}>
+                <button
+                  type='button'
+                  aria-label={t('perp-chart-settings')}
+                  onClick={() => setSettingsOpen('gear')}
+                  className='ml-1 flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground'
+                >
+                  <Settings2 className='size-4' />
+                </button>
+              </ActionHint>
+            </>,
             endSlot,
           )
         : null}
+      {settingsOpen ? (
+        <TradeSettingsDialog
+          initialTab={settingsOpen === 'shortcuts' ? 'shortcuts' : 'chart'}
+          chart={{
+            sheet: false,
+            visibility: activeVisibility,
+            shortcuts,
+            trading: false,
+          }}
+          onClose={() => {
+            const from = settingsOpen;
+            setSettingsOpen(null);
+            if (from === 'shortcuts') shortcuts.refocus();
+          }}
+        />
+      ) : null}
     </>
   );
 }

@@ -60,6 +60,9 @@ export const TRADE_SETTINGS_TABS = [
 ] as const;
 export type TradeSettingsTab = (typeof TRADE_SETTINGS_TABS)[number];
 
+const WATCH_TABS: readonly TradeSettingsTab[] = ['chart', 'shortcuts'];
+const WATCH_LAYERS: ReadonlySet<string> = new Set(['symbolWatermark']);
+
 const TAB_LABEL = {
   chart: 'perp-trade-settings-tab-chart',
   orders: 'perp-trade-settings-tab-orders',
@@ -156,6 +159,7 @@ const DISPLAY_LAYER_ROWS: readonly LayerRow[] = [
 export interface TradeSettingsChartContext {
   sheet: boolean;
   visibility?: ChartVisibility | undefined;
+  trading?: boolean;
   shortcuts?: ChartShortcuts | undefined;
 }
 
@@ -168,7 +172,11 @@ export function TradeSettingsDialog({
   chart: TradeSettingsChartContext;
   onClose: () => void;
 }) {
-  const [tab, setTab] = useState<TradeSettingsTab>(initialTab);
+  const tabs: readonly TradeSettingsTab[] =
+    chart.trading === false ? WATCH_TABS : TRADE_SETTINGS_TABS;
+  const [tab, setTab] = useState<TradeSettingsTab>(
+    tabs.includes(initialTab) ? initialTab : 'chart',
+  );
   const [shortcutsBusy, setShortcutsBusy] = useState(false);
   const [tabsByPointer, setTabsByPointer] = useState(false);
   return (
@@ -180,14 +188,18 @@ export function TradeSettingsDialog({
       <Tabs
         value={tab}
         onValueChange={(v) => {
-          const next = TRADE_SETTINGS_TABS.find((x) => x === v);
+          const next = tabs.find((x) => x === v);
           if (next) setTab(next);
         }}
         className='min-h-0 flex-1 gap-0'
       >
         <div className={cn(MODAL_HEAD, MODAL_GUTTER, 'pb-3')}>
           <h2 className='pr-10 font-semibold text-base'>
-            {t('perp-trade-settings')}
+            {t(
+              chart.trading === false
+                ? 'perp-chart-settings'
+                : 'perp-trade-settings',
+            )}
           </h2>
           <p className='mt-1 text-muted-foreground text-xs'>
             {t('perp-trade-settings-desc')}
@@ -203,7 +215,7 @@ export function TradeSettingsDialog({
               }
             }}
           >
-            {TRADE_SETTINGS_TABS.map((k) => (
+            {tabs.map((k) => (
               <TabsTrigger key={k} value={k} className={TAB_TRIGGER}>
                 {t(TAB_LABEL[k])}
               </TabsTrigger>
@@ -251,6 +263,7 @@ const TAB_TRIGGER = cn(
 function ChartTab({ chart }: { chart: TradeSettingsChartContext }) {
   const id = useId();
   const { sheet, visibility } = chart;
+  const trading = chart.trading !== false;
   const layers = usePerpChartLayers();
   const shown = useSyncExternalStore(
     (visibility ?? NO_VISIBILITY).subscribe,
@@ -275,11 +288,13 @@ function ChartTab({ chart }: { chart: TradeSettingsChartContext }) {
   );
   return (
     <>
-      <SettingsGroup title={t('perp-trade-settings-chart-trading')}>
-        <QuickTradeToggleRow id={`${id}-quick-trade`} />
-        {sheet ? null : <ChartPickLineToggleRow id={`${id}-pick-line`} />}
-        {TRADING_LAYER_ROWS.filter(applies).map(layerRow)}
-      </SettingsGroup>
+      {trading ? (
+        <SettingsGroup title={t('perp-trade-settings-chart-trading')}>
+          <QuickTradeToggleRow id={`${id}-quick-trade`} />
+          {sheet ? null : <ChartPickLineToggleRow id={`${id}-pick-line`} />}
+          {TRADING_LAYER_ROWS.filter(applies).map(layerRow)}
+        </SettingsGroup>
+      ) : null}
       <SettingsGroup title={t('perp-trade-settings-chart-display')}>
         {shown && visibility
           ? VISIBILITY_ROWS.map((r) => (
@@ -301,7 +316,9 @@ function ChartTab({ chart }: { chart: TradeSettingsChartContext }) {
               </div>
             ))
           : null}
-        {DISPLAY_LAYER_ROWS.filter(applies).map(layerRow)}
+        {DISPLAY_LAYER_ROWS.filter((r) =>
+          trading ? applies(r) : WATCH_LAYERS.has(r.layer),
+        ).map(layerRow)}
         <FavoritesBarToggleRow id={`${id}-favorites-bar`} />
         <IndicatorsAboveToggleRow id={`${id}-indicators-above`} />
       </SettingsGroup>

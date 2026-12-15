@@ -3,6 +3,15 @@ import type { Messages } from './types';
 export const markets = {
   'markets-nav': { zh: '行情', en: 'Markets' },
   'markets-exchange': { zh: '交易所', en: 'Exchange' },
+  'markets-key-fullscreen': { zh: '切换全屏', en: 'Toggle full screen' },
+  'markets-axis-plus': {
+    zh: '在此价画线或添加提醒',
+    en: 'Draw a line or add an alert at this price',
+  },
+  'markets-alert-venue-unsupported': {
+    zh: '这个交易所的行情暂不支持价格提醒',
+    en: 'Price alerts aren’t available for this exchange’s charts yet',
+  },
   'markets-wide-screen-only': {
     zh: '多图行情暂只支持大屏，请在电脑或横屏平板上打开（宽度至少 1024 像素）。',
     en: 'The multi-chart view needs a large screen for now. Open it on a computer or a landscape tablet (at least 1024 px wide).',

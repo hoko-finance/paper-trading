@@ -672,3 +672,26 @@ describe('play in silent mode (iPhone / iPad)', () => {
     expect(row().hasAttribute('disabled')).toBe(true);
   });
 });
+
+describe('watch-only chart (the Markets page, #2273)', () => {
+  test('only 图表 and 快捷键; the chart tab keeps display rows, no trading ones', () => {
+    wrap(
+      <TradeSettingsDialog
+        initialTab='orders'
+        chart={{ sheet: false, trading: false }}
+        onClose={() => {}}
+      />,
+    );
+    expect(
+      body()
+        .getAllByRole('tab')
+        .map((el) => el.textContent),
+    ).toEqual([t(TAB_LABEL.chart), t(TAB_LABEL.shortcuts)]);
+    expect(selectedTab()).toBe(t(TAB_LABEL.chart));
+    expect(rowLabels()).toEqual([
+      t('perp-chart-symbol-watermark'),
+      t('perp-chart-favorites-bar'),
+      t('perp-chart-indicators-above'),
+    ]);
+  });
+});

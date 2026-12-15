@@ -1,5 +1,5 @@
 // Hoko — generated declarations; the source is not public. Elastic License 2.0, see LICENSE at the repository root.
-import { type ViewStorage } from '../chart-view-state';
+import { type GridScope, type ViewStorage } from '../chart-view-state';
 export interface CellMaximizeEvents {
     'cell:maximized': {
         id: string | null;
@@ -28,7 +28,7 @@ export interface CellMaximizeMemory {
     quietly(fn: () => void): void;
     dispose(): void;
 }
-export declare function rememberMaximizedCell(ws: CellMaximizeWorkspace, storage?: ViewStorage | null): CellMaximizeMemory;
+export declare function rememberMaximizedCell(ws: CellMaximizeWorkspace, storage?: ViewStorage | null, scope?: GridScope): CellMaximizeMemory;
 export interface PaneMaximizeChart {
     readonly panes: {
         list(): readonly {

@@ -1,8 +1,9 @@
 // Hoko — generated declarations; the source is not public. Elastic License 2.0, see LICENSE at the repository root.
 import { type ReactNode } from 'react';
 import type { ChartVisibility } from './chart-visibility';
-export declare function DrawingToolbarExtras({ visibility, refocus, hideShortcut, }: {
+export declare function DrawingToolbarExtras({ visibility, refocus, hideShortcut, trading, }: {
     visibility: ChartVisibility;
+    trading?: boolean;
     hideShortcut?: string | undefined;
     refocus: () => void;
 }): import("react").JSX.Element;
