@@ -1,15 +1,20 @@
 import {
   buildKeyring,
   type CredentialsOwner,
+  decryptMarketDataCredentials as decryptMarketDataWith,
   decryptCredentials as decryptWith,
   devDerivedMasterKey,
   type EncryptedCredentials,
   type EncryptedCredentialsRow,
+  encryptMarketDataCredentials as encryptMarketDataWith,
   encryptCredentials as encryptWith,
+  type MarketDataCredentialsOwner,
+  type MarketDataCredentialsRow,
   type MasterKeyring,
   parseMasterKey,
   parseRetiredKeys,
   rewrapDek,
+  rewrapMarketDataDek,
 } from '@hoko/credential-crypto';
 import { registerSecretsIn } from '@hoko/telemetry';
 import { devFallbacksEnabled, env } from './env';
@@ -67,4 +72,26 @@ export function rewrapCredentialsDek(
   row: EncryptedCredentialsRow,
 ): { dekCiphertext: string; kmsKeyId: string } | null {
   return rewrapDek(keyring(), row);
+}
+
+export function encryptMarketDataCredentials(
+  credentials: unknown,
+  owner: MarketDataCredentialsOwner,
+): EncryptedCredentials {
+  registerSecretsIn(credentials);
+  return encryptMarketDataWith(keyring(), credentials, owner);
+}
+
+export function decryptMarketDataCredentials<T>(
+  row: MarketDataCredentialsRow,
+): T {
+  const credentials = decryptMarketDataWith<T>(keyring(), row);
+  registerSecretsIn(credentials);
+  return credentials;
+}
+
+export function rewrapMarketDataCredentialsDek(
+  row: MarketDataCredentialsRow,
+): { dekCiphertext: string; kmsKeyId: string } | null {
+  return rewrapMarketDataDek(keyring(), row);
 }

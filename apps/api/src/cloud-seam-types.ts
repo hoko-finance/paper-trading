@@ -63,3 +63,7 @@ export interface EditionSchedulersSeam {
   startEditionSchedulers: () => void;
   stopEditionSchedulers: () => Promise<void>;
 }
+
+export interface MarketDataAccessSeam {
+  canUseMarketData: (privyDid: string) => Promise<boolean>;
+}

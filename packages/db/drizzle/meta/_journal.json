@@ -155,6 +155,13 @@
       "when": 1797304239578,
       "tag": "0021_watchlist_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797311476809,
+      "tag": "0022_market_data_credentials",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll } from 'bun:test';
+import { createRequire } from 'node:module';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { cleanup, fireEvent } from '@testing-library/react';
 
@@ -13,7 +14,27 @@ export function setupDom(): void {
   afterAll(async () => {
     cleanup();
     actEnvironment(false);
+    await drainReactScheduler();
     if (GlobalRegistrator.isRegistered) await GlobalRegistrator.unregister();
+  });
+}
+
+const reactScheduler = createRequire(import.meta.resolve('react-dom'))(
+  'scheduler',
+) as {
+  unstable_IdlePriority: number;
+  unstable_scheduleCallback(priority: number, callback: () => null): unknown;
+};
+
+function drainReactScheduler(): Promise<void> {
+  return new Promise((resolve) => {
+    reactScheduler.unstable_scheduleCallback(
+      reactScheduler.unstable_IdlePriority,
+      () => {
+        resolve();
+        return null;
+      },
+    );
   });
 }
 

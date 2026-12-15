@@ -1,44 +1,36 @@
-import {
-  cn,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@hoko/ui';
-import { ArrowDownUp } from 'lucide-react';
+import { cn } from '@hoko/ui';
+import { ArrowDownUp, ChevronDown, Search } from 'lucide-react';
+import { ActionHint } from '@/components/hint';
+import { t } from '@/i18n';
 
 const CONTROL_BOX = 'h-7 pointer-coarse:min-h-7 rounded-md border px-2 text-xs';
 
-export function MarketsExchangeSelect<T extends string>({
-  value,
-  options,
-  labelOf,
-  onChange,
-  ariaLabel,
+export function MarketsSymbolButton({
+  ticker,
+  venueLabel,
+  onClick,
 }: {
-  value: T;
-  options: readonly T[];
-  labelOf: (v: T) => string;
-  onChange: (v: string) => void;
-  ariaLabel: string;
+  ticker: string;
+  venueLabel: string;
+  onClick: () => void;
 }) {
   return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger
-        aria-label={ariaLabel}
-        className={cn(CONTROL_BOX, 'w-27 gap-1 py-0')}
+    <ActionHint text={t('markets-active-window-hint')}>
+      <button
+        type='button'
+        onClick={onClick}
+        aria-label={t('markets-search-trigger')}
+        className={cn(
+          CONTROL_BOX,
+          'flex min-w-40 shrink-0 items-center gap-1.5 border-border text-foreground hover:bg-accent',
+        )}
       >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((ex) => (
-          <SelectItem key={ex} value={ex} className='text-xs'>
-            {labelOf(ex)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+        <Search className='size-3.5 shrink-0 text-muted-foreground' />
+        <span className='font-mono font-semibold text-[13px]'>{ticker}</span>
+        <span className='text-muted-foreground'>{venueLabel}</span>
+        <ChevronDown className='ml-auto size-3.5 shrink-0 text-muted-foreground' />
+      </button>
+    </ActionHint>
   );
 }
 

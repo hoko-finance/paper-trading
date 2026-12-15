@@ -28,6 +28,19 @@ describe('markets windows ⇄ the perps page', () => {
     expect(parseMarketsSymbol('deribit:BTC-PERPETUAL')).toBeNull();
     expect(parseMarketsSymbol('BTC-USDT-PERP')).toBeNull();
     expect(parseMarketsSymbol(undefined)).toBeNull();
+    expect(parseMarketsSymbol('md_stock:AAPL')).toEqual({
+      exchange: 'md_stock',
+      symbol: 'AAPL',
+    });
+    expect(parseMarketsSymbol('md_futures:ES1!')).toEqual({
+      exchange: 'md_futures',
+      symbol: 'ES1!',
+    });
+    expect(isOwnVenue('md_stock')).toBe(false);
+    expect(parseMarketsSymbol('md_etf_sess:SPY')).toEqual({
+      exchange: 'md_etf',
+      symbol: 'SPY',
+    });
   });
 
   test('the trade URL is exactly what the perps page reads back', () => {

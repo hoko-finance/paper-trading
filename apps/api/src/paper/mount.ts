@@ -17,9 +17,14 @@ const closedInPaper: MiddlewareHandler = async (c, next) => {
   await next();
 };
 
+const marketDataClosedInPaper: MiddlewareHandler = async (c) =>
+  c.text('404 Not Found', 404);
+
 export function installPaperRouteGuards(app: OpenAPIHono): void {
   app.use('/exchange-accounts', closedInPaper);
   app.use('/exchange-accounts/*', closedInPaper);
+  app.use('/market-data', marketDataClosedInPaper);
+  app.use('/market-data/*', marketDataClosedInPaper);
 }
 
 export function mountEditionRoutes(app: OpenAPIHono, paper: boolean): void {

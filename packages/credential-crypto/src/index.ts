@@ -9,6 +9,13 @@ import {
 } from './envelope';
 
 export { type MasterKeyring, UnknownMasterKeyError } from './envelope';
+export {
+  decryptMarketDataCredentials,
+  encryptMarketDataCredentials,
+  type MarketDataCredentialsOwner,
+  type MarketDataCredentialsRow,
+  rewrapMarketDataDek,
+} from './market-data';
 
 export function parseMasterKey(base64: string, name: string): Buffer {
   const key = Buffer.from(base64, 'base64');

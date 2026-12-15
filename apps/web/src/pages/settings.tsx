@@ -18,6 +18,7 @@ import { Link } from 'react-router-dom';
 import { ApiKeysSection } from '@/components/api-keys-section';
 import { ChartColorsRow } from '@/components/chart-colors-row';
 import { ConnectedAppsSection } from '@/components/connected-apps-section';
+import { MarketDataSection } from '@/components/market-data-section';
 import { breadcrumbState } from '@/components/page-breadcrumb';
 import { TimeZoneList } from '@/components/time-zone-list';
 import type { EditionSettingsEntry } from '@/edition-types';
@@ -34,6 +35,7 @@ import {
 import { useAuth } from '@/lib/auth';
 import { useBoundExchangeCount } from '@/lib/exchange-accounts';
 import { LEGAL_URLS } from '@/lib/legal';
+import { useMarketsAccess } from '@/lib/markets/access';
 import { timeZoneChoiceLabel } from '@/lib/time-zone-options';
 import { useSetUserLanguage } from '@/lib/user-preferences';
 import { useDisplayTimeZoneChoice } from '@/stores/display-prefs';
@@ -119,6 +121,7 @@ export function SettingsPage() {
       </div>
       <ApiKeysSection />
       <ConnectedAppsSection />
+      <MarketDataKeys />
       {enabled ? (
         <div className='mt-4 md:flex md:justify-end'>
           <button
@@ -133,6 +136,11 @@ export function SettingsPage() {
       ) : null}
     </section>
   );
+}
+
+function MarketDataKeys() {
+  const access = useMarketsAccess({ enabled: HOST.marketDataKeys });
+  return HOST.marketDataKeys && access === true ? <MarketDataSection /> : null;
 }
 
 function TimeZoneRow() {

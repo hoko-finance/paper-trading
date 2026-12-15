@@ -6,7 +6,6 @@ import {
 } from '@hoko/market-hours';
 import {
   type AssetClass,
-  displaySymbol,
   type ExchangeId,
   isCandleInterval,
 } from '@hoko/schemas';
@@ -25,16 +24,12 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { ActionHint } from '@/components/hint';
-import {
-  MarketsExchangeSelect,
-  MarketsTradeButton,
-} from '@/components/markets/markets-topbar-controls';
+import { MarketsTradeButton } from '@/components/markets/markets-topbar-controls';
 import { ChartLayoutSelect } from '@/components/perp-chart-layout-select';
 import {
   useChartLayersSync,
   useChartPrefsSync,
 } from '@/components/perp-chart-settings';
-import { PerpSymbolPicker } from '@/components/perp-symbol-picker';
 import { TimeframePicker } from '@/components/perp-timeframe-picker';
 import {
   type AlertDialogRequest,
@@ -43,7 +38,7 @@ import {
 import { TradeSettingsDialog } from '@/components/trade-settings-dialog';
 import { subscribeCandles } from '@/hooks/use-market-ws';
 import { HOST } from '@/host-edition';
-import { t } from '@/i18n';
+import { type MessageKey, t } from '@/i18n';
 import { api, queryInit } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { CandlesHttpError } from '@/lib/candle-retry';
@@ -57,7 +52,20 @@ import { coinIconUrl, perpBaseOf } from '@/lib/coin-icon';
 import { displayTimeZone } from '@/lib/display-time';
 import { exchangeName } from '@/lib/exchanges';
 import { candleChannel, restInterval } from '@/lib/market-live';
+import {
+  classOfDataVenue,
+  DATA_VENUES,
+  type DataVenue,
+  dailyAtSessionOpen,
+  dataVenuePollMs,
+  dataVenueServes,
+  dataVenueSession,
+  dataVenueTick,
+  isDataVenue,
+  MARKET_DATA_MAX_BARS,
+} from '@/lib/markets/data-venues';
 import { openMarketsState } from '@/lib/markets/state';
+import { marketsTicker } from '@/lib/markets/ticker';
 import { EXTRA_VENUES } from '@/lib/markets/venues';
 import { PERP_TRADE_EXCHANGES } from '@/lib/perp-orders';
 import { alertEnvOf, alertPriceAt } from '@/lib/price-alerts/chart';
@@ -191,6 +199,10 @@ import {
   velaLayout,
   velaLayoutId,
 } from '@/lib/vela/split-layout';
+import {
+  attachStatuslineTicker,
+  attachStatuslineVenue,
+} from '@/lib/vela/statusline-ticker';
 import { installStrokeHeal } from '@/lib/vela/stroke-heal';
 import { requestSymbolSearch } from '@/lib/vela/symbol-search-request';
 import { velaTheme } from '@/lib/vela/theme';
@@ -218,28 +230,41 @@ import {
   usePerpDrawingFavorites,
   useUiStore,
 } from '@/stores/ui';
-import { VenueSymbolPicker, venueBase } from './venue-picker';
+import { MarketsSymbolSearch } from './markets-symbol-search';
+import { venueBase } from './venue-picker';
 
 const STORAGE_KEY = 'hoko-markets:v1';
 
 const OWN_VENUES: readonly ExchangeId[] = PERP_TRADE_EXCHANGES;
 
 const EXTRA_BY_ID = new Map(EXTRA_VENUES.map((v) => [v.id, v]));
+const EXTRA_IDS: readonly ExchangeId[] = EXTRA_VENUES.map((v) => v.id);
 
-export const MARKETS_EXCHANGES: readonly ExchangeId[] = [
+export const MARKETS_EXCHANGES: readonly MarketsExchange[] = [
   ...OWN_VENUES,
   ...EXTRA_VENUES.map((v) => v.id),
+  ...DATA_VENUES,
 ];
-export type MarketsExchange = ExchangeId;
+export type MarketsExchange = ExchangeId | DataVenue;
 
 const isMarketsExchange = (v: string): v is MarketsExchange =>
   (MARKETS_EXCHANGES as readonly string[]).includes(v);
 
-export const isOwnVenue = (ex: string): boolean =>
+export const isOwnVenue = (ex: string): ex is ExchangeId =>
   (OWN_VENUES as readonly string[]).includes(ex);
 
-const venueName = (ex: ExchangeId) =>
-  EXTRA_BY_ID.get(ex)?.name ?? exchangeName(ex);
+const DATA_VENUE_LABEL = {
+  stock: 'market-data-class-stock',
+  etf: 'market-data-class-etf',
+  forex: 'market-data-class-forex',
+  futures: 'market-data-class-futures',
+  index: 'market-data-class-index',
+} as const satisfies Record<ReturnType<typeof classOfDataVenue>, MessageKey>;
+
+const venueName = (ex: MarketsExchange) =>
+  isDataVenue(ex)
+    ? t(DATA_VENUE_LABEL[classOfDataVenue(ex)])
+    : (EXTRA_BY_ID.get(ex)?.name ?? exchangeName(ex));
 
 export function baseOfMarket(m: { exchange: string; symbol: string }): string {
   return isOwnVenue(m.exchange)
@@ -284,7 +309,9 @@ function ensureTradeMenuAction(): void {
         (ctx.chart as { market?: { symbol?: string } }).market?.symbol,
       );
       if (!m || !isOwnVenue(m.exchange)) return false;
-      text = t('markets-trade-symbol', { symbol: displaySymbol(m.symbol) });
+      text = t('markets-trade-symbol', {
+        symbol: marketsTicker(m.exchange, m.symbol),
+      });
       return true;
     },
     run: (ctx) => {
@@ -296,7 +323,8 @@ function ensureTradeMenuAction(): void {
   });
 }
 
-const providerOf = (ex: MarketsExchange) => velaProviderName(ex, false);
+const providerOf = (ex: MarketsExchange) =>
+  isDataVenue(ex) ? ex : velaProviderName(ex, false);
 
 const FALLBACK_SYMBOL = 'BTC-USDT-PERP';
 const DEFAULT_GRID: ChartGrid = '1';
@@ -347,7 +375,7 @@ interface ContractFacts {
 }
 
 async function fetchTicks(
-  exchange: MarketsExchange,
+  exchange: ExchangeId,
   symbols: readonly string[],
 ): Promise<Map<string, ContractFacts>> {
   const out = new Map<string, ContractFacts>();
@@ -401,7 +429,7 @@ const noTrade = () => false;
 const noFills = () => false;
 
 function createMarketsProvider(
-  exchange: MarketsExchange,
+  exchange: ExchangeId,
   hooks: {
     onInitialError: (symbol: string) => void;
     onBackfillError: () => void;
@@ -464,6 +492,115 @@ function createMarketsProvider(
     },
     symbolIcon: (ticker) => coinIconUrl(perpBaseOf(ticker)),
   });
+}
+
+function createDataVenueProvider(
+  venue: DataVenue,
+  hooks: {
+    onInitialError: (symbol: string, keyNeeded: boolean) => void;
+    onBackfillError: () => void;
+  },
+  hours?: TradFiSession,
+): HokoVelaProvider {
+  const cls = classOfDataVenue(venue);
+  const fetchBars = async ({
+    symbol,
+    interval,
+    limit,
+    before,
+  }: {
+    symbol: string;
+    interval: string;
+    limit: number;
+    before?: number;
+  }) => {
+    if (!isCandleInterval(interval))
+      throw new Error(`markets candles: unexpected interval ${interval}`);
+    const res = await api['market-data'].bars.$get(
+      {
+        query: {
+          class: cls,
+          ticker: symbol,
+          interval,
+          limit: String(limit),
+          ...(before === undefined ? {} : { before: String(before) }),
+        },
+      },
+      queryInit(undefined),
+    );
+    if (!res.ok) {
+      throw new CandlesHttpError((await res.json()).error, res.status);
+    }
+    return res.json();
+  };
+  const provider = createHokoVelaProvider({
+    name: hours ? sessionSource(venue) : venue,
+    displayName: t(DATA_VENUE_LABEL[cls]),
+    fetchCandles: fetchBars,
+    ...(hours
+      ? {
+          fetchRthDaily: async ({
+            symbol,
+            limit,
+            before,
+          }: {
+            symbol: string;
+            limit: number;
+            before?: number;
+          }) => {
+            const ask = Math.min(limit, MARKET_DATA_MAX_BARS);
+            const rows = await fetchBars({
+              symbol,
+              interval: '1D',
+              limit: ask,
+              ...(before === undefined ? {} : { before }),
+            });
+            const now = Date.now();
+            return {
+              bars: dailyAtSessionOpen(rows, hours).filter((b) => b.ts <= now),
+              backfilling: false,
+              genesis: rows.length < ask,
+            };
+          },
+        }
+      : {}),
+    pollMs: () => dataVenuePollMs(venue),
+    onError: (e, { symbol, initial }) => {
+      const keyNeeded =
+        e instanceof CandlesHttpError && (e.status === 409 || e.status === 422);
+      if (initial) hooks.onInitialError(symbol, keyNeeded);
+      else hooks.onBackfillError();
+    },
+  });
+  const sessionOf = provider.sessionOf.bind(provider);
+  const known = (ticker: string) => {
+    provider.setTick(ticker, dataVenueTick(venue, ticker));
+    if (hours && sessionOf(ticker) === null) provider.setSession(ticker, hours);
+  };
+  const info = provider.getSymbolInfo?.bind(provider);
+  provider.getSymbolInfo = async (ticker) => {
+    known(ticker);
+    const out = await info?.(ticker);
+    return out ? { ...out, type: cls } : out;
+  };
+  if (hours) {
+    const bars = provider.getBars.bind(provider);
+    provider.getBars = (ticker, tf, range) => {
+      known(ticker);
+      return bars(ticker, tf, range);
+    };
+    const calendar = provider.getCalendar?.bind(provider);
+    if (calendar)
+      provider.getCalendar = (ticker, range) => {
+        known(ticker);
+        return calendar(ticker, range);
+      };
+    provider.sessionOf = (ticker) => {
+      known(ticker);
+      return sessionOf(ticker);
+    };
+  }
+  return provider;
 }
 
 export function MarketsChart() {
@@ -653,6 +790,27 @@ export function MarketsChart() {
         backfillFailedAt = Date.now();
       },
     };
+    const dataVenueHooks = {
+      onInitialError: (symbol: string, keyNeeded: boolean) =>
+        ws?.toast(
+          t(keyNeeded ? 'markets-data-key-needed' : 'markets-load-failed', {
+            symbol,
+          }),
+          'info',
+        ),
+      onBackfillError: providerHooks.onBackfillError,
+    };
+    const dataProviders = new Map(
+      DATA_VENUES.map((v) => [v, createDataVenueProvider(v, dataVenueHooks)]),
+    );
+    for (const v of DATA_VENUES) {
+      const hours = dataVenueSession(v);
+      if (!hours) continue;
+      sessionProvidersRef.current.set(
+        v,
+        createDataVenueProvider(v, dataVenueHooks, hours),
+      );
+    }
     for (const ex of OWN_VENUES) {
       providersRef.current.set(ex, createMarketsProvider(ex, providerHooks));
       sessionProvidersRef.current.set(
@@ -730,8 +888,20 @@ export function MarketsChart() {
         if (colorSyncsRef.current.get(cell.id) === colorSync)
           colorSyncsRef.current.delete(cell.id);
       });
-      mountWatermarkBrand(cell.host, () =>
-        (cell as unknown as { watermark?: { fit(): void } }).watermark?.fit(),
+      mountWatermarkBrand(
+        cell.host,
+        () =>
+          (cell as unknown as { watermark?: { fit(): void } }).watermark?.fit(),
+        undefined,
+        undefined,
+        (text) => {
+          const m = parseMarketsSymbol(c.market.symbol);
+          if (!m) return text;
+          const i = text.indexOf(' · ');
+          return (
+            marketsTicker(m.exchange, m.symbol) + (i < 0 ? '' : text.slice(i))
+          );
+        },
       );
       const setSymbolWatermark = bindSymbolWatermark(cell, box, (on) =>
         useUiStore.getState().setPerpChartLayer('symbolWatermark', on),
@@ -829,6 +999,18 @@ export function MarketsChart() {
             ws?.toast(t(TIMEFRAME_REJECTION_MESSAGE[tf.reason]), 'info');
             return;
           }
+          const m = parseMarketsSymbol(c.market.symbol);
+          if (
+            tf?.ok &&
+            m &&
+            isDataVenue(m.exchange) &&
+            !dataVenueServes(m.exchange, tf.spec.base)
+          ) {
+            const back = goodTf.get(cell.id) ?? '1D';
+            switchInterval(c, back, depthOfChart(c));
+            ws?.toast(t('markets-data-interval-not-served'), 'info');
+            return;
+          }
           if (tf?.ok) goodTf.set(cell.id, tf.spec.tf);
           paging.marketChanged(marketKey());
           if (ws?.active.id === cell.id) readActive();
@@ -856,10 +1038,20 @@ export function MarketsChart() {
           onSwitched: () => bumpSession(),
           locked: (cl) => {
             const m = parseMarketsSymbol(cl.chart.market.symbol);
-            return !m || !isOwnVenue(m.exchange);
+            return !m || !sessionProvidersRef.current.has(m.exchange);
           },
         }),
         attachMarketBadge(cell, { clockOf: clockOfSymbol }),
+        attachStatuslineTicker(cell, (sym) => {
+          const m = parseMarketsSymbol(sym);
+          return m ? marketsTicker(m.exchange, m.symbol) : undefined;
+        }),
+        attachStatuslineVenue(cell, (provider) => {
+          const v = provider.endsWith(SESSION_SUFFIX)
+            ? provider.slice(0, -SESSION_SUFFIX.length)
+            : provider;
+          return isDataVenue(v) ? venueName(v) : undefined;
+        }),
       );
       {
         let gone = false;
@@ -984,6 +1176,7 @@ export function MarketsChart() {
           ...[...velaProviders].map(
             ([ex, p]) => [providerOf(ex), () => p] as const,
           ),
+          ...[...dataProviders].map(([v, p]) => [v, () => p] as const),
         ]),
         symbol: `${providerOf('okx')}:${FALLBACK_SYMBOL}`,
         timeframe: DEFAULT_TIMEFRAME,
@@ -1282,35 +1475,12 @@ export function MarketsChart() {
     await ensureTicks(exchange, [symbol]);
     if (wsRef.current !== ws) return;
     const own = providerOf(exchange);
-    const hours = isOwnVenue(exchange)
-      ? (sessionProvidersRef.current.get(exchange)?.sessionOf(symbol) ?? null)
-      : null;
+    const hours =
+      sessionProvidersRef.current.get(exchange)?.sessionOf(symbol) ?? null;
     const keep = mode !== 'none' && hours !== null && hasDistinctRth(hours);
     const next = `${keep ? sessionSource(own) : own}:${symbol}`;
     if (cell.symbol !== next) cell.setSymbol(next);
     setActive({ exchange, symbol });
-  };
-
-  const changeExchange = async (exchange: MarketsExchange) => {
-    if (exchange === active.exchange) return;
-    const want = venueSymbolFor(exchange, baseOfMarket(active));
-    const fallback = venueSymbolFor(exchange, 'BTC');
-    let listed = false;
-    if (isOwnVenue(exchange)) {
-      const ticks = await ensureTicks(exchange, [want]);
-      listed =
-        ticks.has(want) ||
-        (tickedRef.current.get(exchange)?.has(want) ?? false);
-    } else if (EXTRA_BY_ID.has(exchange)) {
-      try {
-        const rows =
-          (await velaProvidersRef.current.get(exchange)?.listSymbols?.()) ?? [];
-        listed = rows.some((r) => r.ticker === want);
-      } catch {
-        listed = true;
-      }
-    }
-    await showOnActive(exchange, listed ? want : fallback);
   };
 
   const refocus = useCallback(() => {
@@ -1426,7 +1596,9 @@ export function MarketsChart() {
             const sym = cell.chart.market.symbol ?? '';
             const m = parseMarketsSymbol(sym);
             const hours =
-              m && isOwnVenue(m.exchange) ? clockOfSymbol(sym) : null;
+              m && sessionProvidersRef.current.has(m.exchange)
+                ? clockOfSymbol(sym)
+                : null;
             if (!hours || !hasDistinctRth(hours)) return null;
             return (
               <ChartSessionMenu
@@ -1515,38 +1687,17 @@ export function MarketsChart() {
       {slot
         ? createPortal(
             <>
-              <ActionHint text={t('markets-active-window-hint')}>
-                <span className='flex items-center'>
-                  <MarketsExchangeSelect
-                    value={active.exchange}
-                    options={MARKETS_EXCHANGES}
-                    labelOf={venueName}
-                    onChange={(v) => {
-                      if (isMarketsExchange(v)) void changeExchange(v);
-                    }}
-                    ariaLabel={t('markets-exchange')}
-                  />
-                </span>
-              </ActionHint>
-              <span className='[&_button]:text-[13px]!'>
-                {isOwnVenue(active.exchange) ? (
-                  <PerpSymbolPicker
-                    exchange={active.exchange}
-                    simulated={false}
-                    symbol={active.symbol}
-                    onSelect={(s) => void showOnActive(active.exchange, s)}
-                    searchShortcut
-                  />
-                ) : (
-                  <VenueSymbolPicker
-                    venue={active.exchange}
-                    source={velaProvidersRef.current.get(active.exchange)}
-                    ticker={active.symbol}
-                    onSelect={(s) => void showOnActive(active.exchange, s)}
-                    searchShortcut
-                  />
-                )}
-              </span>
+              <MarketsSymbolSearch
+                active={active}
+                ownVenues={OWN_VENUES}
+                extraVenues={EXTRA_IDS}
+                venueName={(v) => (isMarketsExchange(v) ? venueName(v) : v)}
+                sourceOf={(ex) => velaProvidersRef.current.get(ex)}
+                onPick={(ex, symbol) => {
+                  if (isMarketsExchange(ex)) void showOnActive(ex, symbol);
+                }}
+                onClosed={refocus}
+              />
               <TimeframePicker
                 value={interval}
                 onChange={changeInterval}
@@ -1569,7 +1720,7 @@ export function MarketsChart() {
                 <ActionHint
                   text={t('markets-trade-hint', {
                     exchange: exchangeName(active.exchange),
-                    symbol: displaySymbol(active.symbol),
+                    symbol: marketsTicker(active.exchange, active.symbol),
                   })}
                 >
                   <MarketsTradeButton

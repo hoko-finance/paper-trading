@@ -18,6 +18,7 @@ export * from './hoko-edition';
 export * from './idempotency';
 export * from './legal';
 export * from './market';
+export * from './market-data';
 export * from './notification';
 export * from './oauth';
 export * from './option-match';

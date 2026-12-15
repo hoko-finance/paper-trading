@@ -7,6 +7,7 @@ export * from './exchange-accounts';
 export * from './exchange-position-history';
 export * from './funding-payments';
 export * from './hoko';
+export * from './market-data-credentials';
 export * from './notifications';
 export * from './oauth';
 export * from './option-match';

@@ -9,12 +9,17 @@ import {
 import { EXTRA_VENUES } from './venues';
 
 describe('「行情」: Binance / Hyperliquid through Vela’s sources', () => {
-  test('listed after our venues', () => {
+  test('listed after our venues, before the market-data classes (#2285)', () => {
     expect(MARKETS_EXCHANGES).toEqual([
       'okx',
       'bitget',
       'binance',
       'hyperliquid',
+      'md_stock',
+      'md_etf',
+      'md_forex',
+      'md_futures',
+      'md_index',
     ]);
   });
 

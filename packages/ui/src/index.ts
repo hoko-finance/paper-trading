@@ -45,6 +45,18 @@ export {
 } from './components/command';
 export { DateTimePicker } from './components/date-time-picker';
 export {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogOverlay,
+  DialogPortal,
+  DialogTitle,
+  DialogTrigger,
+} from './components/dialog';
+export {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
@@ -64,6 +76,7 @@ export {
   HoverCardContent,
   HoverCardTrigger,
 } from './components/hover-card';
+export { Input } from './components/input';
 export {
   Popover,
   PopoverAnchor,

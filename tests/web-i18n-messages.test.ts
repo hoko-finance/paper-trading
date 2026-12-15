@@ -5,6 +5,7 @@ import { confirm } from '../apps/web/src/i18n/messages/confirm';
 import { EDITION_MESSAGE_MODULES } from '../apps/web/src/i18n/messages/edition';
 import { exchange } from '../apps/web/src/i18n/messages/exchange';
 import { messages } from '../apps/web/src/i18n/messages/index';
+import { marketData } from '../apps/web/src/i18n/messages/market-data';
 import { markets } from '../apps/web/src/i18n/messages/markets';
 import { misc } from '../apps/web/src/i18n/messages/misc';
 import { notify } from '../apps/web/src/i18n/messages/notify';
@@ -27,6 +28,7 @@ const MODULES: Record<string, Messages> = {
   auth,
   confirm,
   exchange,
+  'market-data': marketData,
   markets,
   misc,
   notify,

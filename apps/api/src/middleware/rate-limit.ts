@@ -88,7 +88,7 @@ async function redisCheck(
   }
 }
 
-function windowCounter(windowMs: number, max: number) {
+export function windowCounter(windowMs: number, max: number) {
   const hits = new Map<string, number[]>();
   return async (key: string, record: boolean): Promise<number> => {
     const now = Date.now();

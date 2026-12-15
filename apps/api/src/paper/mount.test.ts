@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { registerCloudRoutes } from '../cloud-routes';
 import { exchangeAccountsRoutes } from '../routes/exchange-accounts';
+import { marketDataRoutes } from '../routes/market-data';
 import { installPaperRouteGuards, mountEditionRoutes } from './mount';
 
 const ACCOUNT = '00000000-0000-4000-8000-000000189901';
@@ -10,6 +11,7 @@ function paperApp(): OpenAPIHono {
   const app = new OpenAPIHono();
   installPaperRouteGuards(app);
   app.route('/exchange-accounts', exchangeAccountsRoutes);
+  app.route('/market-data', marketDataRoutes);
   mountEditionRoutes(app, true);
   return app;
 }
@@ -47,6 +49,26 @@ describe('paper mode: exchange-accounts', () => {
     const res = await req(method, path, { label: 'x' });
     const body = await res.text();
     expect(res.status === 404 && body === '404 Not Found').toBe(false);
+  });
+});
+
+describe('paper mode: market-data keys (#2282)', () => {
+  const app = paperApp();
+  test.each([
+    ['GET', '/market-data/settings'],
+    ['PUT', '/market-data/credentials'],
+    ['PUT', '/market-data/routing'],
+    ['DELETE', '/market-data/credentials/alpaca'],
+    ['GET', '/market-data/symbols?class=stock'],
+    ['GET', '/market-data/bars?class=stock&ticker=AAPL&interval=1D'],
+  ])('%s %s is 404, as if not mounted', async (method, path) => {
+    const res = await app.request(path, {
+      method,
+      headers: { 'content-type': 'application/json' },
+      ...(method === 'PUT' ? { body: '{}' } : {}),
+    });
+    expect(res.status).toBe(404);
+    expect(await res.text()).toBe('404 Not Found');
   });
 });
 

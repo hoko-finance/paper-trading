@@ -3,6 +3,7 @@ import { auth } from './auth';
 import { confirm } from './confirm';
 import { editionMessages } from './edition';
 import { exchange } from './exchange';
+import { marketData } from './market-data';
 import { markets } from './markets';
 import { misc } from './misc';
 import { notify } from './notify';
@@ -36,6 +37,7 @@ export const messages = {
   ...tradeNote,
   ...tradePlaybook,
   ...priceAlert,
+  ...marketData,
   ...markets,
   ...apiKey,
   ...oauth,

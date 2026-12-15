@@ -9,7 +9,11 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@hoko/ui';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  queryOptions,
+  useQuery,
+} from '@tanstack/react-query';
 import { ChevronDown, Plus } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { useDebounced } from '@/hooks/use-debounced';
@@ -41,7 +45,15 @@ export function usePerpContracts(
   simulated: boolean | undefined,
   query: string,
 ) {
-  return useQuery({
+  return useQuery(perpContractsQuery(exchange, simulated, query));
+}
+
+export function perpContractsQuery(
+  exchange: string | undefined,
+  simulated: boolean | undefined,
+  query: string,
+) {
+  return queryOptions({
     queryKey: ['perp-contracts', exchange, marketEnvOf(simulated), query],
     queryFn: async ({ signal }) => {
       const res = await api.perps.contracts.$get(
@@ -72,8 +84,26 @@ export function useWatchedContracts(
   enabled: boolean,
   refetchInterval = 20_000,
 ) {
+  return useQuery(
+    watchedContractsQuery(
+      exchange,
+      simulated,
+      symbols,
+      enabled,
+      refetchInterval,
+    ),
+  );
+}
+
+export function watchedContractsQuery(
+  exchange: string | undefined,
+  simulated: boolean | undefined,
+  symbols: readonly string[],
+  enabled: boolean,
+  refetchInterval = 20_000,
+) {
   const key = symbols.join(',');
-  return useQuery({
+  return queryOptions({
     queryKey: ['perp-contracts-picked', exchange, marketEnvOf(simulated), key],
     queryFn: async ({ signal }) => {
       const res = await api.perps.contracts.$get(

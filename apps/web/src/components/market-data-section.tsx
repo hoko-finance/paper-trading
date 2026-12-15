@@ -1,0 +1,537 @@
+import {
+  alpacaCredentials,
+  MARKET_DATA_ASSET_CLASSES,
+  MARKET_DATA_COVERAGE,
+  MARKET_DATA_PROVIDERS,
+  type MarketDataAssetClass,
+  type MarketDataCredentialStatus,
+  type MarketDataProvider,
+  type MarketDataRouting,
+  massiveCredentials,
+  type PutMarketDataCredentials,
+  resolveMarketDataSource,
+} from '@hoko/schemas';
+import { Button, cn, Input, ToggleGroup, ToggleGroupItem } from '@hoko/ui';
+import { Check, Database, ExternalLink } from 'lucide-react';
+import { useId, useState } from 'react';
+import { toast } from 'react-toastify';
+import { MODAL_BODY, ModalSheet } from '@/components/modal-sheet';
+import { type MessageKey, t } from '@/i18n';
+import { fmtDate } from '@/lib/display-time';
+import { LoadErrorLine } from '@/lib/load-errors';
+import {
+  useDeleteMarketDataKey,
+  useMarketDataSettings,
+  useSaveMarketDataKey,
+  useSetMarketDataRouting,
+} from '@/lib/market-data';
+
+export const PROVIDER_NAME: Record<MarketDataProvider, string> = {
+  alpaca: 'Alpaca',
+  massive: 'Massive',
+};
+
+export const PROVIDER_SIGNUP: Record<MarketDataProvider, string> = {
+  alpaca: 'https://alpaca.markets/data',
+  massive: 'https://massive.com/pricing',
+};
+
+const PROVIDER_NOTE = {
+  alpaca: 'market-data-alpaca-note',
+  massive: 'market-data-massive-note',
+} as const satisfies Record<MarketDataProvider, MessageKey>;
+
+export const CLASS_LABEL = {
+  stock: 'market-data-class-stock',
+  etf: 'market-data-class-etf',
+  forex: 'market-data-class-forex',
+  futures: 'market-data-class-futures',
+  index: 'market-data-class-index',
+} as const satisfies Record<MarketDataAssetClass, MessageKey>;
+
+export function routeState(
+  cls: MarketDataAssetClass,
+  routing: MarketDataRouting,
+  configured: ReadonlySet<MarketDataProvider>,
+): {
+  chosen: MarketDataProvider;
+  actual: MarketDataProvider | null;
+  note: string;
+  tone: 'ok' | 'warn' | 'none';
+} {
+  const coverage = MARKET_DATA_COVERAGE[cls];
+  const chosen = routing[cls] ?? (coverage[0] as MarketDataProvider);
+  const actual = resolveMarketDataSource(cls, routing, configured);
+  if (!actual) {
+    return { chosen, actual, note: t('market-data-route-none'), tone: 'none' };
+  }
+  if (actual !== chosen) {
+    return {
+      chosen,
+      actual,
+      note: t('market-data-route-fallback', {
+        chosen: PROVIDER_NAME[chosen],
+        actual: PROVIDER_NAME[actual],
+      }),
+      tone: 'warn',
+    };
+  }
+  if (cls === 'index') {
+    return { chosen, actual, note: t('market-data-index-paid'), tone: 'warn' };
+  }
+  return { chosen, actual, note: t('market-data-route-in-use'), tone: 'ok' };
+}
+
+export function MarketDataSection() {
+  const settings = useMarketDataSettings();
+  const setRouting = useSetMarketDataRouting();
+  const remove = useDeleteMarketDataKey();
+  const [editing, setEditing] = useState<MarketDataProvider | null>(null);
+  const [deleting, setDeleting] = useState<MarketDataProvider | null>(null);
+
+  const data = settings.data;
+  const configured = new Set(
+    (data?.providers ?? []).filter((p) => p.configured).map((p) => p.provider),
+  );
+  const routing = data?.routing ?? {};
+
+  const pick = (cls: MarketDataAssetClass, provider: string) => {
+    if (!provider || provider === routeState(cls, routing, configured).chosen) {
+      return;
+    }
+    setRouting.mutate(
+      { ...routing, [cls]: provider as MarketDataProvider },
+      { onError: (e) => toast.error(e.message) },
+    );
+  };
+
+  return (
+    <div
+      data-testid='market-data-section'
+      className='mt-4 overflow-hidden rounded-xl border border-input bg-card'
+    >
+      <div className='flex items-start gap-3 px-4 py-3.5'>
+        <Database size={17} className='mt-0.5 shrink-0 text-primary' />
+        <div className='min-w-0 flex-1'>
+          <div className='font-medium text-sm'>{t('market-data-title')}</div>
+          <div className='mt-0.5 text-faint text-xs leading-relaxed'>
+            {t('market-data-intro')}
+          </div>
+        </div>
+      </div>
+      {settings.isError ? (
+        <div className='border-border border-t px-4 py-3'>
+          <LoadErrorLine
+            label={t('market-data-load-failed')}
+            onRetry={() => void settings.refetch()}
+          />
+        </div>
+      ) : data ? (
+        <>
+          {data.providers.map((p) => (
+            <ProviderRow
+              key={p.provider}
+              status={p}
+              deleting={remove.isPending && remove.variables === p.provider}
+              onEdit={() => setEditing(p.provider)}
+              onDelete={() => setDeleting(p.provider)}
+            />
+          ))}
+          <CoverageTable
+            routing={routing}
+            configured={configured}
+            busy={setRouting.isPending}
+            onPick={pick}
+          />
+        </>
+      ) : null}
+      {editing ? (
+        <KeyDialog provider={editing} onClose={() => setEditing(null)} />
+      ) : null}
+      {deleting ? (
+        <DeleteConfirm
+          provider={deleting}
+          pending={remove.isPending}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() =>
+            remove.mutate(deleting, {
+              onSuccess: () => setDeleting(null),
+              onError: (e) => toast.error(e.message),
+            })
+          }
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function ProviderRow({
+  status,
+  deleting,
+  onEdit,
+  onDelete,
+}: {
+  status: MarketDataCredentialStatus;
+  deleting: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const p = status.provider;
+  return (
+    <div
+      data-testid={`market-data-provider-${p}`}
+      className='flex items-start gap-3 border-border border-t px-4 py-3'
+    >
+      <div className='min-w-0 flex-1'>
+        <div className='flex flex-wrap items-center gap-x-2 gap-y-0.5'>
+          <span className='font-medium text-sm'>{PROVIDER_NAME[p]}</span>
+          <span
+            className={cn(
+              'text-xs',
+              status.configured ? 'text-muted-foreground' : 'text-faint',
+            )}
+          >
+            {status.configured && status.keyHint && status.verifiedAt
+              ? t('market-data-key-set', {
+                  hint: status.keyHint,
+                  date: fmtDate(Date.parse(status.verifiedAt)),
+                })
+              : t('market-data-key-none')}
+          </span>
+        </div>
+        <div className='mt-1 text-[11px] text-faint leading-relaxed'>
+          {t(PROVIDER_NOTE[p])}{' '}
+          <a
+            href={PROVIDER_SIGNUP[p]}
+            target='_blank'
+            rel='noreferrer noopener'
+            className='inline-flex items-center gap-0.5 text-primary underline-offset-2 hover:underline'
+          >
+            {t('market-data-key-signup')}
+            <ExternalLink size={11} />
+          </a>
+        </div>
+      </div>
+      <div className='flex shrink-0 items-center gap-1'>
+        {status.configured ? (
+          <>
+            <Button
+              size='sm'
+              variant='ghost'
+              className='min-h-9 sm:min-h-8'
+              onClick={onEdit}
+            >
+              {t('market-data-key-replace')}
+            </Button>
+            <Button
+              size='sm'
+              variant='ghost'
+              disabled={deleting}
+              onClick={onDelete}
+              className='min-h-9 text-destructive hover:bg-destructive/10 hover:text-destructive sm:min-h-8'
+            >
+              {t('market-data-key-delete')}
+            </Button>
+          </>
+        ) : (
+          <Button
+            size='sm'
+            variant='outline'
+            className='min-h-9 sm:min-h-8'
+            onClick={onEdit}
+          >
+            {t('market-data-key-add')}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const GRID =
+  'grid grid-cols-[minmax(3rem,auto)_4.5rem_4.5rem_minmax(0,1fr)] items-center gap-x-2';
+
+function CoverageTable({
+  routing,
+  configured,
+  busy,
+  onPick,
+}: {
+  routing: MarketDataRouting;
+  configured: ReadonlySet<MarketDataProvider>;
+  busy: boolean;
+  onPick: (cls: MarketDataAssetClass, provider: string) => void;
+}) {
+  return (
+    <div className='border-border border-t px-4 py-3'>
+      <div className='mb-2 text-muted-foreground text-xs'>
+        {t('market-data-coverage')}
+      </div>
+      <div className={cn(GRID, 'pb-1 text-[11px] text-faint')}>
+        <span>{t('market-data-class')}</span>
+        {MARKET_DATA_PROVIDERS.map((p) => (
+          <span key={p} className='text-center'>
+            {PROVIDER_NAME[p]}
+          </span>
+        ))}
+        <span />
+      </div>
+      {MARKET_DATA_ASSET_CLASSES.map((cls) => {
+        const state = routeState(cls, routing, configured);
+        const coverage = MARKET_DATA_COVERAGE[cls];
+        const choosable = coverage.length > 1;
+        return (
+          <div
+            key={cls}
+            data-testid={`market-data-route-${cls}`}
+            className={cn(GRID, 'min-h-9 border-border/60 border-t py-1')}
+          >
+            <span className='text-sm'>{t(CLASS_LABEL[cls])}</span>
+            <ToggleGroup
+              type='single'
+              value={state.chosen}
+              disabled={busy || !choosable}
+              onValueChange={(v) => onPick(cls, v)}
+              className='contents'
+            >
+              {MARKET_DATA_PROVIDERS.map((p) =>
+                coverage.includes(p) ? (
+                  <ToggleGroupItem
+                    key={p}
+                    value={p}
+                    aria-label={t('market-data-pick-source', {
+                      provider: PROVIDER_NAME[p],
+                      cls: t(CLASS_LABEL[cls]),
+                    })}
+                    className='mx-auto size-8 min-w-0 rounded-full p-0 hover:bg-secondary/60 disabled:opacity-100 data-[state=on]:bg-transparent'
+                  >
+                    <span
+                      className={cn(
+                        'flex size-4 items-center justify-center rounded-full border',
+                        state.chosen === p
+                          ? 'border-primary bg-primary text-primary-foreground'
+                          : 'border-input',
+                      )}
+                    >
+                      {state.chosen === p ? (
+                        <Check size={11} strokeWidth={3} />
+                      ) : null}
+                    </span>
+                  </ToggleGroupItem>
+                ) : (
+                  <span
+                    key={p}
+                    role='img'
+                    aria-label={t('market-data-not-covered', {
+                      provider: PROVIDER_NAME[p],
+                    })}
+                    className='text-center text-faint text-xs'
+                  >
+                    —
+                  </span>
+                ),
+              )}
+            </ToggleGroup>
+            <span
+              data-testid={`market-data-route-note-${cls}`}
+              className={cn(
+                'text-right text-[11px] leading-tight',
+                state.tone === 'ok' && 'text-muted-foreground',
+                state.tone === 'warn' && 'text-warning',
+                state.tone === 'none' && 'text-faint',
+              )}
+            >
+              {state.note}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+const FIELDS = {
+  alpaca: [
+    { name: 'keyId', label: 'market-data-alpaca-key-id', secret: false },
+    { name: 'secretKey', label: 'market-data-alpaca-secret', secret: true },
+  ],
+  massive: [
+    { name: 'apiKey', label: 'market-data-massive-api-key', secret: true },
+  ],
+} as const satisfies Record<
+  MarketDataProvider,
+  readonly { name: string; label: MessageKey; secret: boolean }[]
+>;
+
+export function keyRequest(
+  provider: MarketDataProvider,
+  values: Readonly<Record<string, string>>,
+): PutMarketDataCredentials | null {
+  if (provider === 'alpaca') {
+    const r = alpacaCredentials.safeParse({
+      keyId: values.keyId ?? '',
+      secretKey: values.secretKey ?? '',
+    });
+    return r.success ? { provider, credentials: r.data } : null;
+  }
+  const r = massiveCredentials.safeParse({ apiKey: values.apiKey ?? '' });
+  return r.success ? { provider, credentials: r.data } : null;
+}
+
+function fieldFormatBad(value: string): boolean {
+  const v = value.trim();
+  return v !== '' && !/^[A-Za-z0-9_-]{8,128}$/.test(v);
+}
+
+function KeyDialog({
+  provider,
+  onClose,
+}: {
+  provider: MarketDataProvider;
+  onClose: () => void;
+}) {
+  const uid = useId();
+  const save = useSaveMarketDataKey();
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  const req = keyRequest(provider, values);
+  const pending = save.isPending;
+
+  const submit = () => {
+    if (!req || pending) return;
+    setError(null);
+    save.mutate(req, {
+      onSuccess: () => {
+        toast.success(
+          t('market-data-key-saved', { provider: PROVIDER_NAME[provider] }),
+        );
+        onClose();
+      },
+      onError: (e) => setError(e.message),
+    });
+  };
+
+  return (
+    <ModalSheet onClose={onClose} closable={!pending} className='md:w-110'>
+      <form
+        className={cn(MODAL_BODY, 'flex flex-col gap-3.5')}
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <div className='pr-8 font-semibold text-base'>
+          {t('market-data-key-dialog-title', {
+            provider: PROVIDER_NAME[provider],
+          })}
+        </div>
+        {FIELDS[provider].map((f) => {
+          const value = values[f.name] ?? '';
+          const bad = fieldFormatBad(value);
+          return (
+            <div key={f.name}>
+              <label
+                className='mb-1 block text-muted-foreground text-xs'
+                htmlFor={`${uid}-${f.name}`}
+              >
+                {t(f.label)}
+              </label>
+              <Input
+                id={`${uid}-${f.name}`}
+                name={f.name}
+                type={f.secret ? 'password' : 'text'}
+                value={value}
+                onChange={(e) =>
+                  setValues((v) => ({ ...v, [f.name]: e.target.value }))
+                }
+                autoComplete='off'
+                spellCheck={false}
+                aria-invalid={bad || undefined}
+                className='font-mono'
+              />
+              {bad ? (
+                <div className='mt-1 text-[11px] text-destructive'>
+                  {t('market-data-key-format')}
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+        {provider === 'alpaca' ? (
+          <div className='text-warning text-xs leading-relaxed'>
+            {t('market-data-alpaca-paper-key')}
+          </div>
+        ) : null}
+        <div className='rounded-lg bg-secondary/40 px-3 py-2 text-muted-foreground text-xs leading-relaxed'>
+          {t('market-data-key-personal-use')}
+        </div>
+        {error ? (
+          <div role='alert' className='text-destructive text-xs'>
+            {error}
+          </div>
+        ) : null}
+        <div className='flex items-center justify-end gap-2 pt-1'>
+          <Button
+            type='button'
+            variant='ghost'
+            disabled={pending}
+            onClick={onClose}
+          >
+            {t('market-data-key-cancel')}
+          </Button>
+          <Button type='submit' disabled={!req || pending}>
+            {t(pending ? 'market-data-key-saving' : 'market-data-key-save')}
+          </Button>
+        </div>
+      </form>
+    </ModalSheet>
+  );
+}
+
+function DeleteConfirm({
+  provider,
+  pending,
+  onCancel,
+  onConfirm,
+}: {
+  provider: MarketDataProvider;
+  pending: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const title = t('market-data-key-delete-title', {
+    provider: PROVIDER_NAME[provider],
+  });
+  return (
+    <ModalSheet onClose={onCancel} closable={!pending} className='md:w-100'>
+      <div
+        role='alertdialog'
+        aria-label={title}
+        className={cn(MODAL_BODY, 'flex flex-col gap-3')}
+      >
+        <div className='pr-8 font-semibold text-base'>{title}</div>
+        <div className='text-muted-foreground text-sm leading-relaxed'>
+          {t('market-data-key-delete-desc')}
+        </div>
+        <div className='flex items-center justify-end gap-2 pt-1'>
+          <Button
+            type='button'
+            variant='ghost'
+            disabled={pending}
+            onClick={onCancel}
+          >
+            {t('market-data-key-cancel')}
+          </Button>
+          <Button
+            type='button'
+            variant='destructive'
+            disabled={pending}
+            onClick={onConfirm}
+          >
+            {t('market-data-key-delete')}
+          </Button>
+        </div>
+      </div>
+    </ModalSheet>
+  );
+}

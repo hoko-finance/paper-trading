@@ -12,6 +12,7 @@ import { agentDataSourcesRoutes } from './routes/agent-data-sources';
 import { apiKeysRoutes } from './routes/api-keys';
 import { copyTradingRoutes } from './routes/copy-trading';
 import { exchangeAccountsRoutes } from './routes/exchange-accounts';
+import { marketDataRoutes } from './routes/market-data';
 import { marketsRoutes } from './routes/markets';
 import { createMcpRoutes } from './routes/mcp';
 import { notificationsRoutes } from './routes/notifications';
@@ -106,6 +107,7 @@ const routes = app
   .route('/trade-playbooks', tradePlaybooksRoutes)
   .route('/price-alerts', priceAlertsRoutes)
   .route('/api-keys', apiKeysRoutes)
+  .route('/market-data', marketDataRoutes)
   .route('/oauth', oauthConsentRoutes)
   .get(
     '/ws',
