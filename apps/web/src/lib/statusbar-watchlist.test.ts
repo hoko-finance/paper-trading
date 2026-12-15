@@ -7,7 +7,6 @@ import {
   moveItem,
   moveToFront,
   sameOrder,
-  withStar,
 } from './statusbar-watchlist';
 
 describe('fitChipCount', () => {
@@ -98,32 +97,5 @@ describe('moveToFront', () => {
     expect(moveToFront(['X', 'A', 'B'], 'B')).toEqual(['B', 'X', 'A']);
     expect(moveToFront(['A', 'B'], 'Z')).toEqual(['A', 'B']);
     expect(sameOrder(moveToFront(['A', 'B'], 'A'), ['A', 'B'])).toBe(true);
-  });
-});
-
-describe('withStar', () => {
-  const BTC = 'BTC-USDT-PERP';
-  const ETH = 'ETH-USDT-PERP';
-  const SOL = 'SOL-USDT-PERP';
-
-  test('a new star is appended, the existing order is kept', () => {
-    expect(withStar([BTC, ETH], SOL, true)).toEqual([BTC, ETH, SOL]);
-    expect(withStar([], SOL, true)).toEqual([SOL]);
-  });
-
-  test('starring one already starred does not move it', () => {
-    expect(withStar([BTC, ETH, SOL], BTC, true)).toEqual([BTC, ETH, SOL]);
-  });
-
-  test('unstarring removes it, the rest keep their slots', () => {
-    expect(withStar([BTC, ETH, SOL], ETH, false)).toEqual([BTC, SOL]);
-    expect(withStar([BTC], ETH, false)).toEqual([BTC]);
-  });
-
-  test('does not mutate the input', () => {
-    const full = [BTC, ETH];
-    withStar(full, SOL, true);
-    withStar(full, BTC, false);
-    expect(full).toEqual([BTC, ETH]);
   });
 });

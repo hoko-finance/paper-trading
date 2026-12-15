@@ -83,14 +83,62 @@ export type SetUserLanguageRequest = z.infer<typeof setUserLanguageRequest>;
 
 export const WATCHLIST_MAX = 100;
 
+export const WATCHLIST_GROUPS_MAX = 20;
+export const WATCHLIST_GROUP_NAME_MAX = 20;
+
+export const WATCHLIST_GROUP_RESERVED_KEYS: readonly string[] = [
+  '未分组',
+  'ungrouped',
+];
+
+export function watchlistGroupNameKey(name: string): string {
+  return name.trim().toLowerCase();
+}
+
+export type WatchlistGroupNameProblem =
+  | 'empty'
+  | 'too_long'
+  | 'reserved'
+  | 'taken';
+
+export function watchlistGroupNameProblem(
+  name: string,
+  groups: readonly { id: string; name: string }[],
+  selfId?: string,
+): WatchlistGroupNameProblem | null {
+  const trimmed = name.trim();
+  if (trimmed === '') return 'empty';
+  if ([...trimmed].length > WATCHLIST_GROUP_NAME_MAX) return 'too_long';
+  const key = watchlistGroupNameKey(trimmed);
+  if (WATCHLIST_GROUP_RESERVED_KEYS.includes(key)) return 'reserved';
+  if (
+    groups.some((g) => g.id !== selfId && watchlistGroupNameKey(g.name) === key)
+  )
+    return 'taken';
+  return null;
+}
+
+const watchlistGroupName = z
+  .string()
+  .transform((s) => s.trim())
+  .pipe(z.string().min(1).max(WATCHLIST_GROUP_NAME_MAX));
+
 export const perpWatchlist = z.object({
   symbols: z.array(perpSymbol).max(WATCHLIST_MAX),
+  items: z
+    .array(z.object({ symbol: perpSymbol, groupId: z.uuid().nullable() }))
+    .max(WATCHLIST_MAX),
+  groups: z
+    .array(z.object({ id: z.uuid(), name: z.string() }))
+    .max(WATCHLIST_GROUPS_MAX),
 });
 export type PerpWatchlist = z.infer<typeof perpWatchlist>;
+export type WatchlistGroup = PerpWatchlist['groups'][number];
 
 export const setWatchlistItemRequest = z.object({
   symbol: perpSymbol,
   starred: z.boolean(),
+  groupId: z.uuid().nullable().optional(),
 });
 export type SetWatchlistItemRequest = z.infer<typeof setWatchlistItemRequest>;
 
@@ -104,10 +152,37 @@ export const reorderWatchlistRequest = z.object({
 });
 export type ReorderWatchlistRequest = z.infer<typeof reorderWatchlistRequest>;
 
-export const watchlistChangedResponse = z.object({
+export const watchlistChangedResponse = perpWatchlist.extend({
   error: z.literal('watchlist_changed'),
-  symbols: z.array(perpSymbol).max(WATCHLIST_MAX),
 });
+
+export const createWatchlistGroupRequest = z.object({
+  name: watchlistGroupName,
+  symbol: perpSymbol.optional(),
+});
+export type CreateWatchlistGroupRequest = z.infer<
+  typeof createWatchlistGroupRequest
+>;
+
+export const renameWatchlistGroupRequest = z.object({
+  name: watchlistGroupName,
+});
+
+export const reorderWatchlistGroupsRequest = z.object({
+  ids: z
+    .array(z.uuid())
+    .max(WATCHLIST_GROUPS_MAX)
+    .refine((xs) => new Set(xs).size === xs.length, {
+      message: 'duplicate ids',
+    }),
+});
+
+export const moveWatchlistItemRequest = z.object({
+  symbol: perpSymbol,
+  groupId: z.uuid().nullable(),
+  before: perpSymbol.nullable(),
+});
+export type MoveWatchlistItemRequest = z.infer<typeof moveWatchlistItemRequest>;
 export type WatchlistChangedResponse = z.infer<typeof watchlistChangedResponse>;
 
 const PERP_RE = '[A-Z0-9]+-[A-Z]+-PERP';

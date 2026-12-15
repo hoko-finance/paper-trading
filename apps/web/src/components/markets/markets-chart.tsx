@@ -10,14 +10,7 @@ import {
   type ExchangeId,
   isCandleInterval,
 } from '@hoko/schemas';
-import {
-  cn,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@hoko/ui';
+import { cn } from '@hoko/ui';
 import type { DataProvider } from '@luxalgo/vela';
 import { registerIcon } from '@luxalgo/vela';
 import { msg, registerWidgetAction } from '@luxalgo/vela/plugin';
@@ -27,11 +20,15 @@ import {
   decodeState,
   VelaWorkspace,
 } from '@luxalgo/vela/workspace';
-import { ArrowDownUp, Settings2 } from 'lucide-react';
+import { Settings2 } from 'lucide-react';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { ActionHint } from '@/components/hint';
+import {
+  MarketsExchangeSelect,
+  MarketsTradeButton,
+} from '@/components/markets/markets-topbar-controls';
 import { ChartLayoutSelect } from '@/components/perp-chart-layout-select';
 import {
   useChartLayersSync,
@@ -1520,26 +1517,15 @@ export function MarketsChart() {
             <>
               <ActionHint text={t('markets-active-window-hint')}>
                 <span className='flex items-center'>
-                  <Select
+                  <MarketsExchangeSelect
                     value={active.exchange}
-                    onValueChange={(v) => {
+                    options={MARKETS_EXCHANGES}
+                    labelOf={venueName}
+                    onChange={(v) => {
                       if (isMarketsExchange(v)) void changeExchange(v);
                     }}
-                  >
-                    <SelectTrigger
-                      aria-label={t('markets-exchange')}
-                      className='h-7 pointer-coarse:min-h-7 w-auto gap-1 px-2 text-xs'
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {MARKETS_EXCHANGES.map((ex) => (
-                        <SelectItem key={ex} value={ex} className='text-xs'>
-                          {venueName(ex)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    ariaLabel={t('markets-exchange')}
+                  />
                 </span>
               </ActionHint>
               <span className='[&_button]:text-[13px]!'>
@@ -1586,14 +1572,10 @@ export function MarketsChart() {
                     symbol: displaySymbol(active.symbol),
                   })}
                 >
-                  <button
-                    type='button'
+                  <MarketsTradeButton
+                    label={t('markets-trade')}
                     onClick={() => goTrade(active)}
-                    className='flex h-7 shrink-0 items-center gap-1 rounded-md border border-border px-2 text-foreground text-xs hover:bg-accent'
-                  >
-                    <ArrowDownUp className='size-3.5' />
-                    {t('markets-trade')}
-                  </button>
+                  />
                 </ActionHint>
               ) : null}
               <ActionHint text={t('perp-chart-settings')}>

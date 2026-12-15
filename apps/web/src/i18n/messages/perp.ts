@@ -66,6 +66,51 @@ export const perp = {
     zh: '取消收藏 {v0}',
     en: 'Remove {v0} from watchlist',
   },
+  'perp-new-group': { zh: '新建分组', en: 'New group' },
+  'perp-new-group-ellipsis': { zh: '新建分组…', en: 'New group…' },
+  'perp-group-name': { zh: '分组名称', en: 'Group name' },
+  'perp-enter-save-esc-cancel': {
+    zh: '回车保存 · Esc 取消',
+    en: 'Enter to save · Esc to cancel',
+  },
+  'perp-ungrouped': { zh: '未分组', en: 'Ungrouped' },
+  'perp-group-v0-actions': {
+    zh: '分组「{v0}」操作',
+    en: 'Group "{v0}" actions',
+  },
+  'perp-rename': { zh: '重命名', en: 'Rename' },
+  'perp-move-up': { zh: '上移', en: 'Move up' },
+  'perp-move-down': { zh: '下移', en: 'Move down' },
+  'perp-delete-group': { zh: '删除分组', en: 'Delete group' },
+  'perp-move-to-group': { zh: '移到分组', en: 'Move to group' },
+  'perp-add-to-watchlist-group': {
+    zh: '加入自选到…',
+    en: 'Add to watchlist group…',
+  },
+  'perp-last-used': { zh: '上次', en: 'Last' },
+  'perp-no-data': { zh: '暂无数据', en: 'No data' },
+  'perp-delete-group-v0': {
+    zh: '删除分组「{v0}」？',
+    en: 'Delete group "{v0}"?',
+  },
+  'perp-group-v0-symbols-go-back-ungrouped': {
+    zh: '组里 {v0} 个标的会回到「未分组」，自选不会被取消。',
+    en: 'Its {v0} symbols go back to Ungrouped; they stay in your watchlist.',
+  },
+  'perp-cancel-delete-group': { zh: '取消', en: 'Cancel' },
+  'perp-group-name-reserved': {
+    zh: '「未分组」是系统保留名称，请换一个',
+    en: '"Ungrouped" is reserved — pick another name',
+  },
+  'perp-group-named-v0-exists': {
+    zh: '已有名为「{v0}」的分组',
+    en: 'A group named "{v0}" already exists',
+  },
+  'perp-group-name-up-v0-characters': {
+    zh: '名称最多 {v0} 个字',
+    en: 'Up to {v0} characters',
+  },
+  'perp-drag-reorder': { zh: '拖动排序', en: 'Drag to reorder' },
   'perp-star-contract-keep-here': {
     zh: '点条目右侧的星，把常看的合约收进这里',
     en: 'Star a contract to keep it here',

@@ -3,8 +3,12 @@ import {
   CHART_STATE_MAX_BYTES,
   CHART_STATES_MAX,
   chartStates,
+  createWatchlistGroupRequest,
+  moveWatchlistItemRequest,
   parseChartStateKeys,
   perpWatchlist,
+  renameWatchlistGroupRequest,
+  reorderWatchlistGroupsRequest,
   reorderWatchlistRequest,
   setChartStateRequest,
   setChartStateResponse,
@@ -12,6 +16,7 @@ import {
   setWatchlistItemRequest,
   userLang,
   userPreferences,
+  WATCHLIST_GROUPS_MAX,
   WATCHLIST_MAX,
   watchlistChangedResponse,
 } from '@hoko/schemas';
@@ -22,8 +27,13 @@ import { readChartStates, writeChartState } from '../lib/chart-states';
 import { db } from '../lib/db';
 import { ensureUser } from '../lib/users';
 import {
-  listWatchlist,
+  createWatchlistGroup,
+  deleteWatchlistGroup,
+  moveWatchlistItem,
+  readWatchlist,
+  renameWatchlistGroup,
   reorderWatchlist,
+  reorderWatchlistGroups,
   setWatchlistItem,
 } from '../lib/watchlist';
 import { type AuthEnv, requireAuth } from '../middleware/auth';
@@ -58,6 +68,10 @@ const setLanguageRoute = createRoute({
   },
 });
 
+const groupNotFound = z.object({
+  error: z.literal('watchlist_group_not_found'),
+});
+
 const getWatchlistRoute = createRoute({
   method: 'get',
   path: '/watchlist',
@@ -82,6 +96,10 @@ const setWatchlistItemRoute = createRoute({
     200: {
       description: '已收藏 / 已取消（幂等），返回变更后的整份清单',
       content: { 'application/json': { schema: perpWatchlist } },
+    },
+    404: {
+      description: '要加入的分组不存在（可能刚在别的设备上删掉）',
+      content: { 'application/json': { schema: groupNotFound } },
     },
     409: {
       description: `自选已达上限（${WATCHLIST_MAX} 条）`,
@@ -110,6 +128,148 @@ const reorderWatchlistRoute = createRoute({
     409: {
       description:
         '提交的集合与库里现有的不同（别的设备刚加星 / 取消星），未写入；带最新清单',
+      content: { 'application/json': { schema: watchlistChangedResponse } },
+    },
+  },
+});
+
+const groupNameReserved = z.object({
+  error: z.literal('watchlist_group_name_reserved'),
+});
+const groupNameInvalid = z.object({
+  error: z.literal('watchlist_group_name_invalid'),
+});
+const groupIdParam = z.object({ id: z.uuid() });
+
+const createWatchlistGroupRoute = createRoute({
+  method: 'post',
+  path: '/watchlist/groups',
+  request: {
+    body: {
+      content: { 'application/json': { schema: createWatchlistGroupRequest } },
+    },
+  },
+  responses: {
+    200: {
+      description: '已新建（排在最前；带 symbol 时它已在新组里），返回整份清单',
+      content: { 'application/json': { schema: perpWatchlist } },
+    },
+    409: {
+      description: `重名（不分大小写、忽略首尾空格）、分组已达上限（${WATCHLIST_GROUPS_MAX} 个）或自选已满`,
+      content: {
+        'application/json': {
+          schema: z.object({
+            error: z.enum([
+              'watchlist_group_name_taken',
+              'watchlist_groups_full',
+              'watchlist_full',
+            ]),
+          }),
+        },
+      },
+    },
+    422: {
+      description: '名称是保留名（未分组 / Ungrouped）或不合规',
+      content: {
+        'application/json': {
+          schema: z.union([groupNameReserved, groupNameInvalid]),
+        },
+      },
+    },
+  },
+});
+
+const renameWatchlistGroupRoute = createRoute({
+  method: 'patch',
+  path: '/watchlist/groups/{id}',
+  request: {
+    params: groupIdParam,
+    body: {
+      content: { 'application/json': { schema: renameWatchlistGroupRequest } },
+    },
+  },
+  responses: {
+    200: {
+      description: '已改名，返回整份清单',
+      content: { 'application/json': { schema: perpWatchlist } },
+    },
+    404: {
+      description: '分组不存在',
+      content: { 'application/json': { schema: groupNotFound } },
+    },
+    409: {
+      description: '和别的分组重名',
+      content: {
+        'application/json': {
+          schema: z.object({ error: z.literal('watchlist_group_name_taken') }),
+        },
+      },
+    },
+    422: {
+      description: '名称是保留名或不合规',
+      content: {
+        'application/json': {
+          schema: z.union([groupNameReserved, groupNameInvalid]),
+        },
+      },
+    },
+  },
+});
+
+const deleteWatchlistGroupRoute = createRoute({
+  method: 'delete',
+  path: '/watchlist/groups/{id}',
+  request: { params: groupIdParam },
+  responses: {
+    200: {
+      description: '已删除（幂等）；组里的自选回到「未分组」，返回整份清单',
+      content: { 'application/json': { schema: perpWatchlist } },
+    },
+  },
+});
+
+const reorderWatchlistGroupsRoute = createRoute({
+  method: 'put',
+  path: '/watchlist/groups/order',
+  request: {
+    body: {
+      content: {
+        'application/json': { schema: reorderWatchlistGroupsRequest },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: '已按给定顺序保存，返回整份清单',
+      content: { 'application/json': { schema: perpWatchlist } },
+    },
+    409: {
+      description:
+        '提交的分组集合与库里不同（别的设备刚增删分组），未写入；带最新清单',
+      content: { 'application/json': { schema: watchlistChangedResponse } },
+    },
+  },
+});
+
+const moveWatchlistItemRoute = createRoute({
+  method: 'put',
+  path: '/watchlist/move',
+  request: {
+    body: {
+      content: { 'application/json': { schema: moveWatchlistItemRequest } },
+    },
+  },
+  responses: {
+    200: {
+      description: '已移到该分组（null = 未分组）的指定位置，返回整份清单',
+      content: { 'application/json': { schema: perpWatchlist } },
+    },
+    404: {
+      description: '目标分组不存在',
+      content: { 'application/json': { schema: groupNotFound } },
+    },
+    409: {
+      description: '这个标的已不在自选里（别的设备刚取消），未写入；带最新清单',
       content: { 'application/json': { schema: watchlistChangedResponse } },
     },
   },
@@ -179,6 +339,22 @@ router.use(
   rateLimit({ windowMs: 60_000, max: 30, methods: ['PUT'] }),
 );
 router.use(
+  '/watchlist/groups',
+  rateLimit({ windowMs: 60_000, max: 30, methods: ['POST'] }),
+);
+router.use(
+  '/watchlist/groups/order',
+  rateLimit({ windowMs: 60_000, max: 30, methods: ['PUT'] }),
+);
+router.use(
+  '/watchlist/groups/:id',
+  rateLimit({ windowMs: 60_000, max: 30, methods: ['PATCH', 'DELETE'] }),
+);
+router.use(
+  '/watchlist/move',
+  rateLimit({ windowMs: 60_000, max: 60, methods: ['PUT'] }),
+);
+router.use(
   '/chart-states',
   rateLimit({ windowMs: 60_000, max: 90, methods: ['PUT'] }),
 );
@@ -204,21 +380,79 @@ export const preferencesRoutes = router
   })
   .openapi(getWatchlistRoute, async (c) => {
     const user = await ensureUser(c.get('privyDid'));
-    return c.json({ symbols: await listWatchlist(user.id) }, 200);
+    return c.json(await readWatchlist(user.id), 200);
   })
   .openapi(setWatchlistItemRoute, async (c) => {
-    const { symbol, starred } = c.req.valid('json');
+    const { symbol, starred, groupId } = c.req.valid('json');
     const user = await ensureUser(c.get('privyDid'));
-    const r = await setWatchlistItem(user.id, symbol, starred);
-    if (!r.ok) return c.json({ error: r.error }, 409);
-    return c.json({ symbols: await listWatchlist(user.id) }, 200);
+    const r = await setWatchlistItem(user.id, symbol, starred, groupId ?? null);
+    if (!r.ok) {
+      if (r.error === 'watchlist_group_not_found')
+        return c.json({ error: r.error }, 404);
+      return c.json({ error: r.error }, 409);
+    }
+    return c.json(await readWatchlist(user.id), 200);
   })
   .openapi(reorderWatchlistRoute, async (c) => {
     const { symbols } = c.req.valid('json');
     const user = await ensureUser(c.get('privyDid'));
     const r = await reorderWatchlist(user.id, symbols);
-    if (!r.ok) return c.json({ error: r.error, symbols: r.symbols }, 409);
-    return c.json({ symbols: r.symbols }, 200);
+    const list = await readWatchlist(user.id);
+    if (!r.ok) return c.json({ error: r.error, ...list }, 409);
+    return c.json(list, 200);
+  })
+  .openapi(createWatchlistGroupRoute, async (c) => {
+    const { name, symbol } = c.req.valid('json');
+    const user = await ensureUser(c.get('privyDid'));
+    const r = await createWatchlistGroup(user.id, name, symbol);
+    if (!r.ok) {
+      if (
+        r.error === 'watchlist_group_name_reserved' ||
+        r.error === 'watchlist_group_name_invalid'
+      )
+        return c.json({ error: r.error }, 422);
+      return c.json({ error: r.error }, 409);
+    }
+    return c.json(await readWatchlist(user.id), 200);
+  })
+  .openapi(renameWatchlistGroupRoute, async (c) => {
+    const { id } = c.req.valid('param');
+    const { name } = c.req.valid('json');
+    const user = await ensureUser(c.get('privyDid'));
+    const r = await renameWatchlistGroup(user.id, id, name);
+    if (!r.ok) {
+      if (r.error === 'watchlist_group_not_found')
+        return c.json({ error: r.error }, 404);
+      if (r.error === 'watchlist_group_name_taken')
+        return c.json({ error: r.error }, 409);
+      return c.json({ error: r.error }, 422);
+    }
+    return c.json(await readWatchlist(user.id), 200);
+  })
+  .openapi(deleteWatchlistGroupRoute, async (c) => {
+    const { id } = c.req.valid('param');
+    const user = await ensureUser(c.get('privyDid'));
+    await deleteWatchlistGroup(user.id, id);
+    return c.json(await readWatchlist(user.id), 200);
+  })
+  .openapi(reorderWatchlistGroupsRoute, async (c) => {
+    const { ids } = c.req.valid('json');
+    const user = await ensureUser(c.get('privyDid'));
+    const r = await reorderWatchlistGroups(user.id, ids);
+    const list = await readWatchlist(user.id);
+    if (!r.ok) return c.json({ error: r.error, ...list }, 409);
+    return c.json(list, 200);
+  })
+  .openapi(moveWatchlistItemRoute, async (c) => {
+    const { symbol, groupId, before } = c.req.valid('json');
+    const user = await ensureUser(c.get('privyDid'));
+    const r = await moveWatchlistItem(user.id, symbol, groupId, before);
+    if (!r.ok && r.error === 'watchlist_group_not_found')
+      return c.json({ error: r.error }, 404);
+    const list = await readWatchlist(user.id);
+    if (!r.ok)
+      return c.json({ error: 'watchlist_changed' as const, ...list }, 409);
+    return c.json(list, 200);
   })
   .openapi(getChartStatesRoute, async (c) => {
     const keys = parseChartStateKeys(c.req.valid('query').keys);

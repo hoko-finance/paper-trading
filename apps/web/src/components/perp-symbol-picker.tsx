@@ -1,8 +1,4 @@
-import {
-  displaySymbol,
-  type ExchangeId,
-  type PerpContract,
-} from '@hoko/schemas';
+import { displaySymbol, type ExchangeId } from '@hoko/schemas';
 import {
   Command,
   CommandInput,
@@ -14,19 +10,31 @@ import {
   PopoverTrigger,
 } from '@hoko/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ChevronDown, Star } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { ChevronDown, Plus } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 import { useDebounced } from '@/hooks/use-debounced';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { t } from '@/i18n';
-import { tNodes } from '@/i18n/trans';
 import { api, queryInit } from '@/lib/api';
-import { coinName } from '@/lib/coin-names';
 import { marketEnvOf } from '@/lib/market-live';
-import { fmtCompactUsd, fmtPct } from '@/lib/perp-format';
-import { fmtPrice } from '@/lib/price-format';
-import { usePerpWatchlist, useTogglePerpWatch } from '@/lib/user-preferences';
+import {
+  useCreateWatchGroup,
+  useDeleteWatchGroup,
+  useMovePerpWatch,
+  usePerpWatchlist,
+  useRenameWatchGroup,
+  useReorderWatchGroups,
+  useTogglePerpWatch,
+} from '@/lib/user-preferences';
 import { useSymbolSearchRequest } from '@/lib/vela/symbol-search-request';
+import { EMPTY_WATCHLIST } from '@/lib/watchlist-groups';
+import { ContractRowBody } from './perp-contract-row';
+import {
+  AddToGroupStar,
+  useLastWatchGroup,
+  type WatchEditing,
+  WatchlistGroups,
+} from './watchlist-groups';
 
 export function usePerpContracts(
   exchange: string | undefined,
@@ -98,76 +106,6 @@ function matchesQuery(row: { symbol: string; base: string }, q: string) {
   return row.base.includes(q) || displaySymbol(row.symbol).includes(q);
 }
 
-function StarButton({
-  symbol,
-  starred,
-  onToggle,
-}: {
-  symbol: string;
-  starred: boolean;
-  onToggle: () => void;
-}) {
-  const name = displaySymbol(symbol);
-  return (
-    <button
-      type='button'
-      aria-pressed={starred}
-      aria-label={
-        starred
-          ? t('perp-remove-v0-from-watchlist', { v0: name })
-          : t('perp-add-v0-watchlist', { v0: name })
-      }
-      onPointerDown={(e) => e.stopPropagation()}
-      onClick={(e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        onToggle();
-      }}
-      className={cn(
-        '-my-1.5 flex shrink-0 items-center self-stretch px-1.5 transition-colors',
-        starred ? 'text-warning' : 'text-faint hover:text-muted-foreground',
-      )}
-    >
-      <Star size={14} className={starred ? 'fill-current' : undefined} />
-    </button>
-  );
-}
-
-function ContractRowBody({
-  row,
-  starred,
-  onToggle,
-}: {
-  row: PerpContract;
-  starred: boolean;
-  onToggle: () => void;
-}) {
-  const up = Number(row.change24hPct) >= 0;
-  return (
-    <>
-      <span className='flex min-w-0 flex-col leading-tight'>
-        <span className='truncate'>
-          {tNodes('perp-v0-perp', { v0: displaySymbol(row.symbol) })}
-        </span>
-        <span className='truncate font-normal text-[10px] text-faint'>
-          {[coinName(row.base), fmtCompactUsd(row.turnover24h)]
-            .filter(Boolean)
-            .join(' · ')}
-        </span>
-      </span>
-      <span className='ml-auto flex shrink-0 flex-col items-end text-[11px] leading-tight'>
-        <span className='text-muted-foreground'>
-          {fmtPrice(row.last, row.tickSize)}
-        </span>
-        <span className={up ? 'text-up' : 'text-down'}>
-          {fmtPct(row.change24hPct)}
-        </span>
-      </span>
-      <StarButton symbol={row.symbol} starred={starred} onToggle={onToggle} />
-    </>
-  );
-}
-
 export function PerpSymbolPicker({
   exchange,
   simulated,
@@ -189,9 +127,24 @@ export function PerpSymbolPicker({
   const upperQuery = debouncedQuery.toUpperCase();
 
   const watchlistQ = usePerpWatchlist();
-  const watched = watchlistQ.data?.symbols ?? [];
+  const watchlist = watchlistQ.data ?? EMPTY_WATCHLIST;
+  const watched = watchlist.symbols;
   const watchedSet = useMemo(() => new Set(watched), [watched]);
   const toggleWatch = useTogglePerpWatch();
+  const moveWatch = useMovePerpWatch();
+  const createGroup = useCreateWatchGroup();
+  const renameGroup = useRenameWatchGroup();
+  const deleteGroup = useDeleteWatchGroup();
+  const reorderGroups = useReorderWatchGroups();
+  const [lastGroup, setLastGroup] = useLastWatchGroup();
+  const [editing, setEditing] = useState<WatchEditing>(null);
+  const [dragging, setDragging] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
+  const focusName = useRef<(() => void) | null>(null);
+  const handFocus = (e: Event) => {
+    e.preventDefault();
+    setTimeout(() => focusName.current?.(), 0);
+  };
 
   const contractsQ = usePerpContracts(exchange, simulated, debouncedQuery);
   const watchedQ = useWatchedContracts(exchange, simulated, watched, open);
@@ -199,6 +152,7 @@ export function PerpSymbolPicker({
   const close = () => {
     setOpen(false);
     setQuery('');
+    setEditing(null);
   };
 
   const openPicker = () => {
@@ -223,8 +177,8 @@ export function PerpSymbolPicker({
     (watchedQ.data ?? []).length === 0;
 
   const tabs: { key: 'watch' | 'all'; label: string }[] = [
-    { key: 'watch', label: t('perp-watchlist') },
     { key: 'all', label: t('perp-all-contracts') },
+    { key: 'watch', label: t('perp-watchlist') },
   ];
 
   return (
@@ -256,10 +210,16 @@ export function PerpSymbolPicker({
             preventScroll: true,
           });
         }}
+        onEscapeKeyDown={(event) => {
+          if (editing === null) return;
+          event.preventDefault();
+          setEditing(null);
+        }}
+        onFocusOutside={(event) => event.preventDefault()}
       >
         <Command
           shouldFilter={false}
-          disablePointerSelection={coarse}
+          disablePointerSelection={coarse || dragging}
           tabIndex={coarse ? undefined : -1}
         >
           <CommandInput
@@ -267,7 +227,7 @@ export function PerpSymbolPicker({
             value={query}
             onValueChange={setQuery}
           />
-          <div className='flex gap-1 border-border border-b px-2 py-1.5 text-[11px]'>
+          <div className='flex items-center gap-1 border-border border-b px-2 py-1.5 text-[11px]'>
             {tabs.map((item) => (
               <button
                 key={item.key}
@@ -283,8 +243,23 @@ export function PerpSymbolPicker({
                 {item.label}
               </button>
             ))}
+            {tab === 'watch' ? (
+              <button
+                type='button'
+                onClick={() => setEditing({ kind: 'new' })}
+                className='tap-h ml-auto flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground'
+              >
+                <Plus size={12} /> {t('perp-new-group')}
+              </button>
+            ) : null}
           </div>
-          <CommandList>
+          <CommandList
+            ref={listRef}
+            className={cn(
+              dragging &&
+                '[&_[cmdk-item][data-selected=true]:not([data-watch-lifted])]:bg-transparent',
+            )}
+          >
             {tab === 'all' ? (
               <>
                 {allRows.length === 0 ? (
@@ -313,37 +288,71 @@ export function PerpSymbolPicker({
                       row={c}
                       starred={watchedSet.has(c.symbol)}
                       onToggle={() => toggle(c.symbol)}
+                      starSlot={
+                        !watchedSet.has(c.symbol) &&
+                        watchlist.groups.length > 0 ? (
+                          <AddToGroupStar
+                            name={displaySymbol(c.symbol)}
+                            groups={watchlist.groups}
+                            lastGroup={lastGroup}
+                            onMenuClosed={handFocus}
+                            onPick={(groupId) => {
+                              setLastGroup(groupId);
+                              toggleWatch.mutate({
+                                symbol: c.symbol,
+                                starred: true,
+                                groupId,
+                              });
+                            }}
+                            onNewGroup={() => {
+                              setTab('watch');
+                              setEditing({ kind: 'new', symbol: c.symbol });
+                            }}
+                          />
+                        ) : undefined
+                      }
                     />
                   </CommandItem>
                 ))}
               </>
             ) : (
               <>
-                {watched.length === 0 ? (
+                {watched.length === 0 &&
+                watchlist.groups.length === 0 &&
+                editing === null ? (
                   <div className='px-3 py-5 text-center text-muted-foreground text-xs'>
                     {t('perp-star-contract-keep-here')}
                   </div>
                 ) : null}
-                {watchedRows.map((c) => (
-                  <CommandItem
-                    key={c.symbol}
-                    value={c.symbol}
-                    onSelect={() => {
-                      onSelect(c.symbol);
+                {watched.length > 0 ||
+                watchlist.groups.length > 0 ||
+                editing !== null ? (
+                  <WatchlistGroups
+                    watchlist={watchlist}
+                    rows={watchedQ.data ?? []}
+                    query={upperQuery}
+                    current={symbol}
+                    touch={coarse}
+                    listRef={listRef}
+                    editing={editing}
+                    setEditing={setEditing}
+                    focusName={focusName}
+                    onMenuClosed={handFocus}
+                    onSelect={(sym) => {
+                      onSelect(sym);
                       close();
                     }}
-                    className={cn(
-                      'gap-3 font-mono',
-                      c.symbol === symbol && 'font-semibold text-primary',
-                    )}
-                  >
-                    <ContractRowBody
-                      row={c}
-                      starred
-                      onToggle={() => toggle(c.symbol)}
-                    />
-                  </CommandItem>
-                ))}
+                    onToggle={toggle}
+                    onDraggingChange={setDragging}
+                    onCreate={(name, sym) =>
+                      createGroup.mutate({ name, symbol: sym })
+                    }
+                    onRename={(id, name) => renameGroup.mutate({ id, name })}
+                    onDelete={(id) => deleteGroup.mutate(id)}
+                    onReorderGroups={(ids) => reorderGroups.mutate(ids)}
+                    onMove={(m) => moveWatch.mutate(m)}
+                  />
+                ) : null}
                 {watched.length > 0 &&
                 watchedRows.length === 0 &&
                 !watchedPending ? (

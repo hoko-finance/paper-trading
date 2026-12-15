@@ -3,6 +3,7 @@ import {
   type ComponentProps,
   createContext,
   type PointerEvent as ReactPointerEvent,
+  type SyntheticEvent,
   useCallback,
   useContext,
   useMemo,
@@ -115,8 +116,14 @@ function isKeyboardFocus(el: Element): boolean {
   }
 }
 
+function fromPortal(event: SyntheticEvent<HTMLElement>): boolean {
+  const target = event.target;
+  return target instanceof Node && !event.currentTarget.contains(target);
+}
+
 export function TooltipTrigger({
   onPointerDown,
+  onPointerMove,
   onPointerLeave,
   onClick,
   onFocus,
@@ -128,7 +135,12 @@ export function TooltipTrigger({
       data-slot='tooltip-trigger'
       onPointerDown={(event) => {
         onPointerDown?.(event);
+        if (fromPortal(event)) return;
         tap?.onTriggerPointerDown(event);
+      }}
+      onPointerMove={(event) => {
+        onPointerMove?.(event);
+        if (fromPortal(event)) event.preventDefault();
       }}
       onPointerLeave={(event) => {
         onPointerLeave?.(event);
@@ -136,11 +148,13 @@ export function TooltipTrigger({
       }}
       onClick={(event) => {
         onClick?.(event);
+        if (fromPortal(event)) return;
         tap?.onTriggerClick();
       }}
       onFocus={(event) => {
         onFocus?.(event);
-        if (!isKeyboardFocus(event.currentTarget)) event.preventDefault();
+        if (fromPortal(event) || !isKeyboardFocus(event.currentTarget))
+          event.preventDefault();
       }}
       {...props}
     />

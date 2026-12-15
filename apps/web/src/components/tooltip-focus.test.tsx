@@ -6,6 +6,7 @@ import {
   TooltipTrigger,
 } from '@hoko/ui';
 import { act, fireEvent, render } from '@testing-library/react';
+import { createPortal } from 'react-dom';
 import { setupDom } from '../test/dom';
 
 setupDom();
@@ -107,6 +108,81 @@ describe('Tooltip closing on a press', () => {
       span.blur();
       span.focus();
     });
+    expect(open()).toBe(true);
+  });
+});
+
+describe('Tooltip and portaled descendants', () => {
+  function renderWithPortal() {
+    const view = render(
+      <Tooltip delayDuration={0}>
+        <TooltipTrigger asChild>
+          <span>
+            <button type='button'>pick</button>
+            {createPortal(
+              <div role='option' aria-selected='false' tabIndex={-1}>
+                OKX
+              </div>,
+              document.body,
+            )}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>hint</TooltipContent>
+      </Tooltip>,
+    );
+    const button = view.getByRole('button');
+    const span = button.parentElement as HTMLElement;
+    return {
+      button,
+      span,
+      option: view.getByRole('option'),
+      open: () => span.getAttribute('data-state') !== 'closed',
+    };
+  }
+
+  const settle = () =>
+    act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+  test('a pointer moving over the portaled list does not open it', async () => {
+    const { button, span, option, open } = renderWithPortal();
+    act(() => {
+      fireEvent.pointerDown(button, { pointerType: 'mouse' });
+      fireEvent.pointerLeave(span, { pointerType: 'mouse' });
+    });
+    act(() => {
+      fireEvent.pointerMove(option, { pointerType: 'mouse' });
+    });
+    await settle();
+    expect(open()).toBe(false);
+  });
+
+  test('a touch tap on the portaled list does not toggle it', async () => {
+    const { option, open } = renderWithPortal();
+    act(() => {
+      fireEvent.pointerDown(option, { pointerType: 'touch' });
+      fireEvent.click(option);
+    });
+    await settle();
+    expect(open()).toBe(false);
+  });
+
+  test('keyboard focus moving through the portaled list does not open it', () => {
+    stubFocusVisible(true);
+    const { option, open } = renderWithPortal();
+    act(() => {
+      option.focus();
+    });
+    expect(open()).toBe(false);
+  });
+
+  test('hovering the trigger itself still opens it', async () => {
+    const { button, open } = renderWithPortal();
+    act(() => {
+      fireEvent.pointerMove(button, { pointerType: 'mouse' });
+    });
+    await settle();
     expect(open()).toBe(true);
   });
 });

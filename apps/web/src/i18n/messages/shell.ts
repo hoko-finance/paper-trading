@@ -318,6 +318,22 @@ export const shell = {
     zh: '自选已满，先取消几个再加',
     en: 'Watchlist is full — remove a few before adding more',
   },
+  'shell-watchlist-groups-full': {
+    zh: '分组已达上限（{v0} 个）',
+    en: 'You already have the maximum of {v0} groups',
+  },
+  'shell-watchlist-group-gone': {
+    zh: '这个分组刚在别处删除了，已刷新',
+    en: 'That group was just deleted on another device — refreshed',
+  },
+  'shell-watchlist-group-name-taken': {
+    zh: '已有同名分组',
+    en: 'A group with that name already exists',
+  },
+  'shell-watchlist-group-name-invalid': {
+    zh: '这个名称不能用',
+    en: "That name can't be used",
+  },
   'shell-watchlist-changed-elsewhere-drag-again': {
     zh: '自选刚在别处改过，请再拖一次',
     en: 'Your watchlist just changed on another device — please drag again',

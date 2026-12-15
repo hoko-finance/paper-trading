@@ -148,6 +148,13 @@
       "when": 1796912656058,
       "tag": "0020_oauth_authorization_server",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797304239578,
+      "tag": "0021_watchlist_groups",
+      "breakpoints": true
     }
   ]
 }

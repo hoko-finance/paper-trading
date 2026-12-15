@@ -61,15 +61,6 @@ export function moveToFront(full: readonly string[], symbol: string) {
   return i < 0 ? [...full] : moveItem(full, i, 0);
 }
 
-export function withStar(
-  full: readonly string[],
-  symbol: string,
-  starred: boolean,
-): string[] {
-  if (starred) return full.includes(symbol) ? [...full] : [...full, symbol];
-  return full.filter((s) => s !== symbol);
-}
-
 export function sameOrder(a: readonly string[], b: readonly string[]) {
   return a.length === b.length && a.every((s, i) => s === b[i]);
 }
