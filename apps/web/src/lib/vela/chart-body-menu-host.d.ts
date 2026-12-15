@@ -10,6 +10,7 @@ export declare function hasFillHistory(q: {
     } | undefined;
 }): boolean | undefined;
 export declare function bodyMenuToggles(state: {
+    chart?: boolean | undefined;
     quickTrade: {
         available: boolean;
         enabled: boolean;
@@ -22,6 +23,8 @@ export declare function bodyMenuToggles(state: {
     };
     drawings: 'empty' | 'shown' | 'hidden';
 }): Omit<BodyMenuToggle, 'run'>[];
+export declare function chartShownOf(chart: unknown): boolean | undefined;
+export declare function setChartShown(cell: unknown, chart: unknown, shown: boolean): void;
 export declare function ChartBodyMenu({ ws, visibility, refocus, quickTrade, hasFills, }: {
     ws: VelaWorkspace;
     visibility: ChartVisibility | ((chart: unknown) => ChartVisibility | undefined);

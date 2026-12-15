@@ -60,6 +60,7 @@ export async function getJson<T>(
   fetchImpl: Fetch,
   url: string,
   headers: Record<string, string>,
+  planRefusal?: (res: Response) => Promise<boolean>,
 ): Promise<T> {
   let res: Response;
   try {
@@ -71,6 +72,13 @@ export async function getJson<T>(
     throw new MarketDataError('vendor_unreachable', (err as Error).name);
   }
   if (!res.ok) {
+    if (res.status === 403 && planRefusal) {
+      const plan = await planRefusal(res);
+      throw new MarketDataError(
+        plan ? 'plan_not_entitled' : 'vendor_unreachable',
+        'HTTP 403',
+      );
+    }
     await res.body?.cancel().catch(() => {});
     throw new MarketDataError(
       failureOfStatus(res.status),

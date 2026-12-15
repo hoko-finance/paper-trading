@@ -5,14 +5,16 @@ import {
   MARKET_DATA_PROVIDERS,
   type MarketDataAssetClass,
   type MarketDataCredentialStatus,
+  type MarketDataEntitlements,
   type MarketDataProvider,
   type MarketDataRouting,
   massiveCredentials,
   type PutMarketDataCredentials,
+  partlyEntitled,
   resolveMarketDataSource,
 } from '@hoko/schemas';
 import { Button, cn, Input, ToggleGroup, ToggleGroupItem } from '@hoko/ui';
-import { Check, Database, ExternalLink } from 'lucide-react';
+import { Check, Database, ExternalLink, X } from 'lucide-react';
 import { useId, useState } from 'react';
 import { toast } from 'react-toastify';
 import { MODAL_BODY, ModalSheet } from '@/components/modal-sheet';
@@ -53,6 +55,9 @@ export function routeState(
   cls: MarketDataAssetClass,
   routing: MarketDataRouting,
   configured: ReadonlySet<MarketDataProvider>,
+  entitlements: Partial<
+    Record<MarketDataProvider, MarketDataEntitlements>
+  > = {},
 ): {
   chosen: MarketDataProvider;
   actual: MarketDataProvider | null;
@@ -61,22 +66,52 @@ export function routeState(
 } {
   const coverage = MARKET_DATA_COVERAGE[cls];
   const chosen = routing[cls] ?? (coverage[0] as MarketDataProvider);
-  const actual = resolveMarketDataSource(cls, routing, configured);
+  const actual = resolveMarketDataSource(
+    cls,
+    routing,
+    configured,
+    entitlements,
+  );
   if (!actual) {
+    const lacking = coverage.filter((p) => configured.has(p));
+    if (lacking.length) {
+      return {
+        chosen,
+        actual,
+        note: t('market-data-route-plan-lacks', {
+          provider: lacking.map((p) => PROVIDER_NAME[p]).join(' / '),
+        }),
+        tone: 'warn',
+      };
+    }
     return { chosen, actual, note: t('market-data-route-none'), tone: 'none' };
   }
   if (actual !== chosen) {
+    const planLacks = configured.has(chosen);
     return {
       chosen,
       actual,
-      note: t('market-data-route-fallback', {
-        chosen: PROVIDER_NAME[chosen],
-        actual: PROVIDER_NAME[actual],
-      }),
+      note: t(
+        planLacks
+          ? 'market-data-route-plan-fallback'
+          : 'market-data-route-fallback',
+        {
+          chosen: PROVIDER_NAME[chosen],
+          actual: PROVIDER_NAME[actual],
+        },
+      ),
       tone: 'warn',
     };
   }
-  if (cls === 'index') {
+  if (partlyEntitled(entitlements[actual], cls)) {
+    return {
+      chosen,
+      actual,
+      note: t('market-data-route-partial', { cls: t(CLASS_LABEL[cls]) }),
+      tone: 'warn',
+    };
+  }
+  if (cls === 'index' && entitlements[actual]?.index === undefined) {
     return { chosen, actual, note: t('market-data-index-paid'), tone: 'warn' };
   }
   return { chosen, actual, note: t('market-data-route-in-use'), tone: 'ok' };
@@ -94,9 +129,15 @@ export function MarketDataSection() {
     (data?.providers ?? []).filter((p) => p.configured).map((p) => p.provider),
   );
   const routing = data?.routing ?? {};
+  const entitlements = Object.fromEntries(
+    (data?.providers ?? []).map((p) => [p.provider, p.entitlements]),
+  );
 
   const pick = (cls: MarketDataAssetClass, provider: string) => {
-    if (!provider || provider === routeState(cls, routing, configured).chosen) {
+    if (
+      !provider ||
+      provider === routeState(cls, routing, configured, entitlements).chosen
+    ) {
       return;
     }
     setRouting.mutate(
@@ -140,6 +181,7 @@ export function MarketDataSection() {
           <CoverageTable
             routing={routing}
             configured={configured}
+            entitlements={entitlements}
             busy={setRouting.isPending}
             onPick={pick}
           />
@@ -254,11 +296,13 @@ const GRID =
 function CoverageTable({
   routing,
   configured,
+  entitlements,
   busy,
   onPick,
 }: {
   routing: MarketDataRouting;
   configured: ReadonlySet<MarketDataProvider>;
+  entitlements: Partial<Record<MarketDataProvider, MarketDataEntitlements>>;
   busy: boolean;
   onPick: (cls: MarketDataAssetClass, provider: string) => void;
 }) {
@@ -277,7 +321,7 @@ function CoverageTable({
         <span />
       </div>
       {MARKET_DATA_ASSET_CLASSES.map((cls) => {
-        const state = routeState(cls, routing, configured);
+        const state = routeState(cls, routing, configured, entitlements);
         const coverage = MARKET_DATA_COVERAGE[cls];
         const choosable = coverage.length > 1;
         return (
@@ -295,7 +339,20 @@ function CoverageTable({
               className='contents'
             >
               {MARKET_DATA_PROVIDERS.map((p) =>
-                coverage.includes(p) ? (
+                coverage.includes(p) && entitlements[p]?.[cls] === false ? (
+                  <span
+                    key={p}
+                    role='img'
+                    data-testid={`market-data-plan-lacks-${cls}-${p}`}
+                    aria-label={t('market-data-plan-lacks', {
+                      provider: PROVIDER_NAME[p],
+                      cls: t(CLASS_LABEL[cls]),
+                    })}
+                    className='mx-auto flex size-4 items-center justify-center rounded-full bg-destructive text-white'
+                  >
+                    <X size={11} strokeWidth={3} />
+                  </span>
+                ) : coverage.includes(p) ? (
                   <ToggleGroupItem
                     key={p}
                     value={p}

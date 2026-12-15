@@ -119,9 +119,9 @@ export function SettingsPage() {
         <LanguageRow />
         <LegalRow />
       </div>
+      <MarketDataKeys />
       <ApiKeysSection />
       <ConnectedAppsSection />
-      <MarketDataKeys />
       {enabled ? (
         <div className='mt-4 md:flex md:justify-end'>
           <button

@@ -3,15 +3,20 @@ import {
   finestIntervalOf,
   type MarketDataAssetClass,
   type MarketDataProvider,
+  PER_TICKER_CLASSES,
   resolveMarketDataSource,
   servesInterval,
+  tickerEntitled,
 } from '@hoko/schemas';
 import { alpacaBars, alpacaQuotes, alpacaSymbols } from './alpaca';
 import { cachedPerUser } from './cache';
 import {
   loadMarketDataCredentials,
+  noteMarketDataEntitlement,
+  noteMarketDataTickerEntitlement,
   readMarketDataSettings,
 } from './credentials';
+import { indexClassFlag } from './entitlements';
 import {
   futuresRoot,
   massiveBars,
@@ -79,17 +84,115 @@ const ETF_LEADERS = [
   'ARKK',
 ];
 
-export async function sourceFor(
+interface SourceAt {
+  source: MarketDataProvider;
+  cls: MarketDataAssetClass;
+  ticker?: string;
+  known: boolean | undefined;
+  keyAsOf: string | null;
+}
+
+export async function sourceOf(
   userId: string,
   cls: MarketDataAssetClass,
-): Promise<MarketDataProvider> {
+  ticker?: string,
+): Promise<SourceAt> {
   const settings = await readMarketDataSettings(userId);
   const configured = new Set(
     settings.providers.filter((p) => p.configured).map((p) => p.provider),
   );
-  const source = resolveMarketDataSource(cls, settings.routing, configured);
+  const entitlements = Object.fromEntries(
+    settings.providers.map((p) => [p.provider, p.entitlements]),
+  );
+  const source = resolveMarketDataSource(
+    cls,
+    settings.routing,
+    configured,
+    entitlements,
+  );
   if (!source) throw new MarketDataError('no_source', cls);
-  return source;
+  const perTicker = ticker !== undefined && PER_TICKER_CLASSES.includes(cls);
+  return {
+    source,
+    cls,
+    ...(perTicker ? { ticker } : {}),
+    known: perTicker
+      ? tickerEntitled(entitlements[source], cls, ticker)
+      : entitlements[source]?.[cls],
+    keyAsOf:
+      settings.providers.find((p) => p.provider === source)?.verifiedAt ?? null,
+  };
+}
+
+export async function sourceFor(
+  userId: string,
+  cls: MarketDataAssetClass,
+): Promise<MarketDataProvider> {
+  return (await sourceOf(userId, cls)).source;
+}
+
+export function refusalSpeaksForClass(
+  source: MarketDataProvider,
+  req: Pick<BarsRequest, 'interval' | 'before'>,
+): boolean {
+  return (
+    source === 'massive' && req.interval === '1D' && req.before === undefined
+  );
+}
+
+async function noting<T>(
+  userId: string,
+  at: SourceAt,
+  classRefusal: boolean,
+  call: () => Promise<T>,
+): Promise<T> {
+  const { keyAsOf } = at;
+  const write = async (included: boolean) => {
+    if (keyAsOf === null) return;
+    const asOf = new Date(keyAsOf);
+    await (at.ticker === undefined
+      ? noteMarketDataEntitlement(userId, at.source, at.cls, included, asOf)
+      : noteMarketDataTickerEntitlement(
+          userId,
+          at.source,
+          at.cls,
+          at.ticker,
+          included,
+          indexClassFlag,
+          asOf,
+        ));
+  };
+  return withPlanNotes(
+    (included) =>
+      write(included).catch((e) =>
+        console.warn('market-data: entitlement note failed', e),
+      ),
+    at.known,
+    classRefusal,
+    call,
+  );
+}
+
+export async function withPlanNotes<T>(
+  note: (included: boolean) => Promise<unknown>,
+  known: boolean | undefined,
+  classRefusal: boolean,
+  call: () => Promise<T>,
+): Promise<T> {
+  try {
+    const out = await call();
+    if (known === undefined) await note(true);
+    return out;
+  } catch (e) {
+    if (
+      classRefusal &&
+      e instanceof MarketDataError &&
+      e.failure === 'plan_not_entitled'
+    ) {
+      await note(false);
+    }
+    throw e;
+  }
 }
 
 async function keyOf<P extends MarketDataProvider>(userId: string, p: P) {
@@ -195,10 +298,15 @@ export async function bars(
   cls: MarketDataAssetClass,
   req: BarsRequest,
 ): Promise<Candle[]> {
-  const source = await sourceFor(userId, cls);
+  const at = await sourceOf(userId, cls, req.ticker);
+  const { source } = at;
+  if (at.ticker !== undefined && at.known === false) {
+    throw new MarketDataError('plan_not_entitled', `${cls}:${req.ticker}`);
+  }
   if (!servesInterval(source, cls, req.interval)) {
     throw new MarketDataError('interval_not_served', req.interval);
   }
+  const classRefusal = refusalSpeaksForClass(source, req);
   const page = req.before === undefined ? 'new' : String(req.before);
   const key = `${userId}:${source}:bars:${cls}:${req.ticker}:${req.interval}:${req.limit}:${page}`;
 
@@ -206,7 +314,10 @@ export async function bars(
     return cachedPerUser(
       key,
       req.before === undefined ? TTL.alpacaNewest : TTL.history,
-      async () => alpacaBars(await keyOf(userId, 'alpaca'), req),
+      async () =>
+        noting(userId, at, classRefusal, async () =>
+          alpacaBars(await keyOf(userId, 'alpaca'), req),
+        ),
     );
   }
   const ttl = req.before === undefined ? TTL.massiveNewest : TTL.history;
@@ -218,17 +329,23 @@ export async function bars(
       TTL.frontContract,
       async () => {
         const creds = await keyOf(userId, 'massive');
-        return viaMassive(userId, () => massiveFrontContract(creds, root));
+        return noting(userId, at, true, () =>
+          viaMassive(userId, () => massiveFrontContract(creds, root)),
+        );
       },
     );
     return cachedPerUser(key, ttl, async () => {
       const creds = await keyOf(userId, 'massive');
-      return viaMassive(userId, () => massiveFuturesBars(creds, contract, req));
+      return noting(userId, at, classRefusal, () =>
+        viaMassive(userId, () => massiveFuturesBars(creds, contract, req)),
+      );
     });
   }
   return cachedPerUser(key, ttl, async () => {
     const creds = await keyOf(userId, 'massive');
-    return viaMassive(userId, () => massiveBars(creds, cls, req));
+    return noting(userId, at, classRefusal, () =>
+      viaMassive(userId, () => massiveBars(creds, cls, req)),
+    );
   });
 }
 

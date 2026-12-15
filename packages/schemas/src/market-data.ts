@@ -49,14 +49,74 @@ export const marketDataRouting = z
   );
 export type MarketDataRouting = z.infer<typeof marketDataRouting>;
 
+const entitlementFlags = Object.fromEntries(
+  MARKET_DATA_ASSET_CLASSES.map((c) => [c, z.boolean().optional()]),
+) as Record<MarketDataAssetClass, z.ZodOptional<z.ZodBoolean>>;
+
+export const marketDataEntitlements = z.object({
+  ...entitlementFlags,
+  tickers: z.record(z.string(), z.boolean()).optional(),
+});
+export type MarketDataEntitlements = z.infer<typeof marketDataEntitlements>;
+
+export const PER_TICKER_CLASSES: readonly MarketDataAssetClass[] = ['index'];
+
+export function entitlementKey(
+  cls: MarketDataAssetClass,
+  ticker: string,
+): string {
+  return `${cls}:${ticker}`;
+}
+
+export function tickerEntitled(
+  ent: MarketDataEntitlements | undefined,
+  cls: MarketDataAssetClass,
+  ticker: string,
+): boolean | undefined {
+  if (!PER_TICKER_CLASSES.includes(cls)) return ent?.[cls];
+  return ent?.tickers?.[entitlementKey(cls, ticker)];
+}
+
+export function partlyEntitled(
+  ent: MarketDataEntitlements | undefined,
+  cls: MarketDataAssetClass,
+): boolean {
+  if (!PER_TICKER_CLASSES.includes(cls) || ent?.[cls] === false) return false;
+  return Object.entries(ent?.tickers ?? {}).some(
+    ([k, v]) => k.startsWith(`${cls}:`) && v === false,
+  );
+}
+
 export function resolveMarketDataSource(
   cls: MarketDataAssetClass,
   routing: MarketDataRouting,
   configured: ReadonlySet<MarketDataProvider>,
+  entitlements: Partial<
+    Record<MarketDataProvider, MarketDataEntitlements>
+  > = {},
 ): MarketDataProvider | null {
+  const usable = (p: MarketDataProvider) =>
+    configured.has(p) && entitlements[p]?.[cls] !== false;
   const chosen = routing[cls];
-  if (chosen && configured.has(chosen)) return chosen;
-  return MARKET_DATA_COVERAGE[cls].find((p) => configured.has(p)) ?? null;
+  if (chosen && usable(chosen)) return chosen;
+  return MARKET_DATA_COVERAGE[cls].find(usable) ?? null;
+}
+
+export function marketDataClassBlock(
+  cls: MarketDataAssetClass,
+  settings: Pick<MarketDataSettings, 'providers' | 'routing'>,
+): 'no_key' | 'plan' | null {
+  const configured = new Set(
+    settings.providers.filter((p) => p.configured).map((p) => p.provider),
+  );
+  const entitlements = Object.fromEntries(
+    settings.providers.map((p) => [p.provider, p.entitlements]),
+  );
+  if (resolveMarketDataSource(cls, settings.routing, configured, entitlements))
+    return null;
+  return MARKET_DATA_COVERAGE[cls].some((p) => configured.has(p))
+    ? 'plan'
+    : 'no_key';
 }
 
 export const MARKET_DATA_FINEST: Readonly<
@@ -121,6 +181,7 @@ export const marketDataCredentialStatus = z.object({
   configured: z.boolean(),
   keyHint: z.string().nullable(),
   verifiedAt: z.string().nullable(),
+  entitlements: marketDataEntitlements,
 });
 export type MarketDataCredentialStatus = z.infer<
   typeof marketDataCredentialStatus

@@ -100,6 +100,7 @@ export interface SymbolSearchRow {
   watchGroup?: string;
   price?: string;
   changePct?: number;
+  unavailable?: string;
 }
 
 export interface SymbolSearchDetail {
@@ -115,6 +116,7 @@ export interface SymbolSearchVenue {
 
 export interface LockedCategory {
   provider: string;
+  reason?: 'no_key' | 'plan';
 }
 
 const ALL_VENUES = '__all__';
@@ -302,7 +304,10 @@ export function SymbolSearchPanel({
   const locked = tab === 'all' ? undefined : lockedCategories[tab];
   const lockedInAll =
     tab === 'all'
-      ? SYMBOL_CATEGORIES.filter((c) => lockedCategories[c] !== undefined)
+      ? SYMBOL_CATEGORIES.filter((c) => {
+          const l = lockedCategories[c];
+          return l !== undefined && l.reason !== 'plan';
+        })
       : [];
 
   const close = onClose;
@@ -401,6 +406,7 @@ export function SymbolSearchPanel({
               <KeyPlaceholder
                 category={tab as SymbolCategory}
                 provider={locked.provider}
+                reason={locked.reason ?? 'no_key'}
                 onOpenKeySettings={
                   onOpenKeySettings
                     ? () => {
@@ -422,6 +428,7 @@ export function SymbolSearchPanel({
                       <CommandItem
                         key={r.id}
                         value={r.id}
+                        disabled={r.unavailable !== undefined}
                         onSelect={() => pick(r)}
                         className={cn(
                           'gap-2.5 py-2',
@@ -535,16 +542,16 @@ export function SymbolIcon({
   row: Pick<SymbolSearchRow, 'ticker' | 'icon'>;
   size?: number;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string>();
   const box = { width: size, height: size };
-  if (row.icon && !failed) {
+  if (row.icon && row.icon !== failedSrc) {
     return (
       <img
         src={row.icon}
         alt=''
         style={box}
-        className='shrink-0 rounded-full'
-        onError={() => setFailed(true)}
+        className='hoko-logo-plate shrink-0 rounded-full'
+        onError={() => setFailedSrc(row.icon)}
       />
     );
   }
@@ -593,6 +600,11 @@ function SymbolRowBody({
           {row.name}
         </span>
       )}
+      {row.unavailable ? (
+        <span className='shrink-0 rounded border border-border px-1.5 py-0.5 text-[10px] text-muted-foreground'>
+          {row.unavailable}
+        </span>
+      ) : null}
       <span className='ml-auto flex shrink-0 flex-col items-end text-[11px] leading-tight'>
         {showQuote && row.price ? (
           <>
@@ -759,23 +771,27 @@ function DetailPane({
 function KeyPlaceholder({
   category,
   provider,
+  reason,
   onOpenKeySettings,
 }: {
   category: SymbolCategory;
   provider: string;
+  reason: 'no_key' | 'plan';
   onOpenKeySettings?: () => void;
 }) {
+  const vars = { category: t(TAB_LABEL[category]), provider };
   return (
     <div className='flex flex-col items-center gap-3 px-6 py-10 text-center'>
       <KeyRound className='size-6 text-muted-foreground' />
       <div className='text-sm'>
-        {t('markets-search-needs-key', {
-          category: t(TAB_LABEL[category]),
-          provider,
-        })}
+        {reason === 'plan'
+          ? t('markets-search-plan-lacks', vars)
+          : t('markets-search-needs-key', vars)}
       </div>
       <div className='max-w-sm text-muted-foreground text-xs'>
-        {t('markets-search-needs-key-why')}
+        {reason === 'plan'
+          ? t('markets-search-plan-lacks-why', vars)
+          : t('markets-search-needs-key-why')}
       </div>
       {onOpenKeySettings ? (
         <button
@@ -783,7 +799,9 @@ function KeyPlaceholder({
           onClick={onOpenKeySettings}
           className='rounded-md border border-border px-3 py-1.5 text-xs hover:bg-secondary'
         >
-          {t('markets-search-go-settings')}
+          {reason === 'plan'
+            ? t('markets-search-open-settings')
+            : t('markets-search-go-settings')}
         </button>
       ) : null}
     </div>

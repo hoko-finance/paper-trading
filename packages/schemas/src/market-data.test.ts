@@ -3,6 +3,7 @@ import {
   MARKET_DATA_ASSET_CLASSES,
   MARKET_DATA_COVERAGE,
   type MarketDataProvider,
+  marketDataClassBlock,
   marketDataRouting,
   putMarketDataCredentials,
   resolveMarketDataSource,
@@ -43,6 +44,50 @@ describe('market-data coverage and routing (#2282)', () => {
     ).toBe('massive');
     expect(resolveMarketDataSource('futures', {}, onlyMassive)).toBe('massive');
     expect(resolveMarketDataSource('forex', {}, none)).toBeNull();
+  });
+
+  test('resolve (#2311): a key whose plan lacks the class is passed over', () => {
+    const noIndex = { massive: { index: false, forex: true } };
+    expect(resolveMarketDataSource('index', {}, onlyMassive, noIndex)).toBe(
+      null,
+    );
+    expect(resolveMarketDataSource('futures', {}, onlyMassive, noIndex)).toBe(
+      'massive',
+    );
+    expect(
+      resolveMarketDataSource('stock', { stock: 'massive' }, both, {
+        massive: { stock: false },
+      }),
+    ).toBe('alpaca');
+  });
+
+  test('class block: no key vs a plan without the class', () => {
+    const status = (
+      provider: MarketDataProvider,
+      configured: boolean,
+      entitlements = {},
+    ) => ({
+      provider,
+      configured,
+      keyHint: null,
+      verifiedAt: null,
+      entitlements,
+    });
+    const settings = {
+      routing: {},
+      providers: [
+        status('alpaca', false),
+        status('massive', true, { index: false }),
+      ],
+    };
+    expect(marketDataClassBlock('index', settings)).toBe('plan');
+    expect(marketDataClassBlock('forex', settings)).toBeNull();
+    expect(
+      marketDataClassBlock('index', {
+        routing: {},
+        providers: [status('alpaca', false), status('massive', false)],
+      }),
+    ).toBe('no_key');
   });
 
   test('credentials: trimmed, pasted whitespace and quotes refused, no extra fields', () => {

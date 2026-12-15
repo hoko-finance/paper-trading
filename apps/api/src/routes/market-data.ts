@@ -20,6 +20,8 @@ import {
   saveMarketDataCredentials,
   saveMarketDataRouting,
 } from '../lib/market-data/credentials';
+import { probeEntitlements } from '../lib/market-data/entitlements';
+import { spendMassiveCall } from '../lib/market-data/quota';
 import { bars, quote, searchSymbols } from '../lib/market-data/service';
 import { MarketDataError } from '../lib/market-data/types';
 import { verifyMarketDataCredentials } from '../lib/market-data/verify';
@@ -295,13 +297,22 @@ export const marketDataRoutes = new OpenAPIHono<AuthEnv>({
   .openapi(putCredentialsRoute, async (c) => {
     const user = await ensureUser(c.get('privyDid'));
     const input = c.req.valid('json');
+    if (input.provider === 'massive') {
+      await spendMassiveCall(user.id).catch(() => {});
+    }
     const checked = await verifyMarketDataCredentials(input);
     if (!checked.ok) {
       return checked.error === 'credentials_invalid'
         ? c.json({ error: 'credentials_invalid' as const }, 422)
         : c.json({ error: 'vendor_unreachable' as const }, 502);
     }
-    await saveMarketDataCredentials(user.id, input);
+    const entitlements = {
+      ...checked.observed,
+      ...(await probeEntitlements(input, {
+        spend: () => spendMassiveCall(user.id),
+      })),
+    };
+    await saveMarketDataCredentials(user.id, input, new Date(), entitlements);
     forgetUser(user.id);
     c.header('Cache-Control', 'no-store');
     return c.json(await readMarketDataSettings(user.id), 200);

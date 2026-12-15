@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { PerpContract } from '@hoko/schemas';
+import { t } from '@/i18n';
 import type { Watchlist } from '@/lib/watchlist-groups';
 import {
   alternativesOf,
@@ -178,6 +179,18 @@ describe('detail (#2286)', () => {
 });
 
 describe('market-data rows (#2285)', () => {
+  test('an index the plan refuses (#2311): listed, marked, not openable', () => {
+    const spx = {
+      ticker: 'SPX',
+      description: 'S&P 500',
+      type: 'index' as const,
+    };
+    expect(dataRow('index', spx, true).unavailable).toBe(
+      t('markets-search-plan-lacks-row'),
+    );
+    expect(dataRow('index', spx).unavailable).toBeUndefined();
+  });
+
   test('the id loads the class venue; the row lists under its listing venue', () => {
     const r = dataRow('stock', {
       ticker: 'AAPL',
@@ -244,6 +257,66 @@ describe('market-data rows (#2285)', () => {
         now,
       ),
     ).toEqual({});
+  });
+
+  test('a shared name across markets is not one underlying: SPX the index vs the SPX6900 coin', () => {
+    const index = dataRow('index', {
+      ticker: 'SPX',
+      description: 'S&P 500',
+      type: 'index',
+    });
+    const coinPerp = venueRow('binance', {
+      ticker: 'SPXUSDT.P',
+      description: 'SPX / USDT Perpetual',
+      type: 'futures',
+    });
+    const coinHl = venueRow('hyperliquid', {
+      ticker: 'SPX',
+      description: 'SPX / USD Perpetual',
+      type: 'futures',
+    });
+    if (!coinPerp || !coinHl) throw new Error('rows');
+    const all = [index, coinPerp, coinHl];
+    expect(alternativesOf(index, all)).toEqual([]);
+    expect(alternativesOf(coinPerp, all).map((r) => r.id)).toEqual([
+      'hyperliquid:SPX',
+    ]);
+  });
+
+  test("a stock and a coin with the stock's ticker don't pair either", () => {
+    const stock = dataRow('stock', {
+      ticker: 'SOL',
+      description: 'Emeren Group',
+      type: 'stock',
+    });
+    const coin = contractRow('okx', contract('SOL-USDT-PERP', 'SOL'));
+    expect(alternativesOf(stock, [stock, coin])).toEqual([]);
+  });
+
+  test('gold as forex pairs with the gold perps; the euro with venue EUR pairs, not a coin', () => {
+    const xauusd = dataRow('forex', {
+      ticker: 'XAUUSD',
+      description: 'Gold',
+      type: 'forex',
+    });
+    const xauPerp = contractRow('bitget', contract('XAU-USDT-PERP', 'XAU'));
+    expect(alternativesOf(xauusd, [xauusd, xauPerp]).map((r) => r.id)).toEqual([
+      'bitget:XAU-USDT-PERP',
+    ]);
+    const eurusd = dataRow('forex', {
+      ticker: 'EURUSD',
+      description: 'Euro',
+      type: 'forex',
+    });
+    const eurSpot = venueRow('binance', {
+      ticker: 'EURUSDT',
+      description: 'EUR / USDT',
+      type: 'crypto',
+    });
+    if (!eurSpot) throw new Error('row');
+    expect(alternativesOf(eurusd, [eurusd, eurSpot]).map((r) => r.id)).toEqual([
+      'binance:EURUSDT',
+    ]);
   });
 
   test('AAPL the stock lists the AAPL perps as other ways to trade it', () => {

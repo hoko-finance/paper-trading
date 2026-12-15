@@ -8,6 +8,7 @@ import {
   test,
 } from 'bun:test';
 import type {
+  MarketDataEntitlements,
   MarketDataProvider,
   MarketDataRouting,
   MarketDataSettings,
@@ -35,6 +36,7 @@ setupDom();
 
 let configured: Partial<Record<MarketDataProvider, string>> = {};
 let routing: MarketDataRouting = {};
+let plans: Partial<Record<MarketDataProvider, MarketDataEntitlements>> = {};
 let putAnswer: 200 | 422 | 502 = 200;
 const calls: { method: string; url: string; body?: unknown }[] = [];
 
@@ -44,6 +46,7 @@ const settings = (): MarketDataSettings => ({
     configured: configured[provider] !== undefined,
     keyHint: configured[provider] ?? null,
     verifiedAt: configured[provider] ? '2026-12-15T08:00:00.000Z' : null,
+    entitlements: plans[provider] ?? {},
   })),
   routing,
 });
@@ -95,6 +98,7 @@ afterAll(() => {
 beforeEach(() => {
   configured = {};
   routing = {};
+  plans = {};
   putAnswer = 200;
   calls.length = 0;
 });
@@ -142,6 +146,45 @@ describe('routeState', () => {
     );
   });
 
+  test('some indices refused, the class not (#2311): "some indices", in use', () => {
+    expect(
+      routeState('index', {}, massiveOnly, {
+        massive: { index: true, tickers: { 'index:SPX': false } },
+      }),
+    ).toMatchObject({
+      actual: 'massive',
+      tone: 'warn',
+      note: t('market-data-route-partial', {
+        cls: t('market-data-class-index'),
+      }),
+    });
+  });
+
+  test("a key's known plan (#2311): lacking → named, included → no caveat", () => {
+    expect(
+      routeState('index', {}, massiveOnly, { massive: { index: false } }),
+    ).toMatchObject({
+      actual: null,
+      tone: 'warn',
+      note: t('market-data-route-plan-lacks', { provider: 'Massive' }),
+    });
+    expect(
+      routeState('index', {}, massiveOnly, { massive: { index: true } }),
+    ).toMatchObject({ actual: 'massive', tone: 'ok' });
+    expect(
+      routeState('stock', { stock: 'massive' }, both, {
+        massive: { stock: false },
+      }),
+    ).toMatchObject({
+      actual: 'alpaca',
+      tone: 'warn',
+      note: t('market-data-route-plan-fallback', {
+        chosen: 'Massive',
+        actual: 'Alpaca',
+      }),
+    });
+  });
+
   test('keyRequest: trimmed and complete, or null', () => {
     expect(keyRequest('alpaca', { keyId: ' PKABCDEFGH ' })).toBeNull();
     expect(
@@ -169,6 +212,34 @@ describe('MarketDataSection', () => {
       ).toBeTruthy();
     }
     expect(note(section, 'forex')).toBe(t('market-data-route-none'));
+  });
+
+  test("a plan without indices (#2311): a red ✗ in Massive's column, the class says why", async () => {
+    configured = { massive: 'WXYZ' };
+    plans = { massive: { index: false, forex: true } };
+    const { section } = open();
+    await waitFor(() =>
+      expect(
+        section.getByTestId('market-data-plan-lacks-index-massive'),
+      ).toBeTruthy(),
+    );
+    expect(
+      section
+        .getByTestId('market-data-plan-lacks-index-massive')
+        .getAttribute('aria-label'),
+    ).toBe(
+      t('market-data-plan-lacks', {
+        provider: 'Massive',
+        cls: t('market-data-class-index'),
+      }),
+    );
+    expect(note(section, 'index')).toBe(
+      t('market-data-route-plan-lacks', { provider: 'Massive' }),
+    );
+    expect(
+      section.queryByTestId('market-data-plan-lacks-forex-massive'),
+    ).toBeNull();
+    expect(note(section, 'forex')).toBe(t('market-data-route-in-use'));
   });
 
   test('save: the PUT carries the trimmed key, the card shows only its tail', async () => {

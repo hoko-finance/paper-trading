@@ -108,6 +108,16 @@ export const markets = {
     zh: '免费档只许个人使用，所以由你在设置里填自己的 Key，行情经你的账户取。',
     en: 'The free tier is for personal use only, so you add your own key in Settings and the data is fetched under your account.',
   },
+  'markets-search-plan-lacks': {
+    zh: '你的 {provider} 套餐不含{category}行情',
+    en: 'Your {provider} plan has no {category} data',
+  },
+  'markets-search-plan-lacks-why': {
+    zh: '这把 Key 请求{category}时数据源回了「套餐不含」。升级套餐后，在设置里重新保存 Key 即可。',
+    en: 'The source refused {category} for this key as outside its plan. After upgrading, save the key again in Settings.',
+  },
+  'markets-search-plan-lacks-row': { zh: '套餐不含', en: 'Not in plan' },
+  'markets-search-open-settings': { zh: '去设置', en: 'Open Settings' },
   'markets-search-go-settings': {
     zh: '去设置填 Key',
     en: 'Add a key in Settings',

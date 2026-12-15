@@ -85,6 +85,22 @@ describe('massiveBars', () => {
     expect(err).toBeInstanceOf(MarketDataError);
     expect((err as MarketDataError).failure).toBe('plan_not_entitled');
   });
+
+  test('a 403 without the NOT_AUTHORIZED body says nothing about the plan', async () => {
+    for (const res of [
+      () => new Response('<html>403 Forbidden</html>', { status: 403 }),
+      () => json({ status: 'ERROR' }, 403),
+    ]) {
+      const { fetchImpl } = stub(res);
+      const err = await massiveBars(
+        creds,
+        'index',
+        { ticker: 'SPX', interval: '1D', limit: 5 },
+        fetchImpl,
+      ).catch((e) => e);
+      expect((err as MarketDataError).failure).toBe('vendor_unreachable');
+    }
+  });
 });
 
 describe('futures', () => {

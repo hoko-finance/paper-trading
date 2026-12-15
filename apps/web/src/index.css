@@ -245,6 +245,11 @@ div[style*="z-index: var(--vela-z-tooltip)"] {
   white-space: pre-wrap;
 }
 
+.vela-sl-avatar > img:not([src^="data:"]),
+.hoko-logo-plate:not([src^="data:"]) {
+  background: radial-gradient(closest-side, #fff 84%, transparent 96%);
+}
+
 .vela-dsp-menu > div:not([class]):has(> .vela-dsp-mi) {
   display: none;
 }

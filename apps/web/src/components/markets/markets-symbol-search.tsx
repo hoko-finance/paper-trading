@@ -6,9 +6,10 @@ import {
   type MarketDataAssetClass,
   type MarketDataSettings,
   type MarketDataSymbolRow,
+  marketDataClassBlock,
   type PerpContract,
   perpSymbol,
-  resolveMarketDataSource,
+  tickerEntitled,
 } from '@hoko/schemas';
 import { useQueries } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
@@ -17,13 +18,14 @@ import { useDebounced } from '@/hooks/use-debounced';
 import { HOST, type HostSurface } from '@/host-edition';
 import { t } from '@/i18n';
 import { api, queryInit } from '@/lib/api';
-import { coinIconUrl } from '@/lib/coin-icon';
-import { coinName } from '@/lib/coin-names';
+import { coinName, isTradFiBase } from '@/lib/coin-names';
 import { useMarketDataSettings } from '@/lib/market-data';
+import { dataLogoUrl } from '@/lib/markets/data-logos';
 import { DATA_VENUE_OF, isDataVenue } from '@/lib/markets/data-venues';
 import { marketsTicker } from '@/lib/markets/ticker';
 import { isTradFiUnderlying } from '@/lib/perp-qty-unit';
 import { fmtPrice } from '@/lib/price-format';
+import { baseLogoUrl, venueLogoUrl } from '@/lib/symbol-logo';
 import { usePerpWatchlist, useTogglePerpWatch } from '@/lib/user-preferences';
 import { chordFromEvent, HOKO_KEY, isMacPlatform } from '@/lib/vela/chart-keys';
 import { marketStatusAt } from '@/lib/vela/market-badge';
@@ -90,7 +92,7 @@ export function contractRow(venue: string, c: PerpContract): SymbolSearchRow {
     venue,
     category: 'crypto',
     kind: 'perp',
-    icon: coinIconUrl(c.base),
+    icon: baseLogoUrl(c.base),
     price: fmtPrice(c.last, c.tickSize),
     ...(Number.isFinite(change) ? { changePct: change } : {}),
   };
@@ -111,7 +113,7 @@ export function venueRow(
     venue,
     category: 'crypto',
     kind: perp ? 'perp' : 'spot',
-    icon: coinIconUrl(base),
+    icon: venueLogoUrl(r.ticker),
   };
 }
 
@@ -134,6 +136,7 @@ const DATA_LISTING_FALLBACK: Record<MarketDataAssetClass, string> = {
 export function dataRow(
   cls: MarketDataAssetClass,
   r: MarketDataSymbolRow,
+  refused = false,
 ): SymbolSearchRow {
   return {
     id: rowIdOf(DATA_VENUE_OF[cls], r.ticker),
@@ -142,6 +145,8 @@ export function dataRow(
     venue: r.prefix ?? DATA_LISTING_FALLBACK[cls],
     category: cls,
     kind: DATA_KIND[cls],
+    icon: dataLogoUrl(cls, r.ticker),
+    ...(refused ? { unavailable: t('markets-search-plan-lacks-row') } : {}),
   };
 }
 
@@ -217,16 +222,41 @@ export function withWatchlist(
   return [...front, ...marked.filter((r) => !picked.has(r.id))];
 }
 
+const VENUE_FIATS: ReadonlySet<string> = new Set([
+  'EUR',
+  'GBP',
+  'JPY',
+  'AUD',
+  'CAD',
+  'CHF',
+]);
+
+export function underlyingFamily(
+  row: SymbolSearchRow,
+): 'tradfi' | 'fx' | 'crypto' {
+  const base = baseOfRow(row).toUpperCase();
+  if (row.category !== 'crypto') {
+    if (row.category === 'forex' && !isTradFiBase(base)) return 'fx';
+    return 'tradfi';
+  }
+  if (VENUE_FIATS.has(base)) return 'fx';
+  const symbol = targetOfRowId(row.id)?.symbol ?? '';
+  if (symbol.includes(':') || isTradFiBase(base)) return 'tradfi';
+  return 'crypto';
+}
+
 export function alternativesOf(
   row: SymbolSearchRow,
   rows: readonly SymbolSearchRow[],
 ): SymbolSearchRow[] {
   const base = baseOfRow(row).toUpperCase();
   if (base === '') return [];
+  const family = underlyingFamily(row);
   const seen = new Set<string>([row.id]);
   const out: SymbolSearchRow[] = [];
   for (const r of rows) {
     if (seen.has(r.id) || baseOfRow(r).toUpperCase() !== base) continue;
+    if (underlyingFamily(r) !== family) continue;
     seen.add(r.id);
     out.push(r);
   }
@@ -310,29 +340,29 @@ export function marketDataSearchSurface(
   if (!keys) {
     return { dataClasses: [], lockedCategories: {}, categories: ['crypto'] };
   }
+  const block = (c: MarketDataAssetClass) =>
+    settings ? marketDataClassBlock(c, settings) : 'no_key';
+  const dataClasses = MARKET_DATA_ASSET_CLASSES.filter(
+    (c) => settings !== undefined && block(c) === null,
+  );
   const configured = new Set(
     (settings?.providers ?? [])
       .filter((p) => p.configured)
       .map((p) => p.provider),
   );
-  const dataClasses = MARKET_DATA_ASSET_CLASSES.filter(
-    (c) =>
-      settings !== undefined &&
-      resolveMarketDataSource(c, settings.routing, configured) !== null,
-  );
+  const nameOf = (p: string) => (p === 'alpaca' ? 'Alpaca' : 'Massive');
   const lockedCategories: Partial<
     Record<MarketDataAssetClass, LockedCategory>
   > = settings
     ? Object.fromEntries(
         MARKET_DATA_ASSET_CLASSES.filter((c) => !dataClasses.includes(c)).map(
-          (c) => [
-            c,
-            {
-              provider: MARKET_DATA_COVERAGE[c]
-                .map((p) => (p === 'alpaca' ? 'Alpaca' : 'Massive'))
-                .join(' / '),
-            },
-          ],
+          (c) => {
+            const reason = block(c) === 'plan' ? 'plan' : 'no_key';
+            const providers = MARKET_DATA_COVERAGE[c].filter(
+              (p) => reason === 'no_key' || configured.has(p),
+            );
+            return [c, { provider: providers.map(nameOf).join(' / '), reason }];
+          },
         ),
       )
     : {};
@@ -424,16 +454,22 @@ export function MarketsSymbolSearch({
           queryInit(signal),
         );
         if (!res.ok) throw new Error(`market-data symbols ${res.status}`);
-        return (await res.json()).symbols;
+        return res.json();
       },
       enabled: open,
       staleTime: 5 * 60_000,
       retry: false,
     })),
   });
-  const dataRows = dataClasses.flatMap((cls, i) =>
-    (dataQs[i]?.data ?? []).map((r) => dataRow(cls, r)),
-  );
+  const dataRows = dataClasses.flatMap((cls, i) => {
+    const answer = dataQs[i]?.data;
+    const plan = settings?.providers.find(
+      (p) => p.provider === answer?.source,
+    )?.entitlements;
+    return (answer?.symbols ?? []).map((r) =>
+      dataRow(cls, r, tickerEntitled(plan, cls, r.ticker) === false),
+    );
+  });
   const listingVenues = [...new Set(dataRows.map((r) => r.venue))];
 
   const order = useMemo(

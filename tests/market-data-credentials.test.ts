@@ -72,12 +72,14 @@ describe.skipIf(!DB_UP)('market-data credentials (#2282)', () => {
           configured: false,
           keyHint: null,
           verifiedAt: null,
+          entitlements: {},
         },
         {
           provider: 'massive',
           configured: false,
           keyHint: null,
           verifiedAt: null,
+          entitlements: {},
         },
       ],
       routing: {},
@@ -87,13 +89,17 @@ describe.skipIf(!DB_UP)('market-data credentials (#2282)', () => {
 
   test('save → settings show the hint only; load returns the plaintext', async () => {
     const at = new Date('2026-12-15T08:00:00.000Z');
-    await lib.saveMarketDataCredentials(USER, alpaca, at);
+    await lib.saveMarketDataCredentials(USER, alpaca, at, {
+      stock: true,
+      etf: true,
+    });
     const settings = await lib.readMarketDataSettings(USER);
     expect(settings.providers[0]).toEqual({
       provider: 'alpaca',
       configured: true,
       keyHint: 'ABCD',
       verifiedAt: at.toISOString(),
+      entitlements: { stock: true, etf: true },
     });
     const text = JSON.stringify(settings);
     expect(text).not.toContain(alpacaKey.keyId);
@@ -192,6 +198,160 @@ describe.skipIf(!DB_UP)('market-data credentials (#2282)', () => {
     const after = await lib.readMarketDataSettings(USER);
     expect(after.providers[0]?.configured).toBe(false);
     expect(after.routing).toEqual({ etf: 'alpaca' });
+  });
+
+  test('entitlements (#2311): saved with the key, noted per class, replaced by a re-save', async () => {
+    const plan = async () =>
+      (await lib.readMarketDataSettings(USER)).providers.find(
+        (p) => p.provider === 'massive',
+      )?.entitlements;
+    const first = new Date('2026-12-15T08:00:00.000Z');
+    await lib.saveMarketDataCredentials(USER, massive, first, {
+      forex: true,
+    });
+    expect(await plan()).toEqual({ forex: true });
+    await lib.noteMarketDataEntitlement(USER, 'massive', 'index', false, first);
+    await lib.noteMarketDataEntitlement(
+      USER,
+      'massive',
+      'futures',
+      true,
+      first,
+    );
+    expect(await plan()).toEqual({ forex: true, index: false, futures: true });
+    await lib.noteMarketDataEntitlement(USER, 'massive', 'index', true, first);
+    expect(await plan()).toEqual({ forex: true, index: true, futures: true });
+    const second = new Date('2026-12-15T08:00:05.000Z');
+    await lib.saveMarketDataCredentials(USER, massive, second, {
+      index: false,
+    });
+    expect(await plan()).toEqual({ index: false });
+    const nobody = '00000000-0000-4000-8000-000000022282';
+    await lib.noteMarketDataEntitlement(
+      nobody,
+      'massive',
+      'index',
+      false,
+      second,
+    );
+    const rows = await conn().execute<{ n: number }>(
+      sql`select count(*)::int as n from hoko.market_data_credentials
+           where user_id = ${nobody}`,
+    );
+    expect(rows[0]?.n).toBe(0);
+  });
+
+  test('per-ticker entitlements (#2311): an index noted alone, the class derived, other keys kept', async () => {
+    const plan = async () =>
+      (await lib.readMarketDataSettings(USER)).providers.find(
+        (p) => p.provider === 'massive',
+      )?.entitlements;
+    const { indexClassFlag } = await import(
+      '../apps/api/src/lib/market-data/entitlements'
+    );
+    const savedAt = new Date('2026-12-15T09:00:00.000Z');
+    await lib.saveMarketDataCredentials(USER, massive, savedAt, {
+      forex: true,
+      tickers: { 'index:SPX': false },
+    });
+    expect((await plan())?.index).toBeUndefined();
+    await lib.noteMarketDataTickerEntitlement(
+      USER,
+      'massive',
+      'index',
+      'NDX',
+      true,
+      indexClassFlag,
+      savedAt,
+    );
+    expect(await plan()).toEqual({
+      forex: true,
+      index: true,
+      tickers: { 'index:SPX': false, 'index:NDX': true },
+    });
+    for (const t of ['NDX', 'COMP', 'DJI', 'RUT', 'VIX']) {
+      await lib.noteMarketDataTickerEntitlement(
+        USER,
+        'massive',
+        'index',
+        t,
+        false,
+        indexClassFlag,
+        savedAt,
+      );
+    }
+    expect((await plan())?.index).toBe(false);
+    expect((await plan())?.forex).toBe(true);
+  });
+
+  test("a note earned by a replaced key is dropped (#2315 review): the old key's refusal never lands on the new one", async () => {
+    const plan = async () =>
+      (await lib.readMarketDataSettings(USER)).providers.find(
+        (p) => p.provider === 'massive',
+      );
+    const { indexClassFlag } = await import(
+      '../apps/api/src/lib/market-data/entitlements'
+    );
+    const oldKeyAt = new Date('2026-12-15T10:00:00.000Z');
+    await lib.saveMarketDataCredentials(USER, massive, oldKeyAt, {});
+    const asRead = new Date((await plan())?.verifiedAt ?? '');
+    expect(asRead).toEqual(oldKeyAt);
+
+    const newKeyAt = new Date('2026-12-15T10:00:07.000Z');
+    await lib.saveMarketDataCredentials(USER, massive, newKeyAt, {
+      forex: true,
+      index: true,
+    });
+    await lib.noteMarketDataEntitlement(
+      USER,
+      'massive',
+      'forex',
+      false,
+      asRead,
+    );
+    await lib.noteMarketDataTickerEntitlement(
+      USER,
+      'massive',
+      'index',
+      'SPX',
+      false,
+      indexClassFlag,
+      asRead,
+    );
+    expect((await plan())?.entitlements).toEqual({ forex: true, index: true });
+
+    await lib.noteMarketDataEntitlement(
+      USER,
+      'massive',
+      'forex',
+      false,
+      newKeyAt,
+    );
+    await lib.noteMarketDataTickerEntitlement(
+      USER,
+      'massive',
+      'index',
+      'SPX',
+      false,
+      indexClassFlag,
+      newKeyAt,
+    );
+    expect((await plan())?.entitlements).toEqual({
+      forex: false,
+      tickers: { 'index:SPX': false },
+    });
+  });
+
+  test('a stray entitlements value reads as unknown', async () => {
+    await lib.saveMarketDataCredentials(USER, massive, new Date());
+    await conn().execute(
+      sql`update hoko.market_data_credentials set entitlements = '{"index":"no"}'
+           where user_id = ${USER} and provider = 'massive'`,
+    );
+    const p = (await lib.readMarketDataSettings(USER)).providers.find(
+      (x) => x.provider === 'massive',
+    );
+    expect(p?.entitlements).toEqual({});
   });
 
   test('a stored routing that no longer validates reads as none', async () => {

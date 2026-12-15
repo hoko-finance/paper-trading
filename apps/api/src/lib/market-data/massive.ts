@@ -13,7 +13,7 @@ import {
   type MarketDataQuote,
   type MarketDataSymbol,
 } from './types';
-import { MASSIVE_BASE, massiveHeaders } from './verify';
+import { MASSIVE_BASE, massiveHeaders, massivePlanRefusal } from './verify';
 
 const SPAN: Record<CandleInterval, { mult: number; span: string }> = {
   '1m': { mult: 1, span: 'minute' },
@@ -81,6 +81,7 @@ export const FUTURES: readonly {
 export const INDICES: readonly { ticker: string; name: string }[] = [
   { ticker: 'SPX', name: 'S&P 500' },
   { ticker: 'NDX', name: 'Nasdaq-100' },
+  { ticker: 'COMP', name: 'Nasdaq Composite' },
   { ticker: 'DJI', name: 'Dow Jones Industrial Average' },
   { ticker: 'RUT', name: 'Russell 2000' },
   { ticker: 'VIX', name: 'Cboe Volatility Index' },
@@ -175,6 +176,7 @@ export async function massiveForexSymbols(
       fetchImpl,
       url,
       massiveHeaders(creds),
+      massivePlanRefusal,
     );
     rows.push(...(page.results ?? []));
     url = vendorNextUrl(page.next_url);
@@ -212,6 +214,7 @@ export async function massiveSearchStocks(
     fetchImpl,
     `${MASSIVE_BASE}/v3/reference/tickers?${q}`,
     massiveHeaders(creds),
+    massivePlanRefusal,
   );
   return (page.results ?? []).map((r) => ({
     ticker: r.ticker,
@@ -246,6 +249,7 @@ export async function massiveFrontContract(
     fetchImpl,
     `${MASSIVE_BASE}/futures/v1/contracts?${q}`,
     massiveHeaders(creds),
+    massivePlanRefusal,
   );
   const front = (page.results ?? [])
     .filter(
@@ -303,6 +307,7 @@ export async function massiveBars(
     fetchImpl,
     `${MASSIVE_BASE}/v2/aggs/ticker/${encodeURIComponent(massiveTicker(cls, req.ticker))}/range/${mult}/${span}/${from}/${to}?${q}`,
     massiveHeaders(creds),
+    massivePlanRefusal,
   );
   return (page.results ?? [])
     .filter((a) => req.before === undefined || a.t < req.before)
@@ -338,6 +343,7 @@ export async function massiveFuturesBars(
     fetchImpl,
     `${MASSIVE_BASE}/futures/v1/aggs/${encodeURIComponent(contract)}?${q}`,
     massiveHeaders(creds),
+    massivePlanRefusal,
   );
   return (page.results ?? [])
     .map((a) =>

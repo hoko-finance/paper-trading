@@ -11,21 +11,28 @@ const massive = putMarketDataCredentials.parse({
   credentials: { apiKey: 'massive-test-key' },
 });
 
-function stub(status: number | Error) {
+function stub(status: number | Error, body = '{"echo":"massive-test-key"}') {
   const calls: { url: string; headers: Record<string, string> }[] = [];
   const fetchImpl = async (url: string, init: RequestInit) => {
     calls.push({ url, headers: init.headers as Record<string, string> });
     if (status instanceof Error) throw status;
-    return new Response('{"echo":"massive-test-key"}', { status });
+    return new Response(body, { status });
   };
   return { calls, fetchImpl };
 }
+
+const NOT_AUTHORIZED = JSON.stringify({
+  status: 'NOT_AUTHORIZED',
+  request_id: 'r1',
+  message: 'You are not entitled to this data.',
+});
 
 describe('verifyMarketDataCredentials (#2282)', () => {
   test('Alpaca: key pair in the APCA headers, an IEX bar (free on every plan)', async () => {
     const { calls, fetchImpl } = stub(200);
     expect(await verifyMarketDataCredentials(alpaca, fetchImpl)).toEqual({
       ok: true,
+      observed: { stock: true, etf: true },
     });
     expect(calls[0]?.url).toContain('data.alpaca.markets/v2/stocks/SPY/bars');
     expect(calls[0]?.url).toContain('feed=iex');
@@ -33,21 +40,53 @@ describe('verifyMarketDataCredentials (#2282)', () => {
     expect(calls[0]?.headers['APCA-API-SECRET-KEY']).toBe('test-secret-value');
   });
 
-  test('Massive: the key in a header, never in the URL', async () => {
+  test('Massive: a stocks request, the key in a header, never in the URL', async () => {
     const { calls, fetchImpl } = stub(200);
-    expect((await verifyMarketDataCredentials(massive, fetchImpl)).ok).toBe(
-      true,
-    );
+    expect(await verifyMarketDataCredentials(massive, fetchImpl)).toEqual({
+      ok: true,
+      observed: { stock: true, etf: true },
+    });
+    expect(calls[0]?.url).toContain('/v2/aggs/ticker/AAPL/prev');
     expect(calls[0]?.url).not.toContain('massive-test-key');
     expect(calls[0]?.headers.Authorization).toBe('Bearer massive-test-key');
   });
 
-  test.each([401, 403])('%i → credentials_invalid', async (status) => {
-    const { fetchImpl } = stub(status);
+  test('Massive 403 NOT_AUTHORIZED (#2311): a good key whose plan lacks stocks', async () => {
+    const { fetchImpl } = stub(403, NOT_AUTHORIZED);
     expect(await verifyMarketDataCredentials(massive, fetchImpl)).toEqual({
-      ok: false,
-      error: 'credentials_invalid',
+      ok: true,
+      observed: { stock: false, etf: false },
     });
+  });
+
+  test.each([
+    ['another JSON body', '{"status":"ERROR","error":"forbidden"}'],
+    ['an HTML block page', '<html><body>403 Forbidden</body></html>'],
+    ['an empty body', ''],
+    ['a JSON null', 'null'],
+  ])(
+    'Massive 403 that is not the plan refusal (%s): nothing stored, retry',
+    async (_, body) => {
+      const { fetchImpl } = stub(403, body);
+      expect(await verifyMarketDataCredentials(massive, fetchImpl)).toEqual({
+        ok: false,
+        error: 'vendor_unreachable',
+      });
+    },
+  );
+
+  test('401 → credentials_invalid (both); Alpaca 403 too', async () => {
+    for (const [input, status] of [
+      [massive, 401],
+      [alpaca, 401],
+      [alpaca, 403],
+    ] as const) {
+      const { fetchImpl } = stub(status);
+      expect(await verifyMarketDataCredentials(input, fetchImpl)).toEqual({
+        ok: false,
+        error: 'credentials_invalid',
+      });
+    }
   });
 
   test.each([

@@ -1,4 +1,8 @@
-import type { MarketDataProvider, MarketDataRouting } from '@hoko/schemas';
+import type {
+  MarketDataEntitlements,
+  MarketDataProvider,
+  MarketDataRouting,
+} from '@hoko/schemas';
 import { sql } from 'drizzle-orm';
 import {
   check,
@@ -26,6 +30,10 @@ export const marketDataCredentials = hoko.table(
 
     keyHint: text('key_hint').notNull(),
     verifiedAt: timestamp('verified_at', { withTimezone: true }).notNull(),
+    entitlements: jsonb('entitlements')
+      .$type<MarketDataEntitlements>()
+      .notNull()
+      .default({}),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

@@ -5027,6 +5027,8 @@ export const perp = {
     en: 'Remove all indicators',
   },
   'perp-chart-menu-chart-settings': { zh: '图表设置…', en: 'Chart settings…' },
+  'perp-chart-menu-show-chart': { zh: '显示图表', en: 'Show chart' },
+  'perp-chart-menu-hide-chart': { zh: '隐藏图表', en: 'Hide chart' },
   'perp-chart-menu-show-buy-sell': {
     zh: '显示买入和卖出按钮',
     en: 'Show buy and sell buttons',

@@ -34,17 +34,33 @@ export const marketData = {
     en: 'No {chosen} key: using {actual}',
   },
   'market-data-route-none': { zh: '未配置 Key', en: 'No key set' },
+  'market-data-route-plan-lacks': {
+    zh: '你的 {provider} 套餐不含',
+    en: 'Not in your {provider} plan',
+  },
+  'market-data-route-plan-fallback': {
+    zh: '{chosen} 套餐不含，暂用 {actual}',
+    en: 'Not in your {chosen} plan: using {actual}',
+  },
+  'market-data-plan-lacks': {
+    zh: '你的 {provider} 套餐不含{cls}',
+    en: 'Your {provider} plan has no {cls}',
+  },
   'market-data-index-paid': {
-    zh: 'Massive 免费档不含指数',
-    en: "Massive's free tier has no indices",
+    zh: 'Massive 免费档只含部分指数',
+    en: "Massive's free tier has only some indices",
+  },
+  'market-data-route-partial': {
+    zh: '部分{cls}（套餐限制）',
+    en: 'Some {cls} (plan limit)',
   },
   'market-data-alpaca-note': {
     zh: '免费档：美股与 ETF，约延迟 15 分钟，每分钟 200 次',
     en: 'Free tier: US stocks and ETFs, about 15 minutes delayed, 200 requests a minute',
   },
   'market-data-massive-note': {
-    zh: '免费档：股票历史 2 年，外汇与期货只到前一交易日收盘，不含指数，每分钟 5 次',
-    en: 'Free tier: 2 years of stock history, forex and futures only up to the previous close, no indices, 5 requests a minute',
+    zh: '免费档：股票历史 2 年，外汇与期货只到前一交易日收盘，只含部分指数，每分钟 5 次',
+    en: 'Free tier: 2 years of stock history, forex and futures only up to the previous close, only some indices, 5 requests a minute',
   },
   'market-data-key-none': { zh: '未配置', en: 'Not set' },
   'market-data-key-set': {

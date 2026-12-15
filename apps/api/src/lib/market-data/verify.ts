@@ -1,6 +1,7 @@
 import type {
   AlpacaCredentials,
   MarketDataCredentialError,
+  MarketDataEntitlements,
   MassiveCredentials,
   PutMarketDataCredentials,
 } from '@hoko/schemas';
@@ -11,7 +12,7 @@ export const MASSIVE_BASE = 'https://api.massive.com';
 const VERIFY_TIMEOUT_MS = 8_000;
 
 export type VerifyResult =
-  | { ok: true }
+  | { ok: true; observed: MarketDataEntitlements }
   | { ok: false; error: MarketDataCredentialError };
 
 type Fetch = (input: string, init: RequestInit) => Promise<Response>;
@@ -35,9 +36,23 @@ function requestFor(input: PutMarketDataCredentials): {
     };
   }
   return {
-    url: `${MASSIVE_BASE}/v3/reference/tickers?limit=1`,
+    url: `${MASSIVE_BASE}/v2/aggs/ticker/AAPL/prev`,
     headers: massiveHeaders(input.credentials),
   };
+}
+
+export async function massivePlanRefusal(res: Response): Promise<boolean> {
+  if (res.status !== 403) return false;
+  try {
+    const body: unknown = await res.json();
+    return (
+      typeof body === 'object' &&
+      body !== null &&
+      (body as { status?: unknown }).status === 'NOT_AUTHORIZED'
+    );
+  } catch {
+    return false;
+  }
 }
 
 export async function verifyMarketDataCredentials(
@@ -54,8 +69,13 @@ export async function verifyMarketDataCredentials(
   } catch {
     return { ok: false, error: 'vendor_unreachable' };
   }
+  if (res.status === 403 && input.provider === 'massive') {
+    return (await massivePlanRefusal(res))
+      ? { ok: true, observed: { stock: false, etf: false } }
+      : { ok: false, error: 'vendor_unreachable' };
+  }
   await res.body?.cancel().catch(() => {});
-  if (res.ok) return { ok: true };
+  if (res.ok) return { ok: true, observed: { stock: true, etf: true } };
   if (res.status === 401 || res.status === 403) {
     return { ok: false, error: 'credentials_invalid' };
   }

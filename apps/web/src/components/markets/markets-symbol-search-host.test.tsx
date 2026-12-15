@@ -112,6 +112,35 @@ describe('market-data in the symbol search, by host', () => {
     expect(s.categories).toContain('stock');
   });
 
+  test('a Massive plan without indices (#2311): indices locked for the plan, the rest open', () => {
+    const s = marketDataSearchSurface(true, {
+      routing: {},
+      providers: [
+        {
+          provider: 'alpaca',
+          configured: false,
+          keyHint: null,
+          verifiedAt: null,
+          entitlements: {},
+        },
+        {
+          provider: 'massive',
+          configured: true,
+          keyHint: 'WXYZ',
+          verifiedAt: '2026-12-15T08:00:00.000Z',
+          entitlements: { index: false, forex: true },
+        },
+      ],
+    });
+    expect(s.lockedCategories.index).toEqual({
+      provider: 'Massive',
+      reason: 'plan',
+    });
+    expect(s.dataClasses).toContain('forex');
+    expect(s.dataClasses).toContain('futures');
+    expect(s.dataClasses).not.toContain('index');
+  });
+
   test('live, settings not answered yet: nothing locked (no flash of key panels)', () => {
     expect(marketDataSearchSurface(true, undefined).lockedCategories).toEqual(
       {},

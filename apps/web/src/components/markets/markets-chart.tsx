@@ -48,10 +48,11 @@ import {
   useChartColors,
 } from '@/lib/chart-theme';
 import { cellViewKey } from '@/lib/chart-view-state';
-import { coinIconUrl, perpBaseOf } from '@/lib/coin-icon';
+import { perpBaseOf } from '@/lib/coin-icon';
 import { displayTimeZone } from '@/lib/display-time';
 import { exchangeName } from '@/lib/exchanges';
 import { candleChannel, restInterval } from '@/lib/market-live';
+import { dataLogoUrl } from '@/lib/markets/data-logos';
 import {
   classOfDataVenue,
   DATA_VENUES,
@@ -69,6 +70,7 @@ import { marketsTicker } from '@/lib/markets/ticker';
 import { EXTRA_VENUES } from '@/lib/markets/venues';
 import { PERP_TRADE_EXCHANGES } from '@/lib/perp-orders';
 import { alertEnvOf, alertPriceAt } from '@/lib/price-alerts/chart';
+import { baseLogoUrl } from '@/lib/symbol-logo';
 import { useDraftRisk, useLossFill } from '@/lib/trade-prefs';
 import { tradFiSessionOf } from '@/lib/trading-sessions';
 import { AxisPlusButton } from '@/lib/vela/axis-plus-button';
@@ -490,7 +492,7 @@ function createMarketsProvider(
       if (initial) hooks.onInitialError(symbol);
       else hooks.onBackfillError();
     },
-    symbolIcon: (ticker) => coinIconUrl(perpBaseOf(ticker)),
+    symbolIcon: (ticker) => baseLogoUrl(perpBaseOf(ticker)),
   });
 }
 
@@ -571,6 +573,7 @@ function createDataVenueProvider(
       if (initial) hooks.onInitialError(symbol, keyNeeded);
       else hooks.onBackfillError();
     },
+    symbolIcon: (ticker) => dataLogoUrl(cls, ticker),
   });
   const sessionOf = provider.sessionOf.bind(provider);
   const known = (ticker: string) => {
