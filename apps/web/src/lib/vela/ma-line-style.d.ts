@@ -29,4 +29,7 @@ export declare function lineStyleOf(v: InputValue | undefined): LineStyle;
 export declare function withLineInputs(inputs: readonly InputSchema[], lines: readonly LineSpec[]): InputSchema[];
 export declare function patchSpec(spec: ClassicSpec, lines: readonly LineSpec[]): void;
 export declare function ensureMaLineStyles(): void;
+export declare function primeMaLineStyles(build?: () => {
+    destroy(): void;
+}): void;
 export {};

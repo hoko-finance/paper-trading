@@ -1,4 +1,5 @@
 // Hoko — generated declarations; the source is not public. Elastic License 2.0, see LICENSE at the repository root.
+import { type RendererLayerArgs } from '@luxalgo/vela/plugin';
 import { type Bar } from './study-math';
 export declare const HOVER_RULER_TYPE = "hoko.hover-ruler";
 export type RangeStyle = 'none' | 'line' | 'background' | 'both';
@@ -44,4 +45,5 @@ export declare function atrText(mult: number, value: number, decimals: number, e
     price: number;
     decimals: number;
 }): string;
+export declare function hoverRulerHasContent(args: RendererLayerArgs): boolean;
 export declare function ensureHoverRulerLayer(): void;

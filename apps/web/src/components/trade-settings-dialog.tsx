@@ -144,6 +144,16 @@ const DISPLAY_LAYER_ROWS: readonly LayerRow[] = [
     hint: 'perp-chart-high-low-hint',
   },
   {
+    layer: 'bidAskLabels',
+    label: 'perp-chart-bid-ask-labels',
+    hint: 'perp-chart-bid-ask-labels-hint',
+  },
+  {
+    layer: 'bidAskLines',
+    label: 'perp-chart-bid-ask-lines',
+    hint: 'perp-chart-bid-ask-lines-hint',
+  },
+  {
     layer: 'symbolWatermark',
     label: 'perp-chart-symbol-watermark',
     hint: 'perp-chart-symbol-watermark-hint',

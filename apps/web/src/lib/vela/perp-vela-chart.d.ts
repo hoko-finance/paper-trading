@@ -4,6 +4,7 @@ import { type CandlePriceType, type ExchangeId, type Fill } from '@hoko/schemas'
 import { type ReactNode } from 'react';
 import type { PriceLevel } from '@/lib/chart-overlays';
 import { type ThemeColors } from '@/lib/chart-theme';
+import { type BidAskShown } from './bid-ask';
 import { type LayoutDoc, type LayoutSync } from './chart-layout-sync';
 import type { ChartShortcuts } from './chart-shortcuts';
 import type { ChartVisibility } from './chart-visibility';
@@ -63,6 +64,9 @@ export interface PerpVelaChartProps {
     highLow: boolean;
     symbolWatermark: boolean;
     onSymbolWatermarkChange: (on: boolean) => void;
+    bidAskLabels?: boolean;
+    bidAskLines?: boolean;
+    onBidAskChange?: (shown: BidAskShown) => void;
     demoWatermark?: boolean;
     paperWatermark?: boolean;
     colors: ThemeColors;

@@ -1555,6 +1555,12 @@ function PerpBasicChart({
               replayHistory={replayHistory}
               symbolWatermark={layers.symbolWatermark}
               onSymbolWatermarkChange={(on) => setLayer('symbolWatermark', on)}
+              bidAskLabels={layers.bidAskLabels}
+              bidAskLines={layers.bidAskLines}
+              onBidAskChange={(shown) => {
+                setLayer('bidAskLabels', shown.labels);
+                setLayer('bidAskLines', shown.lines);
+              }}
               demoWatermark={demoWatermark}
               paperWatermark={layers.paperWatermark}
               colors={colors}

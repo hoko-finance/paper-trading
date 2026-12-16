@@ -250,7 +250,7 @@ div[style*="z-index: var(--vela-z-tooltip)"] {
   background: radial-gradient(closest-side, #fff 84%, transparent 96%);
 }
 
-.vela-dsp-menu > div:not([class]):has(> .vela-dsp-mi) {
+.vela-dsp-menu > .vela-dsp-mi[role="menuitem"]:not(:last-child) {
   display: none;
 }
 

@@ -771,6 +771,16 @@ export const perp = {
     zh: '当前可视区间里的最高价与最低价',
     en: 'Highest and lowest price in the visible range',
   },
+  'perp-chart-bid-ask-labels': { zh: '买卖价价签', en: 'Bid and ask labels' },
+  'perp-chart-bid-ask-labels-hint': {
+    zh: '在价格轴上标出盘口的买一价（蓝）与卖一价（红），与右侧盘口同一份数据（仅基础图表）',
+    en: 'Best bid (blue) and best ask (red) on the price scale, from the same order book as the panel beside it (basic chart only)',
+  },
+  'perp-chart-bid-ask-lines': { zh: '买卖价线', en: 'Bid and ask lines' },
+  'perp-chart-bid-ask-lines-hint': {
+    zh: '在买一价与卖一价各画一条横跨图表的点线（仅基础图表）',
+    en: 'A dotted line across the chart at the best bid and at the best ask (basic chart only)',
+  },
   'perp-chart-indicators': { zh: '指标', en: 'Indicators' },
   'perp-chart-indicators-hint': {
     zh: '你添加的全部指标，一键显示或隐藏（拆分布局时每一格都算）',

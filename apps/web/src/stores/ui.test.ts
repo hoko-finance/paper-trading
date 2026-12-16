@@ -103,6 +103,7 @@ describe('chart preferences follow the account (#1027)', () => {
       indicatorFavorites: [],
       shortcutOverrides: {},
       drawingTemplates: {},
+      indicatorPresets: {},
       tpSplitPct: 50,
     });
     expect(resolvePerpChartPrefs('nope')).toEqual(DEFAULT_PERP_CHART_PREFS);
@@ -116,6 +117,7 @@ describe('chart preferences follow the account (#1027)', () => {
       indicatorFavorites: [],
       shortcutOverrides: {},
       drawingTemplates: {},
+      indicatorPresets: {},
       tpSplitPct: 50,
     });
   });

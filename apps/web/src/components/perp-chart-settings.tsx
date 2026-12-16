@@ -120,6 +120,7 @@ export function useChartPrefsSync(): void {
             perpIndicatorFavorites: p.indicatorFavorites,
             perpShortcutOverrides: p.shortcutOverrides,
             perpDrawingTemplates: p.drawingTemplates,
+            perpIndicatorPresets: p.indicatorPresets,
             perpTpSplitPct: p.tpSplitPct,
           }),
         onChange: (cb) =>
@@ -134,6 +135,7 @@ export function useChartPrefsSync(): void {
               st.perpIndicatorFavorites !== prev.perpIndicatorFavorites ||
               st.perpShortcutOverrides !== prev.perpShortcutOverrides ||
               st.perpDrawingTemplates !== prev.perpDrawingTemplates ||
+              st.perpIndicatorPresets !== prev.perpIndicatorPresets ||
               st.perpTpSplitPct !== prev.perpTpSplitPct
             ) {
               cb(perpChartPrefsOf(st));

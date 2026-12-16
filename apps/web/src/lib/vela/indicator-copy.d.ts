@@ -22,7 +22,7 @@ export interface CellLike<C extends ChartLike = ChartLike> {
     id: string;
     chart: C;
 }
-export declare function sourceOf(h: HandleLike): CopySource | null;
+export declare function sourceOf(ind: Pick<LegendIndicatorInfo, 'nativeType'>, h: HandleLike): CopySource | null;
 export declare function hasCopy(chart: ChartLike, src: CopySource): boolean;
 export interface CopyTarget {
     cellId: string;

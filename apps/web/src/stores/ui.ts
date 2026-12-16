@@ -21,6 +21,11 @@ import {
   resolveDrawingTemplates,
   sameDrawingTemplates,
 } from '@/lib/vela/drawing-templates';
+import {
+  type IndicatorPresets,
+  resolveIndicatorPresets,
+  sameIndicatorPresets,
+} from '@/lib/vela/indicator-presets';
 import type {
   SessionShadeKey,
   SessionShades,
@@ -52,6 +57,7 @@ interface UiState {
   perpIndicatorFavorites: string[];
   perpShortcutOverrides: ShortcutOverrides;
   perpDrawingTemplates: DrawingTemplates;
+  perpIndicatorPresets: IndicatorPresets;
   perpTpSplitPct: TpSplitPct;
   perpDrawingFavoritesBarPos: { x: number; y: number } | null;
   perpDrawingFavoritesBarPosTouch: { x: number; y: number } | null;
@@ -84,6 +90,7 @@ interface UiState {
   togglePerpIndicatorFavorite: (type: string, on?: boolean) => void;
   setPerpShortcutOverrides: (overrides: ShortcutOverrides) => void;
   setPerpDrawingTemplates: (templates: unknown) => void;
+  setPerpIndicatorPresets: (presets: unknown) => void;
   setPerpTpSplitPct: (pct: TpSplitPct) => void;
   setPerpDrawingFavoritesBarPos: (
     pos: UiState['perpDrawingFavoritesBarPos'],
@@ -115,6 +122,8 @@ export interface PerpChartLayers {
   paperWatermark: boolean;
   entryButtons: boolean;
   sheetLines: boolean;
+  bidAskLabels: boolean;
+  bidAskLines: boolean;
 }
 
 export const DEFAULT_PERP_CHART_LAYERS: PerpChartLayers = {
@@ -128,6 +137,8 @@ export const DEFAULT_PERP_CHART_LAYERS: PerpChartLayers = {
   paperWatermark: true,
   entryButtons: false,
   sheetLines: true,
+  bidAskLabels: false,
+  bidAskLines: false,
 };
 
 export const DEFAULT_PERP_TIMEFRAME: ChartTimeframe = '15m';
@@ -181,6 +192,7 @@ export const useUiStore = create<UiState>()(
       perpIndicatorFavorites: [],
       perpShortcutOverrides: {},
       perpDrawingTemplates: {},
+      perpIndicatorPresets: {},
       perpTpSplitPct: DEFAULT_TP_SPLIT_PCT,
       perpDrawingFavoritesBarPos: null,
       perpDrawingFavoritesBarPosTouch: null,
@@ -255,6 +267,13 @@ export const useUiStore = create<UiState>()(
           return sameDrawingTemplates(next, s.perpDrawingTemplates)
             ? s
             : { perpDrawingTemplates: next };
+        }),
+      setPerpIndicatorPresets: (presets) =>
+        set((s) => {
+          const next = resolveIndicatorPresets(presets);
+          return sameIndicatorPresets(next, s.perpIndicatorPresets)
+            ? s
+            : { perpIndicatorPresets: next };
         }),
       setPerpTpSplitPct: (pct) =>
         set({ perpTpSplitPct: resolveTpSplitPct(pct) }),
@@ -429,6 +448,7 @@ export interface PerpChartPrefs {
   indicatorFavorites: string[];
   shortcutOverrides: ShortcutOverrides;
   drawingTemplates: DrawingTemplates;
+  indicatorPresets: IndicatorPresets;
   tpSplitPct: TpSplitPct;
 }
 
@@ -447,6 +467,7 @@ export function resolvePerpChartPrefs(stored: unknown): PerpChartPrefs {
     indicatorFavorites: resolveIndicatorFavorites(o.indicatorFavorites),
     shortcutOverrides: resolveShortcutOverrides(o.shortcutOverrides),
     drawingTemplates: resolveDrawingTemplates(o.drawingTemplates),
+    indicatorPresets: resolveIndicatorPresets(o.indicatorPresets),
     tpSplitPct: resolveTpSplitPct(o.tpSplitPct),
   };
 }
@@ -463,6 +484,7 @@ export function perpChartPrefsOf(
     | 'perpIndicatorFavorites'
     | 'perpShortcutOverrides'
     | 'perpDrawingTemplates'
+    | 'perpIndicatorPresets'
     | 'perpTpSplitPct'
   >,
 ): PerpChartPrefs {
@@ -476,6 +498,7 @@ export function perpChartPrefsOf(
     indicatorFavorites: st.perpIndicatorFavorites,
     shortcutOverrides: st.perpShortcutOverrides,
     drawingTemplates: st.perpDrawingTemplates,
+    indicatorPresets: st.perpIndicatorPresets,
     tpSplitPct: st.perpTpSplitPct,
   });
 }

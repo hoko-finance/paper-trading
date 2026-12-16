@@ -154,7 +154,10 @@ import {
 import { stackIndicators } from '@/lib/vela/indicator-stacking';
 import { foldIndicatorLegend } from '@/lib/vela/legend-fold';
 import { velaFormatters, velaLocale, velaMessages } from '@/lib/vela/locale';
-import { ensureMaLineStyles } from '@/lib/vela/ma-line-style';
+import {
+  ensureMaLineStyles,
+  primeMaLineStyles,
+} from '@/lib/vela/ma-line-style';
 import { attachMarketBadge } from '@/lib/vela/market-badge';
 import {
   rememberMaximizedCell,
@@ -665,6 +668,7 @@ export function MarketsChart() {
   const [hideShortcut, setHideShortcut] = useState<string | undefined>();
   const drawingFavorites = usePerpDrawingFavorites();
   const drawingTemplates = useUiStore((s) => s.perpDrawingTemplates);
+  const indicatorPresets = useUiStore((s) => s.perpIndicatorPresets);
   const favoritesBarPos = useUiStore((s) => s.perpDrawingFavoritesBarPos);
   const setFavoritesBarPos = useUiStore((s) => s.setPerpDrawingFavoritesBarPos);
   const favoritesBarOn = useUiStore((s) =>
@@ -1103,7 +1107,19 @@ export function MarketsChart() {
       c.drawings.setToolTemplates(
         inVelaOrder(useUiStore.getState().perpDrawingTemplates),
       );
+      {
+        const saved = useUiStore.getState().perpIndicatorPresets;
+        const here = c.indicatorPresets.get();
+        if (Object.keys(saved).length === 0 && Object.keys(here).length > 0)
+          useUiStore.getState().setPerpIndicatorPresets(here);
+        else c.indicatorPresets.set(saved);
+      }
       own.push(
+        c.on('indicator:presets', () =>
+          useUiStore
+            .getState()
+            .setPerpIndicatorPresets(c.indicatorPresets.get()),
+        ),
         c.on('drawing:favorites', ({ favorites }) => {
           const st = useUiStore.getState();
           st.setPerpDrawingFavorites(
@@ -1166,6 +1182,7 @@ export function MarketsChart() {
       ensureIndicatorCopyAction();
       offs.push(retainIndicatorOverride());
       ensurePlotGeometryLayer();
+      primeMaLineStyles();
       ws = new VelaWorkspace(box, {
         layout: velaLayoutId(DEFAULT_GRID),
         cells: DEFAULT_CELLS,
@@ -1454,6 +1471,11 @@ export function MarketsChart() {
     for (const cell of wsRef.current?.cells() ?? [])
       cell.chart.drawings.setToolTemplates(inVelaOrder(drawingTemplates));
   }, [cellIds, drawingTemplates]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: as above
+  useEffect(() => {
+    for (const cell of wsRef.current?.cells() ?? [])
+      cell.chart.indicatorPresets.set(indicatorPresets);
+  }, [cellIds, indicatorPresets]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: as above
   useEffect(() => {
     for (const cell of wsRef.current?.cells() ?? [])

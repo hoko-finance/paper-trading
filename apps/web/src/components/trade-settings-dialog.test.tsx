@@ -88,6 +88,8 @@ const CHART_ROWS: readonly MessageKey[] = [
   'perp-chart-tpsl',
   'perp-chart-fills',
   'perp-chart-high-low',
+  'perp-chart-bid-ask-labels',
+  'perp-chart-bid-ask-lines',
   'perp-chart-symbol-watermark',
   'perp-chart-favorites-bar',
   'perp-chart-indicators-above',

@@ -90,6 +90,7 @@ import {
 } from '@/lib/trade-account';
 import type { TradePanelTab } from '@/lib/trade-page-carry';
 import { truncFixed } from '@/lib/truncate';
+import { bestQuoteOf, publishPerpQuote, quoteKeyOf } from '@/lib/vela/bid-ask';
 import { escRestoresChart } from '@/lib/vela/esc-passthrough';
 import { FRESH_MS, isFresh, liveKey, useMarketStore } from '@/stores/market';
 
@@ -822,6 +823,18 @@ export function PerpsPage() {
 
   const symbol = selectedSymbol;
   const marketQ = useMarketSnapshot(exchange, simulated, symbol);
+  const quoteKey =
+    exchange !== undefined && simulated !== undefined
+      ? quoteKeyOf(exchange, simulated, symbol)
+      : null;
+  const quoteBook =
+    marketQ.isError && !marketQ.bookFromWs
+      ? undefined
+      : marketQ.data?.orderBook;
+  useEffect(() => {
+    publishPerpQuote(quoteKey, quoteBook ? bestQuoteOf(quoteBook) : null);
+  }, [quoteKey, quoteBook]);
+  useEffect(() => () => publishPerpQuote(null, null), []);
   const instQ = usePerpInstrument(exchange, symbol);
   const tick = instQ.data?.tickSize;
 

@@ -1,4 +1,5 @@
 // Hoko — generated declarations; the source is not public. Elastic License 2.0, see LICENSE at the repository root.
+import { type RendererLayerArgs } from '@luxalgo/vela/plugin';
 import { type GroupHit } from './order-groups';
 import type { LinePhase } from './order-lines';
 export declare const ORDER_LAYER = "hoko-orders";
@@ -76,4 +77,6 @@ export declare function dropOrderLines(key: string): void;
 export declare const LINE_GRAB_PX = 5;
 export declare const LABEL_H = 18;
 export declare const COMPACT_LABEL_H = 15;
+export declare function idleFrame(canvas: HTMLCanvasElement, args: RendererLayerArgs, prevKey: string | undefined): string | undefined;
+export declare function orderLayerHasContent(args: RendererLayerArgs): boolean;
 export declare function ensureOrderLayer(): void;
